@@ -100,6 +100,7 @@ Each milestone ends with tests on its access rules.
 | 6 | Private beta (job board sync: `docs/job-boards.md`) | Founding employers, 50–100 live jobs, fixes | The loop runs with real people |
 | 8 | Résumés and search status (`docs/m8-resumes-and-status.md`) | Résumés tagged by job area and picked for each job, résumé results, job search status | Ocelot picks and records the résumé for every application, and alerts follow the search status |
 | 9 | A better job search (`docs/m9-job-search.md`) | Job matches, Use my profile, Find jobs in the workspace, hiding and viewed jobs, tabs, saved searches and followed companies on Home | A signed-in person sees new jobs that fit them on Home and can hide what they don't want |
+| 10 | A better hiring workspace (`docs/m10-hiring.md`) | Overview with what needs you, job views and applicants, job form preview and checklist, screening flags, applicant board and review, team ratings, rejection notes, interview invites | An employer sees what needs them and moves applicants along quickly and kindly |
 
 Planning estimate for one full-time developer: 10–14 weeks to public beta.
 

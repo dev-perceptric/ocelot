@@ -1,0 +1,31 @@
+# Milestone 10: A better hiring workspace
+
+Goal: an employer sees at a glance what needs them, how each job is doing, and moves applicants along quickly and kindly. Done when the overview lists what needs attention, jobs show views and applicants, the job form shows how the job will look and what's missing, applicants can be reviewed on a board and one by one, and candidates hear back with a real note or an interview invite.
+
+Rules that hold across every part:
+- Candidates' own data stays theirs. Employers see counts (views, applicants), never who viewed a job, and never anything from a candidate's tracker. Saves are left out of employer stats for that reason.
+- Ocelot flags, the employer decides. Screening answers that don't fit are marked, never rejected on their own.
+- Every new access rule has a test in `tests/db/boundaries.sql`.
+
+## Parts
+
+Each ships as its own pull request.
+
+### 1. Overview and job stats
+
+| Item | Detail |
+|---|---|
+| Views | `job_daily_views`: one count per job per day, with no record of who. The server adds one (`count_job_view`, service role only) when a job page or the Find jobs panel opens; crawlers and link previews are skipped (`isBot`). Members of the job's company (and its agency's staff) can read the counts |
+| Job stats | `job_stats(org)`: views in all, views this week, applicants and new applicants per job, for members only |
+| Needs you | On the overview, most urgent first: new applicants per job (Review), jobs sent back by review with the reason (Fix), live jobs closing within 7 days, live jobs with no pay (they don't show in pay searches) |
+| Numbers | Live jobs (and how many close this week), new applicants (and the total), interviewing, and first reply: the average time from applying to the company's first stage change, over the last 30 days |
+| How your jobs are doing | Views and applies for each live job as bars, with applies per 100 views once a job has 20 views |
+| First steps | For a company with no jobs, and as "Finish setting up" until done: logo and about, a verified work email, a first job, a teammate. Shows free founding listings left |
+| Jobs page | Tabs: Live, Drafts and review, Closed. Each job shows pay (or "No pay shown"), views, applicants with new ones, and days left, marked when 7 or fewer |
+
+## Running cost
+
+| Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
+|---|---:|---:|
+| View counts (one small row per job per day, one write per view) | $0 | $0 |
+| **Milestone 10 adds** | **$0** | **$0** |
