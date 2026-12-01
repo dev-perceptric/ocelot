@@ -1346,5 +1346,49 @@ update entitlements set job_id = :'solo_job', used_at = now() where agency_id = 
 delete from agencies where id = :'short_lived';
 select pg_temp.expect(not exists (select 1 from orgs where id = :'solo_client') and not exists (select 1 from entitlements where job_id = :'solo_job'),
   'deleting an agency removes the clients it ran alone, with their jobs and credits');
+-- ---------- Résumé sync (049): job areas and the default résumé are the owner's alone ----------
+reset role;
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000e1', 'fay@mail.test'),
+  ('00000000-0000-0000-0000-0000000000e2', 'gus@mail.test');
+insert into documents (user_id, name, storage_path, mime_type, size_bytes)
+  values ('00000000-0000-0000-0000-0000000000e1', 'Fay marketing', '00000000-0000-0000-0000-0000000000e1/a.pdf', 'application/pdf', 1000) returning id as fay_mkt \gset
+insert into documents (user_id, name, storage_path, mime_type, size_bytes)
+  values ('00000000-0000-0000-0000-0000000000e1', 'Fay general', '00000000-0000-0000-0000-0000000000e1/b.pdf', 'application/pdf', 1000) returning id as fay_gen \gset
+insert into documents (user_id, name, storage_path, mime_type, size_bytes)
+  values ('00000000-0000-0000-0000-0000000000e2', 'Gus CV', '00000000-0000-0000-0000-0000000000e2/c.pdf', 'application/pdf', 1000) returning id as gus_cv \gset
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+insert into resume_prefs (document_id, user_id, areas) values (:'fay_mkt', auth.uid(), '{marketing}');
+select pg_temp.expect((select areas from resume_prefs where document_id = :'fay_mkt') = '{marketing}', 'people can tag their résumés with job areas');
+select pg_temp.fails(format($$insert into resume_prefs (document_id, user_id, areas) values (%L, auth.uid(), '{sales}')$$, :'gus_cv'), 'nobody can tag someone else''s résumé');
+select pg_temp.fails(format($$update resume_prefs set areas = '{astrology}' where document_id = %L$$, :'fay_mkt'), 'job areas come from the list');
+select set_default_resume(:'fay_gen');
+select set_default_resume(:'fay_mkt');
+select pg_temp.expect((select count(*) from resume_prefs where is_default) = 1 and (select is_default from resume_prefs where document_id = :'fay_mkt'), 'one default résumé at a time');
+select pg_temp.fails(format($$select set_default_resume(%L)$$, :'gus_cv'), 'nobody can make someone else''s résumé their default');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect((select count(*) from resume_prefs) = 0, 'another candidate cannot see someone''s job areas or default');
+select pg_temp.fails(format($$insert into resume_prefs (document_id, user_id, areas) values (%L, '00000000-0000-0000-0000-0000000000e1', '{sales}')$$, :'fay_mkt'), 'nobody can write job areas for someone else');
+update resume_prefs set areas = '{sales}' where document_id = :'fay_mkt';
+reset role;
+select pg_temp.expect((select areas from resume_prefs where document_id = :'fay_mkt') = '{marketing}', 'and cannot change them');
+-- A company that got a résumé sees its file details, never how the candidate files it.
+insert into resume_prefs (document_id, user_id, areas, is_default) values (:'dee_m4', '00000000-0000-0000-0000-00000000000d', '{sales}', true);
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.expect((select count(*) from documents where id = :'dee_m4') = 1, 'the company still sees the résumé it got');
+select pg_temp.expect((select count(*) from resume_prefs) = 0, 'but not its job areas or whether it''s the default');
+select pg_temp.act(null);
+select pg_temp.expect((select count(*) from resume_prefs) = 0, 'visitors see no job areas');
+select pg_temp.fails(format($$select set_default_resume(%L)$$, :'fay_mkt'), 'visitors cannot set a default résumé');
+-- "Did you apply?" records the résumé sent with an outside application, only the person's own.
+reset role;
+update jobs set expires_at = now() + interval '20 days' where id = :'sdr';
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+select mark_applied(:'sdr', :'fay_mkt') as fay_card \gset
+select pg_temp.expect((select stage = 'applied' and resume_id = :'fay_mkt' from tracker_items where id = :'fay_card'), 'saying which résumé went out records it on the card');
+select pg_temp.fails(format($$select mark_applied(%L, %L)$$, :'sdr', :'gus_cv'), 'a card cannot record someone else''s résumé');
+select mark_applied(:'sdr');
+select pg_temp.expect((select resume_id from tracker_items where id = :'fay_card') = :'fay_mkt', 'asking again without a résumé keeps the one recorded');
+reset role;
 select set_payments(false);
 \echo 'All boundary tests passed.'

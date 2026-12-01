@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JobCard } from "@/components/JobCard";
 import { JobView } from "@/components/JobView";
 import { SITE_URL } from "@/lib/env";
 import { jobPostingJsonLd } from "@/lib/jobs";
 import { cardStates, getJob, relatedJobs, shownCopy } from "@/lib/queries";
+import { myResumes } from "@/lib/myResumes";
 import { myTimeZone } from "@/lib/myTz";
+import { pickReason, pickResume } from "@/lib/resumes";
 import { DEFAULT_TZ } from "@/lib/profile";
 import { currentUser } from "@/lib/supabase/server";
 import { ReportButton } from "./ReportButton";
@@ -39,10 +42,14 @@ export default async function JobPage({ params }: Props) {
     supabase.from("tracker_items").select("id, stage, application_id").eq("job_id", job.id).order("created_at").limit(1).maybeSingle(),
     supabase.from("applications").select("id, submitted_at").eq("job_id", job.id).eq("candidate_id", user.id).maybeSingle(),
   ]) : [{ data: null }, { data: null }];
-  const [tz, related] = await Promise.all([
+  const notApplied = !sent && !(card && card.stage !== "saved");
+  const [tz, related, resumes] = await Promise.all([
     user && sent ? myTimeZone(supabase, user.id) : Promise.resolve(DEFAULT_TZ),
     live ? relatedJobs(job) : Promise.resolve({ company: [], similar: [] }),
+    user && live && notApplied ? myResumes(supabase, user.id) : Promise.resolve([]),
   ]);
+  // Which of their résumés fits this job (docs/m8-resumes-and-status.md).
+  const pick = pickResume(resumes, job.category ?? null);
   const states = user ? await cardStates([...related.company, ...related.similar].map((j) => j.id)) : {};
   const props = {
     jobId: job.id, slug: job.slug, title: job.title, company: job.org.name, applyUrl: job.apply_method === "external" ? job.apply_url : null,
@@ -59,7 +66,10 @@ export default async function JobPage({ params }: Props) {
         }} />
       ) : null}
       <JobView job={job} org={job.org} questions={job.questions} aside={<ReportButton slug={job.slug} signedIn={Boolean(user)} />}
-        apply={applyEl}
+        apply={<>
+          {applyEl}
+          {pick ? <p className="text-meta text-muted">Résumé for this job: <span className="font-bold text-ink">{pick.name}</span>, {pickReason(pick)}. <Link href="/app/resumes" className="underline">Résumés</Link></p> : null}
+        </>}
         save={live ? <SaveButton {...props} /> : null} />
       {related.company.length ? (
         <section className="mt-16">

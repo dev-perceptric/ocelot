@@ -629,6 +629,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"resume_prefs": {
+                  Row: {
+                    "areas": (string)[],"document_id": string,"is_default": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "areas"?: (string)[],"document_id": string,"is_default"?: boolean,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "areas"?: (string)[],"document_id"?: string,"is_default"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "resume_prefs_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: true
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"roles": {
                   Row: {
                     "category": string,"name": string,"slug": string,"sort": number
@@ -1043,7 +1063,7 @@ isOneToOne: false
             }[]
                            },
 "mark_applied":
-{ Args: { "p_job": string }; Returns: string
+{ Args: { "p_job": string,"p_resume"?: string }; Returns: string
                            },
 "my_email":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1162,6 +1182,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "area": string,"jobs": number,"place": string
             }[]
+                           },
+"set_default_resume":
+{ Args: { "p_doc": string }; Returns: undefined
                            },
 "set_payments":
 { Args: { "p_on": boolean }; Returns: undefined

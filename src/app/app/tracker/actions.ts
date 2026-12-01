@@ -11,6 +11,7 @@ export type CardState = { errors?: CardErrors; error?: string; savedAt?: number 
 const refresh = (id?: string) => {
   revalidatePath("/app");
   revalidatePath("/app/tracker");
+  revalidatePath("/app/resumes");
   if (id) revalidatePath(`/app/tracker/${id}`);
 };
 const say = (e: { message: string } | null, fallback: string) =>
@@ -87,10 +88,11 @@ export async function saveJob(jobId: string): Promise<Result> {
   return { ok: !error, id: data ?? undefined, message: say(error, "That didn't save. Try again.") };
 }
 
-export async function markApplied(jobId: string): Promise<Result> {
+// resumeId: the résumé the person says they sent, so it shows on the card and counts in that résumé's results.
+export async function markApplied(jobId: string, resumeId?: string | null): Promise<Result> {
   const { supabase, user } = await currentUser();
   if (!user) return { ok: false, message: "Log in to track this job." };
-  const { data, error } = await supabase.rpc("mark_applied", { p_job: jobId });
+  const { data, error } = await supabase.rpc("mark_applied", resumeId ? { p_job: jobId, p_resume: resumeId } : { p_job: jobId });
   refresh();
   return { ok: !error, id: data ?? undefined, message: say(error, "That didn't save. Try again.") };
 }

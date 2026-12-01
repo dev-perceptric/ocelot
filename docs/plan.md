@@ -98,6 +98,7 @@ Each milestone ends with tests on its access rules.
 | 4 | Applications (`docs/m4-applications.md`, done) | Apply on Ocelot, screening answers, snapshot, applicant pipeline, emails | The full loop works end to end |
 | 5 | Billing and alerts (`docs/m5-billing-alerts.md`, done) | Stripe Checkout, webhook, credits, saved-search alerts, weekly digest | A paid job goes live only after payment and review |
 | 6 | Private beta (job board sync: `docs/job-boards.md`) | Founding employers, 50–100 live jobs, fixes | The loop runs with real people |
+| 8 | Résumés and search status (`docs/m8-resumes-and-status.md`) | Résumés tagged by job area and picked for each job, résumé results, job search status | Ocelot picks and records the résumé for every application, and alerts follow the search status |
 
 Planning estimate for one full-time developer: 10–14 weeks to public beta.
 
