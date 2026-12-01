@@ -1546,5 +1546,41 @@ select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
 select pg_temp.expect((select message from application_events where application_id = :'gus_app' and to_stage = 'rejected') = 'Thank you, Gus. We went with someone with more SDR leadership.',
   'the candidate sees the note on their update');
 reset role;
+-- ---------- Interview invites (056): the company offers times, the candidate picks, it lands in their tracker ----------
+reset role;
+update profiles set full_name = 'Fay Doe' where id = '00000000-0000-0000-0000-0000000000e1';
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+select apply_to_job(:'sdr', :'fay_mkt', jsonb_set(:'answers'::jsonb, array[:'yn_q'], '"yes"')) as fay_app \gset
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.fails(format($$select send_interview_invite(%L, array[now() - interval '1 day'])$$, :'fay_app'), 'interview times must be in the future');
+select pg_temp.fails(format($$select send_interview_invite(%L, array[now() + interval '1 day', now() + interval '2 days', now() + interval '3 days', now() + interval '4 days'])$$, :'fay_app'), 'up to three times');
+select send_interview_invite(:'fay_app', array[now() + interval '2 days', now() + interval '3 days'], 45, 'https://meet.example.com/fay', 'Pick a time') as fay_inv \gset
+select pg_temp.expect((select hiring_stage = 'interviewing' from applications where id = :'fay_app'), 'sending times moves the applicant to Interviewing');
+select pg_temp.fails($$insert into interview_invites (application_id, org_id, slots) select id, org_id, array[now() + interval '5 days'] from applications limit 1$$, 'invites are made only through the function');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a3');
+select pg_temp.expect((select count(*) from interview_invites) = 0, 'other companies cannot see invites');
+select pg_temp.fails(format($$select send_interview_invite(%L, array[now() + interval '1 day'])$$, :'fay_app'), 'or send them');
+select pg_temp.fails(format($$select cancel_interview_invite(%L)$$, :'fay_inv'), 'or cancel them');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect((select count(*) from interview_invites) = 0, 'other candidates cannot see someone''s invite');
+select pg_temp.fails(format($$select choose_interview_slot(%L, (select slots[1] from interview_invites where id = %L))$$, :'fay_inv', :'fay_inv'), 'or pick a time on it');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.expect((select count(*) from interview_invites where id = :'fay_inv') = 1, 'the candidate sees their invite');
+select pg_temp.fails(format($$update interview_invites set status = 'cancelled' where id = %L$$, :'fay_inv'), 'and cannot change it directly');
+select pg_temp.fails(format($$select choose_interview_slot(%L, now() + interval '9 days')$$, :'fay_inv'), 'only an offered time can be picked');
+select slots[2] as fay_slot from interview_invites where id = :'fay_inv' \gset
+select choose_interview_slot(:'fay_inv', :'fay_slot') as fay_interview \gset
+select pg_temp.expect((select starts_at = :'fay_slot'::timestamptz and meeting_url = 'https://meet.example.com/fay' and item_id = (select id from tracker_items where application_id = :'fay_app')
+  from interviews where id = :'fay_interview'), 'picking a time puts the interview on the candidate''s own card');
+select pg_temp.fails(format($$select choose_interview_slot(%L, %L)$$, :'fay_inv', :'fay_slot'), 'a time is picked once');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.expect((select status = 'chosen' and chosen_slot = :'fay_slot'::timestamptz from interview_invites where id = :'fay_inv'), 'the company sees the picked time');
+select pg_temp.expect((select count(*) from interviews) = 0 and (select count(*) from tracker_items) = 0, 'but never the candidate''s interviews or tracker');
+select pg_temp.fails(format($$select send_interview_invite(%L, array[now() + interval '6 days'])$$, :'fay_app'), 'new times need the picked one cancelled first');
+select cancel_interview_invite(:'fay_inv');
+select pg_temp.expect((select status from interview_invites where id = :'fay_inv') = 'cancelled', 'the company can cancel');
+select send_interview_invite(:'fay_app', array[now() + interval '6 days']) as fay_inv2 \gset
+select pg_temp.expect((select count(*) from interview_invites where application_id = :'fay_app' and status in ('open', 'chosen')) = 1, 'and send new times');
+reset role;
 select set_payments(false);
 \echo 'All boundary tests passed.'

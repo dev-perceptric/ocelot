@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/supabase/server";
 import { DEFAULT_TZ, validTimeZone } from "@/lib/profile";
 import { zonedToUtc } from "@/lib/when";
+import { emailInterviewPicked } from "@/lib/email/applications";
 import { cleanContacts, isStage, readCard, type CardErrors, type Stage } from "@/lib/tracker";
 
 type Result = { ok: boolean; message?: string; id?: string };
@@ -126,4 +127,22 @@ export async function addApplyReminder(cardId: string): Promise<Result> {
   refresh(card.id);
   revalidatePath("/app/tasks");
   return { ok: !error, message: "That didn't save. Try again." };
+}
+
+// Picks one of the times a company offered (docs/m10-hiring.md, part 4). The interview goes on this card and the
+// company's team is told.
+export async function chooseInterviewSlot(cardId: string, inviteId: string, slot: string): Promise<Result> {
+  if (!/^[0-9a-f-]{36}$/.test(inviteId) || Number.isNaN(Date.parse(slot))) return { ok: false, message: "Choose one of the times offered." };
+  const { supabase, user } = await currentUser();
+  if (!user) return { ok: false, message: "Your session ended. Log in again." };
+  const { error } = await supabase.rpc("choose_interview_slot", { p_invite: inviteId, p_slot: slot });
+  refresh(cardId);
+  revalidatePath("/app/tasks");
+  if (error) return { ok: false, message: /^(That|This|Choose)/.test(error.message) ? error.message : "That didn't save. Try again." };
+  try {
+    await emailInterviewPicked(inviteId);
+  } catch (e) {
+    console.error("interview picked email not queued", e);
+  }
+  return { ok: true };
 }

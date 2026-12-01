@@ -3,18 +3,21 @@ import { Check, Plus } from "lucide-react";
 import { ButtonLink, Tag } from "@/components/ui";
 import { applyRate, daysLeft, firstReply, firstSteps, needs, replyLabel, type JobStat, type Need, type OverviewJob } from "@/lib/hiringOverview";
 import { myOrgs } from "@/lib/org";
+import { myTimeZone } from "@/lib/myTz";
+import { readSnapshot } from "@/lib/snapshot";
 import { CreateCompany } from "./CreateCompany";
 
 export const dynamic = "force-dynamic";
 
 const n = (x: number) => x.toLocaleString("en-US");
-const DOT: Record<Need["kind"], string> = { new: "bg-info", fix: "bg-warning", closing: "bg-warning", pay: "bg-warning" };
+const DOT: Record<Need["kind"], string> = { new: "bg-info", fix: "bg-warning", closing: "bg-warning", pay: "bg-warning", interview: "bg-progress" };
 const thirtyDaysAgo = () => new Date(Date.now() - 30 * 86_400_000).toISOString();
+const window24h = () => ({ from: new Date().toISOString(), to: new Date(Date.now() + 86_400_000).toISOString() });
 
 // The hiring overview (docs/m10-hiring.md, part 1): what needs the company, its numbers, how each live job is doing,
 // and for a new company, the first steps.
 export default async function EmployerHome() {
-  const { supabase, current: org, agency } = await myOrgs();
+  const { supabase, user, current: org, agency } = await myOrgs();
 
   if (!org) {
     return (
@@ -31,6 +34,7 @@ export default async function EmployerHome() {
   }
 
   const since = thirtyDaysAgo();
+  const soon = window24h();
   const [{ data: jobRows }, { data: statRows }, { data: recent }, { count: interviewing }, { data: company }, { count: members }, { data: credits }] = await Promise.all([
     supabase.from("jobs").select("id, title, status, expires_at, review_note, salary_min, salary_max, apply_method").eq("org_id", org.id).order("created_at", { ascending: false }),
     supabase.rpc("job_stats", { p_org: org.id }),
@@ -39,6 +43,12 @@ export default async function EmployerHome() {
     supabase.from("orgs").select("logo_url, about, email_verified_domain").eq("id", org.id).single(),
     supabase.from("org_members").select("user_id", { count: "exact", head: true }).eq("org_id", org.id),
     supabase.from("entitlements").select("package").eq("org_id", org.id).is("job_id", null),
+  ]);
+  // Interviews in the next 24 hours, from invites a candidate picked (docs/m10-hiring.md, part 4).
+  const [{ data: booked }, tz] = await Promise.all([
+    supabase.from("interview_invites").select("chosen_slot, application:applications(id, job_id, snapshot)").eq("org_id", org.id).eq("status", "chosen")
+      .gte("chosen_slot", soon.from).lt("chosen_slot", soon.to).order("chosen_slot"),
+    user ? myTimeZone(supabase, user.id) : Promise.resolve("America/New_York"),
   ]);
   const jobs = (jobRows ?? []) as OverviewJob[];
   const stats = new Map((statRows ?? []).map((s) => [s.job_id, { ...s, views: Number(s.views), views_week: Number(s.views_week), applies: Number(s.applies), new_applies: Number(s.new_applies) } as JobStat]));
@@ -52,7 +62,13 @@ export default async function EmployerHome() {
   const newApplicants = [...stats.values()].reduce((a, s) => a + s.new_applies, 0);
   const allApplicants = [...stats.values()].reduce((a, s) => a + s.applies, 0);
   const closing = live.filter((j) => (daysLeft(j.expires_at) ?? 99) <= 7).length;
-  const todo = needs(jobs, stats);
+  const interviewsSoon: Need[] = (booked ?? []).flatMap((b) => {
+    const a = b.application as unknown as { id: string; job_id: string; snapshot: unknown } | null;
+    if (!a || !b.chosen_slot) return [];
+    const at = new Date(b.chosen_slot).toLocaleString("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit" });
+    return [{ kind: "interview" as const, jobId: a.job_id, strong: `Interview ${at}`, text: ` with ${readSnapshot(a.snapshot).name}`, href: `/employer/applicants/${a.id}` }];
+  });
+  const todo = [...interviewsSoon, ...needs(jobs, stats)];
   const steps = firstSteps({ logo: Boolean(company?.logo_url), about: Boolean(company?.about?.trim()), emailVerified: Boolean(company?.email_verified_domain), jobs: jobs.length, members: members ?? 1 });
   const free = (credits ?? []).filter((c) => c.package === "founding").length;
   const maxViews = Math.max(1, ...live.map((j) => stats.get(j.id)?.views ?? 0));
@@ -116,10 +132,10 @@ export default async function EmployerHome() {
           {todo.length ? (
             <ul className="mt-2">
               {todo.map((t) => (
-                <li key={`${t.kind}-${t.jobId}`} className="flex items-center gap-3 border-t border-border px-5 py-3 first:border-t-0">
+                <li key={`${t.kind}-${t.jobId}-${t.href ?? ""}`} className="flex items-center gap-3 border-t border-border px-5 py-3 first:border-t-0">
                   <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${DOT[t.kind]}`} />
                   <span className="min-w-0 flex-1"><strong>{t.strong}</strong>{t.text}</span>
-                  <ButtonLink href={t.kind === "new" ? `/employer/applicants?job=${t.jobId}&tab=new` : `/employer/jobs/${t.jobId}`} variant="outline" className="min-h-10 shrink-0 px-3 text-meta">
+                  <ButtonLink href={t.href ?? (t.kind === "new" ? `/employer/applicants?job=${t.jobId}&tab=new` : `/employer/jobs/${t.jobId}`)} variant="outline" className="min-h-10 shrink-0 px-3 text-meta">
                     {t.kind === "new" ? "Review" : t.kind === "fix" ? "Fix" : t.kind === "pay" ? "Add pay" : "Open"}
                   </ButtonLink>
                 </li>

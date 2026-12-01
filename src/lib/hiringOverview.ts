@@ -6,7 +6,7 @@ export type OverviewJob = {
   salary_min: number | null; salary_max: number | null; apply_method: string;
 };
 export type JobStat = { job_id: string; views: number; views_week: number; applies: number; new_applies: number };
-export type Need = { kind: "new" | "fix" | "closing" | "pay"; jobId: string; text: string; strong: string };
+export type Need = { kind: "new" | "fix" | "closing" | "pay" | "interview"; jobId: string; text: string; strong: string; href?: string };
 
 const DAY = 86_400_000;
 export const daysLeft = (expiresAt: string | null, now = Date.now()) => (expiresAt ? Math.max(0, Math.ceil((new Date(expiresAt).getTime() - now) / DAY)) : null);

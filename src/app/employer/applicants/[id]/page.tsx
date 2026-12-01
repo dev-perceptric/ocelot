@@ -10,7 +10,7 @@ import { myOrgs } from "@/lib/org";
 import { docxText } from "@/lib/resumeText";
 import { readSnapshot } from "@/lib/snapshot";
 import { createAdmin } from "@/lib/supabase/server";
-import { HiringNotes, KeyNav, Rating, RejectWithNote, StageSelect } from "./Parts";
+import { HiringNotes, InviteToInterview, KeyNav, Rating, RejectWithNote, StageSelect, type Invite } from "./Parts";
 
 export const metadata: Metadata = { title: "Applicant" };
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export default async function Applicant({ params }: { params: Promise<{ id: stri
   const { data: app } = await supabase.from("applications")
     .select("*, job:jobs(id, title, slug, salary_min, salary_max, salary_currency, salary_period)").eq("id", id).eq("org_id", current.id).maybeSingle();
   if (!app) notFound();
-  const [{ data: notes }, { data: events }, { data: team }, { data: doc }, { data: ratings }, { data: siblings }, tz] = await Promise.all([
+  const [{ data: notes }, { data: events }, { data: team }, { data: doc }, { data: ratings }, { data: siblings }, tz, { data: liveInvite }] = await Promise.all([
     supabase.from("application_notes").select("id, author_id, body, created_at").eq("application_id", id).order("created_at"),
     supabase.from("application_events").select("kind, to_stage, actor_id, created_at, message").eq("application_id", id).order("created_at", { ascending: false }),
     supabase.rpc("team_members", { p_org: current.id }),
@@ -35,6 +35,7 @@ export default async function Applicant({ params }: { params: Promise<{ id: stri
     supabase.from("application_ratings").select("user_id, stars").eq("application_id", id),
     supabase.from("applications").select("id").eq("org_id", current.id).eq("job_id", app.job_id).order("submitted_at", { ascending: false }).limit(500),
     myTimeZone(supabase, user.id),
+    supabase.from("interview_invites").select("id, status, slots, chosen_slot, minutes").eq("application_id", id).in("status", ["open", "chosen"]).maybeSingle(),
   ]);
   // A Word résumé can't be shown by the browser, so its text is shown instead. The row rules above already
   // checked this person may see it; only then does the server fetch the file.
@@ -58,6 +59,8 @@ export default async function Applicant({ params }: { params: Promise<{ id: stri
   const flags = s.answers.filter((a) => a.flagged);
   const jobPay = job ? formatSalary(job as Job) : null;
   const first = s.name.split(" ")[0] || s.name;
+  const slot = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const invite: Invite | null = liveInvite ? { id: liveInvite.id, status: liveInvite.status as Invite["status"], times: liveInvite.slots.map(slot), chosen: liveInvite.chosen_slot ? slot(liveInvite.chosen_slot) : null, minutes: liveInvite.minutes } : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -98,6 +101,7 @@ export default async function Applicant({ params }: { params: Promise<{ id: stri
         <div className="flex flex-col gap-4">
           <section className="flex flex-col gap-4 border border-border bg-surface p-5 rounded-[var(--radius-card)]">
             <StageSelect id={app.id} stage={stage} />
+            {(invite || !["rejected", "withdrawn", "hired"].includes(stage)) && !s.deleted ? <InviteToInterview applicationId={app.id} first={first} job={job?.title ?? s.jobTitle ?? "the job"} invite={invite} tz={tz} /> : null}
             {!["rejected", "withdrawn", "hired"].includes(stage) && !s.deleted ? <RejectWithNote applicationId={app.id} first={first} job={job?.title ?? s.jobTitle ?? "the job"} company={current.name} /> : null}
           </section>
 

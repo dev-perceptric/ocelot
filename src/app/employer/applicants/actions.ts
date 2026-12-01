@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { emailStageChange } from "@/lib/email/applications";
+import { emailInterviewInvite, emailStageChange } from "@/lib/email/applications";
+import { myTimeZone } from "@/lib/myTz";
+import { zonedToUtc } from "@/lib/when";
 import { isSettable } from "@/lib/hiring";
 import { myOrgs } from "@/lib/org";
 
@@ -81,4 +83,43 @@ export async function rejectWithNote(applicationId: string, note: string): Promi
     console.error("rejection email not queued", e);
   }
   return { ok: true, moved: 1 };
+}
+
+// ---------- Interview invites (docs/m10-hiring.md, part 4) ----------
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^\d{2}:\d{2}$/;
+
+// Up to three times, entered in the sender's own time zone. The candidate gets an email to pick one.
+export async function sendInterviewInvite(applicationId: string, o: { slots: { date: string; time: string }[]; minutes: number; url: string; message: string }): Promise<Result> {
+  if (!UUID.test(applicationId)) return { ok: false, message: "That applicant wasn't found." };
+  const filled = o.slots.filter((s) => s.date || s.time);
+  if (!filled.length) return { ok: false, message: "Choose at least one time." };
+  if (filled.length > 3) return { ok: false, message: "Offer up to three times." };
+  if (filled.some((s) => !DATE.test(s.date) || !TIME.test(s.time))) return { ok: false, message: "Give each time a date and a time." };
+  if (![30, 45, 60, 90].includes(o.minutes)) return { ok: false, message: "Choose how long it takes." };
+  const url = o.url.trim();
+  if (url && !/^https?:\/\/\S+\.\S+/i.test(url)) return { ok: false, message: "Enter the meeting link, starting with https://" };
+  if (o.message.length > 2000) return { ok: false, message: "Keep the message under 2,000 characters." };
+  const { supabase, user, current } = await myOrgs();
+  if (!user || !current) return { ok: false, message: "Your session ended. Log in again." };
+  const tz = await myTimeZone(supabase, user.id);
+  const slots = filled.map((s) => zonedToUtc(s.date, s.time, tz).toISOString());
+  const { data: id, error } = await supabase.rpc("send_interview_invite", { p_app: applicationId, p_slots: slots, p_minutes: o.minutes, p_url: url, p_message: o.message.trim() });
+  refresh(applicationId);
+  if (error || !id) return { ok: false, message: error && /^(That|This|Choose|Offer|A time)/.test(error.message) ? error.message : "That didn't send. Try again." };
+  try {
+    await emailInterviewInvite(id);
+  } catch (e) {
+    console.error("interview invite email not queued", e);
+  }
+  return { ok: true };
+}
+
+export async function cancelInterviewInvite(applicationId: string, inviteId: string): Promise<Result> {
+  if (!UUID.test(inviteId)) return { ok: false };
+  const { supabase, current } = await myOrgs();
+  if (!current) return { ok: false, message: "Your session ended. Log in again." };
+  const { error } = await supabase.rpc("cancel_interview_invite", { p_invite: inviteId });
+  refresh(applicationId);
+  return { ok: !error, message: "That didn't work. Try again." };
 }
