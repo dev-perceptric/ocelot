@@ -23,9 +23,11 @@ export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; s
 export function SideNav({ nav }: { nav: NavItem[] }) {
   const path = usePathname();
   // The longest matching address is the open page, so /employer/agency/team doesn't also light up /employer/agency.
+  // An address with a query (/app/jobs?mine=1) counts by its path.
+  const at = (href: string) => href.split("?")[0];
   const open = nav
-    .filter((n) => (n.exact ? path === n.href : path === n.href || path.startsWith(`${n.href}/`)))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+    .filter((n) => (n.exact ? path === at(n.href) : path === at(n.href) || path.startsWith(`${at(n.href)}/`)))
+    .sort((a, b) => at(b.href).length - at(a.href).length)[0]?.href;
   const sections: { title?: string; items: NavItem[] }[] = [];
   for (const n of nav) {
     const last = sections[sections.length - 1];

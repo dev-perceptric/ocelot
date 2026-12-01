@@ -109,7 +109,7 @@ export function parseSeoPath(slug: string): Filters | null {
 // The clean address for a search, when it is one of these pages: an area, a place, remote, or a mix of them, plus at
 // most one extra, and nothing else. Remote pages don't take a city.
 export function seoPath(f: Filters): string | null {
-  if (f.q || f.pay || f.posted || f.sort !== "best" || f.noAgency || f.industry) return null;
+  if (f.q || f.pay || f.posted || f.sort !== "best" || f.noAgency || f.industry || f.mine) return null;
   const extraKey = extraOf(f);
   if (extraKey === null) return null;
   const extra = extraKey ? extraByKey(extraKey) : null;
@@ -132,7 +132,9 @@ export function seoPath(f: Filters): string | null {
 }
 
 // Where a search lives: its clean page when it has one, else Find jobs with the filters in the address.
-export function searchHref(f: Filters, page = 1): string {
+// base: "/app/jobs" keeps Find jobs inside the job search workspace, where role and place pages don't apply.
+export function searchHref(f: Filters, page = 1, base?: string): string {
+  if (base) return `${base}${filtersQuery(f, page)}`;
   const clean = seoPath(f);
   if (clean) return page > 1 ? `${clean}?page=${page}` : clean;
   return `/jobs${filtersQuery(f, page)}`;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { Floating } from "@/components/Floating";
 import { EMPLOYMENT, SENIORITY } from "@/lib/jobs";
@@ -10,6 +10,9 @@ import { REGIONS, regionName } from "@/lib/regions";
 import { filtersQuery, MIN_PAY, payLabel, POSTED, POSTED_LABEL, type Filters as F } from "@/lib/search";
 import { searchHref } from "@/lib/seo";
 import { CATEGORIES, categoryName, INDUSTRIES, industryName, ROLES, roleName } from "@/lib/taxonomy";
+
+// Find jobs inside the job search workspace keeps its links there (docs/m9-job-search.md).
+export const useSearchBase = () => (usePathname().startsWith("/app/jobs") ? "/app/jobs" : undefined);
 
 type Option = { value: string; label: string; group?: string };
 
@@ -104,6 +107,7 @@ const several = (labels: string[]) => (labels.length ? (labels.length > 1 ? `${l
 // button works. A search with a role and place page of its own goes there (/sales-jobs-in-texas).
 export function FilterBar({ filters: fromUrl }: { filters: F }) {
   const router = useRouter();
+  const base = useSearchBase();
   // Shown at once while the new results load, then follows the address (e.g. after removing a tag).
   const [filters, setFilters] = useState(fromUrl);
   const [seen, setSeen] = useState(filtersQuery(fromUrl));
@@ -115,7 +119,7 @@ export function FilterBar({ filters: fromUrl }: { filters: F }) {
   const go = (next: Partial<F>) => {
     const f = { ...filters, ...next };
     setFilters(f);
-    start(() => router.push(searchHref(f), { scroll: false }));
+    start(() => router.push(searchHref(f, 1, base), { scroll: false }));
   };
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -181,12 +185,13 @@ export function FilterBar({ filters: fromUrl }: { filters: F }) {
 // Best match takes turns between companies; Newest is newest first.
 export function SortPicker({ filters }: { filters: F }) {
   const router = useRouter();
+  const base = useSearchBase();
   const [, start] = useTransition();
   return (
     <Filter label="Sort" summary={filters.sort === "new" ? "Newest" : "Best match"} active={false} align="end">
       {(close) => (
         <List label="Sort" options={[{ value: "best", label: "Best match" }, { value: "new", label: "Newest" }]} picked={[filters.sort]}
-          onPick={(v) => { close(); start(() => router.push(searchHref({ ...filters, sort: v === "new" ? "new" : "best" }), { scroll: false })); }} />
+          onPick={(v) => { close(); start(() => router.push(searchHref({ ...filters, sort: v === "new" ? "new" : "best" }, 1, base), { scroll: false })); }} />
       )}
     </Filter>
   );

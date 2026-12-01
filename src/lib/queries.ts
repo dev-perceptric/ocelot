@@ -6,7 +6,8 @@ import type { AgencyLabel, Job, Org } from "@/lib/jobs";
 import type { Filters } from "@/lib/search";
 
 export type JobWithOrg = Job & { org: Pick<Org, "name" | "slug" | "logo_url"> & { agency?: AgencyLabel | null } };
-export type SearchInput = Partial<Filters> & { company?: string; agency?: string };
+// countries and categories: several at once, for job matches (src/lib/matches.ts). since: published after this time.
+export type SearchInput = Partial<Filters> & { company?: string; agency?: string; countries?: string[]; categories?: string[]; since?: string };
 
 export const PAGE_SIZE = 50;
 
@@ -38,6 +39,9 @@ const cachedSearch = unstable_cache(async (key: string): Promise<{ jobs: JobWith
     no_agency: f.noAgency || undefined,
     agency: f.agency ?? undefined,
     industry: f.industry ?? undefined,
+    countries: f.countries?.length ? f.countries : undefined,
+    categories: f.categories?.length ? f.categories : undefined,
+    since: f.since ?? undefined,
   };
   const db = createVisitor();
   // The page and the total are separate calls: the database sorts only to find the page, and counts without sorting.
@@ -49,7 +53,7 @@ const cachedSearch = unstable_cache(async (key: string): Promise<{ jobs: JobWith
   if (counted.error) throw new Error(`searchJobs count: ${counted.error.message}`);
   const jobs = ((list.data ?? []) as unknown as Omit<JobWithOrg, "description">[]).map((j) => ({ ...j, description: "" }) as JobWithOrg);
   return { jobs, total: Number(counted.data ?? 0) };
-}, ["search-jobs-v4"], { revalidate: 300 });
+}, ["search-jobs-v5"], { revalidate: 300 });
 
 // company (a company slug) keeps to one company: the company pages by area. agency (an agency slug) keeps to its
 // clients: the agency page.
@@ -137,7 +141,7 @@ export async function hiringCompanies(limit = 5000): Promise<HiringCompany[]> {
 }
 
 // How many live jobs a search finds, without loading them.
-export async function countJobs(f: Partial<Filters>): Promise<number> {
+export async function countJobs(f: SearchInput): Promise<number> {
   return (await searchJobs(f, 1, 1)).total;
 }
 

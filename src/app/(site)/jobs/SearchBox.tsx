@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, Clock, Search } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, inputClass } from "@/components/ui";
 import { suggest, type Suggestion } from "./actions";
@@ -27,6 +27,8 @@ type Option = { key: string; label: string; meta?: string; kind: "title" | "comp
 
 export function SearchBox({ q = "", keep = [], className = "", autoFocus = false }: { q?: string; keep?: [string, string][]; className?: string; autoFocus?: boolean }) {
   const router = useRouter();
+  // Inside the job search workspace, searching stays there (docs/m9-job-search.md).
+  const base = usePathname().startsWith("/app/jobs") ? "/app/jobs" : "/jobs";
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -51,7 +53,7 @@ export function SearchBox({ q = "", keep = [], className = "", autoFocus = false
     remember(value);
     const params = new URLSearchParams(keep);
     if (value.trim()) params.set("q", value.trim());
-    router.push(`/jobs${params.size ? `?${params}` : ""}`);
+    router.push(`${base}${params.size ? `?${params}` : ""}`);
   };
 
   const typed = text.trim();
@@ -63,7 +65,7 @@ export function SearchBox({ q = "", keep = [], className = "", autoFocus = false
   const showing = open && options.length > 0;
 
   return (
-    <form ref={formRef} action="/jobs" role="search" className={`relative flex max-w-[860px] flex-col gap-3 sm:flex-row ${className}`}
+    <form ref={formRef} action={base} role="search" className={`relative flex max-w-[860px] flex-col gap-3 sm:flex-row ${className}`}
       onSubmit={(e) => { e.preventDefault(); submit(text); }}>
       <div className="relative w-full">
         <label htmlFor={`${id}-q`} className="sr-only">Role, company, or keyword</label>

@@ -10,6 +10,7 @@ import { myTimeZone } from "@/lib/myTz";
 import { trackerLogos } from "@/lib/logos";
 import { OPEN_CARD_STAGES, readStatus } from "@/lib/searchStatus";
 import { StatusBanner, StatusPicker } from "./SearchStatus";
+import { HomeMatches } from "./HomeMatches";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +31,10 @@ export default async function MySearch() {
         <ToolIntro
           title="Your next move starts here."
           line="Save a job or add one you found elsewhere. Only you can see your tracker."
-          action={<div className="flex flex-wrap gap-3"><AddJob /><ButtonLink href="/jobs" variant="outline">Find jobs</ButtonLink></div>}
+          action={<div className="flex flex-wrap gap-3"><AddJob /><ButtonLink href="/app/jobs" variant="outline">Find jobs</ButtonLink></div>}
         />
         {phoneStatus}
+        <HomeMatches supabase={supabase} userId={user.id} status={status} />
       </>
     );
   }
@@ -65,6 +67,7 @@ export default async function MySearch() {
           </div>
         ))}
       </dl>
+      <HomeMatches supabase={supabase} userId={user.id} status={status} />
       {nextTasks.length || nextInterviews.length ? (
         <section className="mt-10 border border-border bg-surface p-5 rounded-[var(--radius-card)]">
           <div className="flex items-center justify-between">
