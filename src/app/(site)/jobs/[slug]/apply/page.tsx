@@ -22,7 +22,7 @@ export default async function Apply({ params }: { params: Promise<{ slug: string
     supabase.from("applications").select("id").eq("job_id", job.id).eq("candidate_id", user.id).maybeSingle(),
     supabase.from("profiles").select("full_name, phone, email").eq("id", user.id).single(),
     myResumes(supabase, user.id),
-    supabase.from("job_questions").select("id, prompt, required").eq("job_id", job.id).order("position"),
+    supabase.from("job_questions").select("id, prompt, required, kind").eq("job_id", job.id).order("position"),
   ]);
   // The résumé tagged for this job's area, else the default, else the newest (docs/m8-resumes-and-status.md).
   const pick = pickResume(resumes, job.category ?? null);

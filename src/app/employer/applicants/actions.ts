@@ -50,3 +50,35 @@ export async function deleteNote(applicationId: string, noteId: string): Promise
   refresh(applicationId);
   return { ok: !error && Boolean(data?.length), message: "That didn't delete. Try again." };
 }
+
+// ---------- Ratings and rejection notes (docs/m10-hiring.md, part 3) ----------
+
+// One to five stars from this teammate; 0 takes their rating away. Only the company's team sees ratings.
+export async function rateApplicant(applicationId: string, stars: number): Promise<Result> {
+  if (!UUID.test(applicationId) || !Number.isInteger(stars) || stars < 0 || stars > 5) return { ok: false, message: "Choose 1 to 5 stars." };
+  const { supabase, user, current } = await myOrgs();
+  if (!user || !current) return { ok: false, message: "Your session ended. Log in again." };
+  const { error } = stars === 0
+    ? await supabase.from("application_ratings").delete().eq("application_id", applicationId).eq("user_id", user.id)
+    : await supabase.from("application_ratings").upsert({ application_id: applicationId, user_id: user.id, stars, updated_at: new Date().toISOString() }, { onConflict: "application_id,user_id" });
+  refresh(applicationId);
+  return { ok: !error, message: "That didn't save. Try again." };
+}
+
+// Not moving forward, with a note the candidate gets by email and sees on their card.
+export async function rejectWithNote(applicationId: string, note: string): Promise<Result> {
+  const text = note.trim();
+  if (!UUID.test(applicationId)) return { ok: false, message: "That applicant wasn't found." };
+  if (text.length > 3000) return { ok: false, message: "Keep the note under 3,000 characters." };
+  const { supabase, current } = await myOrgs();
+  if (!current) return { ok: false, message: "Your session ended. Log in again." };
+  const { error } = await supabase.rpc("reject_with_note", { p_app: applicationId, p_note: text });
+  refresh(applicationId);
+  if (error) return { ok: false, message: /^(That|This|Keep)/.test(error.message) ? error.message : "That didn't work. Try again." };
+  try {
+    await emailStageChange([applicationId], "rejected", text || null);
+  } catch (e) {
+    console.error("rejection email not queued", e);
+  }
+  return { ok: true, moved: 1 };
+}

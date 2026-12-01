@@ -33,7 +33,26 @@ const text = (f: FormLike, k: string) => String(f.get(k) ?? "").trim();
 const pick = <T extends readonly string[]>(v: string, list: T) => ((list as readonly string[]).includes(v) ? v : null);
 const money = (raw: string) => (raw === "" ? null : Number(raw.replace(/[,\s]/g, "")));
 
-export function readJob(f: FormLike): { data?: JobInput; questions: string[]; errors: JobErrors } {
+// Screening questions (docs/m10-hiring.md, part 3): a written answer, or yes or no, optionally with the answer the
+// company needs. The form sends each question's type beside it: "text", "yes_no", "yes_no:yes" or "yes_no:no".
+export type Screening = { prompt: string; kind: "text" | "yes_no"; wanted: "yes" | "no" | null };
+export const QUESTION_TYPES = [
+  { value: "text", label: "Written answer" },
+  { value: "yes_no", label: "Yes or no" },
+  { value: "yes_no:yes", label: "Yes or no, flag a No" },
+  { value: "yes_no:no", label: "Yes or no, flag a Yes" },
+] as const;
+export const wantedOf = (w: unknown): "yes" | "no" | null => (w === "yes" || w === "no" ? w : null);
+export const screeningOf = (q: { prompt: string; kind: string; wanted: string | null }): Screening =>
+  ({ prompt: q.prompt, kind: q.kind === "yes_no" ? "yes_no" : "text", wanted: q.kind === "yes_no" ? wantedOf(q.wanted) : null });
+export const questionType = (q: Pick<Screening, "kind" | "wanted">) => (q.kind === "yes_no" ? (q.wanted ? `yes_no:${q.wanted}` : "yes_no") : "text");
+function readScreening(prompt: string, type: string): Screening {
+  if (type === "yes_no") return { prompt, kind: "yes_no", wanted: null };
+  if (type === "yes_no:yes" || type === "yes_no:no") return { prompt, kind: "yes_no", wanted: type.slice(7) as "yes" | "no" };
+  return { prompt, kind: "text", wanted: null };
+}
+
+export function readJob(f: FormLike): { data?: JobInput; questions: string[]; screening: Screening[]; errors: JobErrors } {
   const errors: JobErrors = {};
 
   const title = text(f, "title");
@@ -89,13 +108,16 @@ export function readJob(f: FormLike): { data?: JobInput; questions: string[]; er
     }
   }
 
-  const questions = f.getAll("questions").map((q) => String(q).trim()).filter(Boolean);
+  const types = f.getAll("question_type").map((t) => String(t));
+  const screening = f.getAll("questions").map((q, i) => readScreening(String(q).trim(), types[i] ?? "text")).filter((q) => q.prompt);
+  const questions = screening.map((q) => q.prompt);
   if (questions.length > 5) errors.questions = "Ask up to 5 questions.";
   else if (questions.some((q) => q.length < 3 || q.length > 300)) errors.questions = "Each question needs 3 to 300 characters.";
 
-  if (Object.keys(errors).length) return { questions, errors };
+  if (Object.keys(errors).length) return { questions, screening, errors };
   return {
     questions,
+    screening,
     errors,
     data: {
       title, role: role?.slug ?? null, category: role?.category ?? null, seniority, employment_type, workplace,

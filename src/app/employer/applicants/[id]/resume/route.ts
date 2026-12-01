@@ -15,6 +15,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!app?.resume_id) return new NextResponse("Not found", { status: 404 });
   const { data: doc } = await supabase.from("documents").select("storage_path, mime_type").eq("id", app.resume_id).maybeSingle();
   if (!doc) return new NextResponse("Not found", { status: 404 });
+  // ?inline=1: the PDF itself, shown in the viewer on the applicant's page. It's served from this site so the page
+  // may frame it, and never cached (docs/m10-hiring.md, part 3).
+  if (req.nextUrl.searchParams.get("inline") === "1" && doc.mime_type === "application/pdf") {
+    const { data: file } = await createAdmin().storage.from("resumes").download(doc.storage_path);
+    if (!file) return new NextResponse("Not found", { status: 404 });
+    return new NextResponse(file, { headers: { "Content-Type": "application/pdf", "Content-Disposition": "inline", "Cache-Control": "private, no-store" } });
+  }
   const name = `${readSnapshot(app.snapshot).name} résumé.${RESUME_EXT[doc.mime_type as ResumeType] ?? "pdf"}`;
   const { data } = await createAdmin().storage.from("resumes").createSignedUrl(doc.storage_path, 60, { download: name });
   if (!data?.signedUrl) return new NextResponse("Not found", { status: 404 });

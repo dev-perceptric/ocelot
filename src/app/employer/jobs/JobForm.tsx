@@ -8,7 +8,7 @@ import { Select } from "@/components/Select";
 import { toast } from "@/components/Toast";
 import { Button, Field, IconButton, inputClass, textAreaClass } from "@/components/ui";
 import { X } from "lucide-react";
-import { jobChecklist, SENIORITIES, TYPES } from "@/lib/jobForm";
+import { jobChecklist, QUESTION_TYPES, questionType, SENIORITIES, TYPES, type Screening } from "@/lib/jobForm";
 import { EMPLOYMENT, SENIORITY, type Job } from "@/lib/jobs";
 import { CITIES, COUNTRIES } from "@/lib/places";
 import { CATEGORIES, CURRENCIES, PERIODS, ROLES } from "@/lib/taxonomy";
@@ -18,7 +18,7 @@ export type JobValues = {
   id: string | null; title: string; role: string | null; seniority: string | null; employment_type: string | null;
   workplace: string | null; office_places: string[]; eligible_countries: string[];
   salary_min: string; salary_max: string; salary_currency: string | null; salary_period: string | null;
-  description: string; apply_method: "ocelot" | "external"; apply_url: string; questions: string[];
+  description: string; apply_method: "ocelot" | "external"; apply_url: string; questions: Screening[];
 };
 
 const roleOptions = ROLES.map((r) => ({ value: r.slug, label: r.name, group: CATEGORIES.find((c) => c.slug === r.category)?.name }));
@@ -54,7 +54,7 @@ export function JobForm({ values, live, trusted, company }: { values: JobValues;
   const reread = () => setTimeout(() => { if (formRef.current) setSnap((b) => readForm(formRef.current!, b)); }, 0);
   const [workplace, setWorkplace] = useState(values.workplace);
   const [applyMethod, setApplyMethod] = useState(values.apply_method === "ocelot" && !values.id ? "external" : values.apply_method);
-  const [questions, setQuestions] = useState(values.questions.length ? values.questions : []);
+  const [questions, setQuestions] = useState(values.questions.map((q) => ({ prompt: q.prompt, type: questionType(q) })));
   const [descLength, setDescLength] = useState(values.description.length);
   const e = state.errors ?? {};
   useEffect(() => { if (state.savedAt && !state.error) toast("Job saved"); }, [state.savedAt, state.error]);
@@ -153,14 +153,19 @@ export function JobForm({ values, live, trusted, company }: { values: JobValues;
         {applyMethod === "ocelot" ? (
         <div className="flex flex-col gap-3">
           <p className="text-meta font-bold">Screening questions</p>
+          <p className="-mt-2 text-meta text-muted">A yes or no question can flag an answer you didn&apos;t ask for. Ocelot only flags it; you decide.</p>
           {questions.map((q, i) => (
-            <div key={i} className="flex items-center gap-2">
+            <div key={i} className="flex flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:items-center">
               <label htmlFor={`q-${i}`} className="sr-only">Question {i + 1}</label>
-              <input id={`q-${i}`} name="questions" value={q} maxLength={300} onChange={(ev) => setQuestions(questions.map((x, j) => (j === i ? ev.target.value : x)))} className={inputClass} />
-              <IconButton label={`Remove question ${i + 1}`} onClick={() => setQuestions(questions.filter((_, j) => j !== i))}><X size={20} aria-hidden /></IconButton>
+              <input id={`q-${i}`} name="questions" value={q.prompt} maxLength={300} onChange={(ev) => setQuestions(questions.map((x, j) => (j === i ? { ...x, prompt: ev.target.value } : x)))} className={inputClass} />
+              <div className="flex items-center gap-2">
+                <div className="w-56"><Select name="question_type" aria-label={`Answer type for question ${i + 1}`} value={q.type} onChange={(v) => setQuestions(questions.map((x, j) => (j === i ? { ...x, type: v ?? "text" } : x)))}
+                  options={QUESTION_TYPES.map((t) => ({ value: t.value, label: t.label }))} /></div>
+                <IconButton label={`Remove question ${i + 1}`} onClick={() => setQuestions(questions.filter((_, j) => j !== i))}><X size={20} aria-hidden /></IconButton>
+              </div>
             </div>
           ))}
-          {questions.length < 5 ? <Button type="button" variant="outline" className="self-start" onClick={() => setQuestions([...questions, ""])}>Add a question</Button> : null}
+          {questions.length < 5 ? <Button type="button" variant="outline" className="self-start" onClick={() => setQuestions([...questions, { prompt: "", type: "text" }])}>Add a question</Button> : null}
           {e.questions ? <p className="text-meta text-danger">{e.questions}</p> : null}
         </div>
         ) : null}

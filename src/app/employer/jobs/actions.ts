@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { readJob, type JobErrors } from "@/lib/jobForm";
+import { readJob, screeningOf, type JobErrors, type Screening } from "@/lib/jobForm";
 import { slugify } from "@/lib/jobs";
 import { myOrgs } from "@/lib/org";
 
@@ -15,20 +15,20 @@ const say = (e: { message: string } | null, fallback: string) =>
 const newSlug = (title: string, company: string) =>
   `${slugify(title) || "job"}-${slugify(company) || "company"}-${Math.random().toString(36).slice(2, 6)}`.slice(0, 100);
 
-async function saveQuestions(supabase: Awaited<ReturnType<typeof myOrgs>>["supabase"], jobId: string, questions: string[]) {
-  const { data: old } = await supabase.from("job_questions").select("id, prompt, position").eq("job_id", jobId).order("position");
-  const same = (old ?? []).length === questions.length && (old ?? []).every((q, i) => q.prompt === questions[i]);
+async function saveQuestions(supabase: Awaited<ReturnType<typeof myOrgs>>["supabase"], jobId: string, questions: Screening[]) {
+  const { data: old } = await supabase.from("job_questions").select("id, prompt, position, kind, wanted").eq("job_id", jobId).order("position");
+  const same = (old ?? []).length === questions.length && (old ?? []).every((q, i) => q.prompt === questions[i].prompt && q.kind === questions[i].kind && q.wanted === questions[i].wanted);
   if (same) return null;
   const del = await supabase.from("job_questions").delete().eq("job_id", jobId);
   if (del.error) return del.error;
   if (!questions.length) return null;
-  const { error } = await supabase.from("job_questions").insert(questions.map((prompt, position) => ({ job_id: jobId, prompt, position })));
+  const { error } = await supabase.from("job_questions").insert(questions.map((q, position) => ({ job_id: jobId, prompt: q.prompt, kind: q.kind, wanted: q.wanted, position })));
   return error;
 }
 
 // Saves the form; with intent=review also sends the job for review (the database checks it's complete).
 export async function saveJob(_: JobState, form: FormData): Promise<JobState> {
-  const { data, questions, errors } = readJob(form);
+  const { data, screening, errors } = readJob(form);
   if (!data) return { errors };
   const { supabase, user, current } = await myOrgs();
   if (!user || !current) return { error: "Choose a company first." };
@@ -44,7 +44,7 @@ export async function saveJob(_: JobState, form: FormData): Promise<JobState> {
     const { error } = await supabase.from("jobs").update(data).eq("id", id).eq("org_id", current.id);
     if (error) return { error: say(error, "The job didn't save. Try again.") };
   }
-  const qErr = await saveQuestions(supabase, id, questions);
+  const qErr = await saveQuestions(supabase, id, screening);
   if (qErr) return { error: say(qErr, "The questions didn't save. Try again.") };
 
   if (form.get("intent") === "review") {
@@ -89,7 +89,7 @@ export async function setJobStatus(id: string, status: "draft" | "closed"): Prom
 export async function duplicateJob(id: string): Promise<Result> {
   const { supabase, user, current } = await myOrgs();
   if (!user || !current) return { ok: false };
-  const { data: j } = await supabase.from("jobs").select("*, job_questions(prompt, position)").eq("id", id).eq("org_id", current.id).single();
+  const { data: j } = await supabase.from("jobs").select("*, job_questions(prompt, position, kind, wanted)").eq("id", id).eq("org_id", current.id).single();
   if (!j) return { ok: false, message: "That job wasn't found." };
   const { data: row, error } = await supabase.from("jobs").insert({
     org_id: current.id, slug: newSlug(j.title, current.name), created_by: user.id, status: "draft",
@@ -99,7 +99,8 @@ export async function duplicateJob(id: string): Promise<Result> {
     salary_period: j.salary_period, apply_method: j.apply_method, apply_url: j.apply_url,
   }).select("id").single();
   if (error || !row) return { ok: false, message: say(error, "The copy didn't save. Try again.") };
-  const qs = [...(j.job_questions ?? [])].sort((a, b) => a.position - b.position).map((q) => q.prompt);
+  const qs = [...(j.job_questions ?? [])].sort((a, b) => a.position - b.position)
+    .map(screeningOf);
   await saveQuestions(supabase, row.id, qs);
   redirect(`/employer/jobs/${row.id}?saved=1`);
 }

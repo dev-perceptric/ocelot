@@ -107,14 +107,14 @@ isOneToOne: false
                   ]
                 },"application_events": {
                   Row: {
-                    "actor_id": string | null,"application_id": string,"created_at": string,"from_stage": string | null,"id": string,"kind": string,"to_stage": string | null,"visible_to_candidate": boolean
+                    "actor_id": string | null,"application_id": string,"created_at": string,"from_stage": string | null,"id": string,"kind": string,"message": string | null,"to_stage": string | null,"visible_to_candidate": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"application_id": string,"created_at"?: string,"from_stage"?: string | null,"id"?: string,"kind": string,"to_stage"?: string | null,"visible_to_candidate"?: boolean
+                    "actor_id"?: string | null,"application_id": string,"created_at"?: string,"from_stage"?: string | null,"id"?: string,"kind": string,"message"?: string | null,"to_stage"?: string | null,"visible_to_candidate"?: boolean
                   }
                   Update: {
-                    "actor_id"?: string | null,"application_id"?: string,"created_at"?: string,"from_stage"?: string | null,"id"?: string,"kind"?: string,"to_stage"?: string | null,"visible_to_candidate"?: boolean
+                    "actor_id"?: string | null,"application_id"?: string,"created_at"?: string,"from_stage"?: string | null,"id"?: string,"kind"?: string,"message"?: string | null,"to_stage"?: string | null,"visible_to_candidate"?: boolean
                   }
                   Relationships: [
                     {
@@ -139,6 +139,26 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "application_notes_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"application_ratings": {
+                  Row: {
+                    "application_id": string,"stars": number,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"stars": number,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "application_id"?: string,"stars"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "application_ratings_application_id_fkey"
       columns: ["application_id"]
 isOneToOne: false
       referencedRelation: "applications"
@@ -413,14 +433,14 @@ isOneToOne: false
                   ]
                 },"job_questions": {
                   Row: {
-                    "id": string,"job_id": string,"position": number,"prompt": string,"required": boolean
+                    "id": string,"job_id": string,"kind": string,"position": number,"prompt": string,"required": boolean,"wanted": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"job_id": string,"position"?: number,"prompt": string,"required"?: boolean
+                    "id"?: string,"job_id": string,"kind"?: string,"position"?: number,"prompt": string,"required"?: boolean,"wanted"?: string | null
                   }
                   Update: {
-                    "id"?: string,"job_id"?: string,"position"?: number,"prompt"?: string,"required"?: boolean
+                    "id"?: string,"job_id"?: string,"kind"?: string,"position"?: number,"prompt"?: string,"required"?: boolean,"wanted"?: string | null
                   }
                   Relationships: [
                     {
@@ -1291,6 +1311,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "area": string,"jobs": number,"place": string
             }[]
+                           },
+"reject_with_note":
+{ Args: { "p_app": string,"p_note": string }; Returns: undefined
                            },
 "set_default_resume":
 { Args: { "p_doc": string }; Returns: undefined
