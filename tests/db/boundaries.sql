@@ -1494,5 +1494,25 @@ select pg_temp.expect((select count(*) from company_follows) = 0, 'a company can
 reset role;
 select pg_temp.expect((select count(*) from company_follows where user_id = '00000000-0000-0000-0000-0000000000e1') = 1
   and (select viewed_at > now() - interval '1 minute' from saved_searches where id = :'fay_mine'), 'and nobody else can change them');
+-- ---------- Job stats (054): counted views with no names, readable by the job's company only ----------
+reset role;
+select count_job_view(:'sdr');
+select count_job_view(:'sdr');
+select pg_temp.expect((select views from job_daily_views where job_id = :'sdr' and day = current_date) = 2, 'the server counts each view of a job for today');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.expect((select views from job_daily_views where job_id = :'sdr') = 2, 'the company sees its job''s view count');
+select pg_temp.expect((select views = 2 and applies >= 1 from job_stats(:'sdr_org') where job_id = :'sdr'), 'and its job stats');
+select pg_temp.fails(format($$select count_job_view(%L)$$, :'sdr'), 'a company cannot add views itself');
+select pg_temp.fails(format($$update job_daily_views set views = 9999 where job_id = %L$$, :'sdr'), 'or change the count');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a3');
+select pg_temp.expect((select count(*) from job_daily_views where job_id = :'sdr') = 0, 'other companies cannot see the views');
+select pg_temp.expect((select count(*) from job_stats(:'sdr_org')) = 0, 'or the stats');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.expect((select count(*) from job_daily_views) = 0 and (select count(*) from job_stats(:'sdr_org')) = 0, 'candidates cannot see them');
+select pg_temp.fails(format($$select count_job_view(%L)$$, :'sdr'), 'or add views');
+select pg_temp.act(null);
+select pg_temp.fails(format($$select count_job_view(%L)$$, :'sdr'), 'visitors cannot add views directly');
+select pg_temp.fails(format($$select * from job_stats(%L)$$, :'sdr_org'), 'or read stats');
+reset role;
 select set_payments(false);
 \echo 'All boundary tests passed.'

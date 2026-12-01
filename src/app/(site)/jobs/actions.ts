@@ -5,6 +5,7 @@ import { myTimeZone } from "@/lib/myTz";
 import { DEFAULT_TZ } from "@/lib/profile";
 import { cardStates, getJob, relatedJobs, searchJobs, type JobWithOrg } from "@/lib/queries";
 import { formatSalary } from "@/lib/jobs";
+import { countView } from "@/lib/jobViews";
 import type { CardState } from "@/components/JobCard";
 import { revalidatePath, unstable_cache } from "next/cache";
 import { createVisitor, currentUser } from "@/lib/supabase/server";
@@ -38,7 +39,8 @@ export async function jobPanel(slug: string): Promise<PanelJob | null> {
     ]) : Promise.resolve([{ data: null }, { data: null }, { data: null }] as const),
     job.status === "published" ? relatedJobs(job) : Promise.resolve({ company: [], similar: [] }),
   ]);
-  // Opening a job counts as viewing it, so the list can dim it next time.
+  // Opening a job adds to its view count for the company (no names), and for a signed-in person marks it viewed.
+  if (job.status === "published") await countView(job.id);
   if (user) await supabase.from("viewed_jobs").upsert({ user_id: user.id, job_id: job.id, viewed_at: new Date().toISOString() }, { onConflict: "user_id,job_id" });
   const tz = user && sent ? await myTimeZone(supabase, user.id) : DEFAULT_TZ;
   const { org, questions, ...rest } = job;

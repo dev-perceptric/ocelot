@@ -391,6 +391,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"job_daily_views": {
+                  Row: {
+                    "day": string,"job_id": string,"views": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day"?: string,"job_id": string,"views"?: number
+                  }
+                  Update: {
+                    "day"?: string,"job_id"?: string,"views"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "job_daily_views_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"job_questions": {
                   Row: {
                     "id": string,"job_id": string,"position": number,"prompt": string,"required": boolean
@@ -1141,6 +1161,12 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "name": string,"slug": string
             }[]
+                           },
+"count_job_view":
+{ Args: { "p_job": string }; Returns: undefined
+                           },
+"job_stats":
+{ Args: { "p_org": string }; Returns: { "applies": number,"job_id": string,"new_applies": number,"views": number,"views_week": number }[]
                            },
 "mark_jobs_seen":
 { Args: Record<PropertyKey, never>; Returns: string

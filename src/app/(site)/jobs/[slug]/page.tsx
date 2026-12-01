@@ -7,6 +7,7 @@ import { SITE_URL } from "@/lib/env";
 import { jobPostingJsonLd } from "@/lib/jobs";
 import { cardStates, getJob, relatedJobs, shownCopy } from "@/lib/queries";
 import { myResumes } from "@/lib/myResumes";
+import { countView } from "@/lib/jobViews";
 import { myTimeZone } from "@/lib/myTz";
 import { pickReason, pickResume } from "@/lib/resumes";
 import { DEFAULT_TZ } from "@/lib/profile";
@@ -44,6 +45,8 @@ export default async function JobPage({ params }: Props) {
     supabase.from("applications").select("id, submitted_at").eq("job_id", job.id).eq("candidate_id", user.id).maybeSingle(),
     supabase.from("company_follows").select("org_id").eq("org_id", job.org_id).maybeSingle(),
   ]) : [{ data: null }, { data: null }, { data: null }];
+  // Every visit adds to the job's view count for the company, with no names (docs/m10-hiring.md, part 1).
+  if (live) await countView(job.id);
   // A signed-in visit counts as viewing the job (docs/m9-job-search.md, part 2).
   if (user && live) await supabase.from("viewed_jobs").upsert({ user_id: user.id, job_id: job.id, viewed_at: new Date().toISOString() }, { onConflict: "user_id,job_id" });
   const notApplied = !sent && !(card && card.stage !== "saved");
