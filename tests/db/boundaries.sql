@@ -1451,5 +1451,32 @@ update profiles set match_areas = '{legal}' where id = '00000000-0000-0000-0000-
 select pg_temp.expect(not exists (select 1 from alert_jobs(:'fay_mine') where id = :'sdr'), 'and follows the profile when it changes');
 update saved_searches set filters = '{"mine": true, "off": ["area"]}' where id = :'fay_mine';
 select pg_temp.expect(exists (select 1 from alert_jobs(:'fay_mine') where id = :'sdr'), 'a part the person took out is left out');
+-- ---------- Hiding and viewed jobs (052): each person's own ----------
+select org_id as sdr_org from jobs where id = :'sdr' \gset
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+insert into hidden_jobs (user_id, job_id) values (auth.uid(), :'sdr');
+insert into hidden_companies (user_id, org_id) values (auth.uid(), :'sdr_org');
+insert into viewed_jobs (user_id, job_id) values (auth.uid(), :'sdr');
+select pg_temp.expect((select count(*) from hidden_jobs) = 1 and (select count(*) from hidden_companies) = 1 and (select count(*) from viewed_jobs) = 1, 'people can hide jobs and companies and keep viewed jobs');
+select pg_temp.fails(format($$insert into hidden_jobs (user_id, job_id) values (%L, %L)$$, '00000000-0000-0000-0000-0000000000e2', :'sdr'), 'nobody can hide a job for someone else');
+select pg_temp.fails(format($$insert into viewed_jobs (user_id, job_id) values (%L, %L)$$, '00000000-0000-0000-0000-0000000000e2', :'sdr'), 'or mark it viewed for them');
+select mark_jobs_seen() as first_before \gset
+select pg_temp.expect(:'first_before'::timestamptz < now() - interval '23 hours', 'a first visit counts the last day as new');
+select pg_temp.expect(mark_jobs_seen() = :'first_before'::timestamptz, 'a refresh during the same visit keeps what''s new');
+select pg_temp.fails($$update profiles set jobs_seen_before = now() where id = auth.uid()$$, 'only the visit function sets when the last visit was');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect((select count(*) from hidden_jobs) = 0 and (select count(*) from hidden_companies) = 0 and (select count(*) from viewed_jobs) = 0, 'another person sees none of it');
+delete from hidden_jobs; delete from viewed_jobs;
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.expect((select count(*) from hidden_jobs) = 0 and (select count(*) from hidden_companies) = 0 and (select count(*) from viewed_jobs) = 0, 'employers see none of it, even for their own jobs');
+reset role;
+select pg_temp.expect((select count(*) from hidden_jobs where user_id = '00000000-0000-0000-0000-0000000000e1') = 1 and (select count(*) from viewed_jobs where user_id = '00000000-0000-0000-0000-0000000000e1') = 1, 'and nobody else can remove it');
+select pg_temp.act(null);
+select pg_temp.fails($$select mark_jobs_seen()$$, 'visitors have no visits to mark');
+reset role;
+-- Views older than 180 days are pruned when a new one comes in.
+update viewed_jobs set viewed_at = now() - interval '200 days' where user_id = '00000000-0000-0000-0000-0000000000e1';
+insert into viewed_jobs (user_id, job_id) select '00000000-0000-0000-0000-0000000000e1', id from jobs where id <> :'sdr' limit 1;
+select pg_temp.expect((select count(*) from viewed_jobs where user_id = '00000000-0000-0000-0000-0000000000e1' and job_id = :'sdr') = 0, 'old views are pruned');
 select set_payments(false);
 \echo 'All boundary tests passed.'

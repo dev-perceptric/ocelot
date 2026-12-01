@@ -3,6 +3,7 @@ import { JobCard } from "@/components/JobCard";
 import { hasPrefs, matchNotes, prefsFromProfile } from "@/lib/matches";
 import { withMatches } from "@/lib/myMatches";
 import { cardStates, searchJobs } from "@/lib/queries";
+import { hiddenSets } from "@/lib/myJobs";
 import { readFilters } from "@/lib/search";
 import type { SearchStatus } from "@/lib/searchStatus";
 import type { createClient } from "@/lib/supabase/server";
@@ -30,10 +31,13 @@ export async function HomeMatches({ supabase, userId, status }: { supabase: Awai
   }
   const size = status === "open" ? 3 : 6;
   const all = readFilters({ mine: "1" });
-  const [{ jobs, total }, { total: week }] = await Promise.all([
-    searchJobs({ ...withMatches(all, prefs), posted: 7 }, 1, size),
+  const [{ jobs: found, total }, { total: week }, hidden] = await Promise.all([
+    searchJobs({ ...withMatches(all, prefs), posted: 7 }, 1, size + 6),
     searchJobs(withMatches(all, prefs), 1, 1),
+    hiddenSets(supabase),
   ]);
+  // Jobs and companies the person hid stay hidden here too.
+  const jobs = found.filter((j) => !hidden.jobs.has(j.id) && !hidden.orgs.has(j.org_id)).slice(0, size);
   const states = await cardStates(jobs.map((j) => j.id));
   return (
     <section className="mt-10">

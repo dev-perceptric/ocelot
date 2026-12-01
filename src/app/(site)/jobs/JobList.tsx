@@ -3,7 +3,7 @@
 import { ExternalLink, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { JobCard, type CardState } from "@/components/JobCard";
 import { JobDescription } from "@/components/JobDescription";
 import { CompanyLogo, IconButton, Loading, Tag } from "@/components/ui";
@@ -12,7 +12,9 @@ import type { Note } from "@/lib/matches";
 import type { JobWithOrg } from "@/lib/queries";
 import { roleName } from "@/lib/taxonomy";
 import { ApplyButton, OcelotApply, SaveButton } from "./[slug]/SaveApply";
-import { jobPanel, type PanelJob } from "./actions";
+import { hideCompany, hideJob, jobPanel, unhideCompany, unhideJob, type PanelJob } from "./actions";
+import { saveJob } from "@/app/app/tracker/actions";
+import { toast } from "@/components/Toast";
 
 // Find jobs on a wide screen works like a mail app: the list on the left, the job open on the right. The open job is
 // in the address (?job=slug), so it can be shared and the back button works. Up and down arrows (or j and k) move
@@ -28,10 +30,23 @@ function setJobParam(slug: string | null, replace = false) {
 
 // panelTop keeps the open job's panel clear of a sticky bar above the list; end goes under the last card. With
 // autoOpen off, the list fills the width and the panel opens only when someone picks a job.
-export function JobList({ jobs, states, signedIn, panelTop = "top-6 max-h-[calc(100vh-3rem)]", end, autoOpen = true, notes = {} }: {
+// Signed in on Find jobs (docs/m9-job-search.md, part 2): viewed jobs are dimmed, jobs already in the tracker from
+// another site say so, and each card can hide the job or its company (with Undo). With a job open, S saves it and
+// H hides it; ? shows the keys.
+export function JobList({ jobs: given, states: givenStates, signedIn, panelTop = "top-6 max-h-[calc(100vh-3rem)]", end, autoOpen = true, notes = {}, viewed = [], outside = {}, hideable = false }: {
   jobs: JobWithOrg[]; states: Record<string, CardState>; signedIn: boolean; panelTop?: string; end?: React.ReactNode; autoOpen?: boolean;
   notes?: Record<string, Note[]>; // how each job fits the person's job matches
+  viewed?: string[]; // job ids the person opened before
+  outside?: Record<string, CardState>; // jobs already in the tracker as a card from another site
+  hideable?: boolean;
 }) {
+  const [hidden, setHidden] = useState<{ jobs: string[]; orgs: string[] }>({ jobs: [], orgs: [] });
+  const jobs = useMemo(() => given.filter((j) => !hidden.jobs.includes(j.id) && !hidden.orgs.includes(j.org_id)), [given, hidden]);
+  const [savedNow, setSavedNow] = useState<Record<string, CardState>>({});
+  const states = useMemo(() => ({ ...givenStates, ...savedNow }), [givenStates, savedNow]);
+  const [opened, setOpened] = useState<string[]>([]);
+  const seen = useMemo(() => new Set([...viewed, ...opened]), [viewed, opened]);
+  const [keysShown, setKeysShown] = useState(false);
   const params = useSearchParams();
   const pathname = usePathname();
   const [wide, setWide] = useState(false);
@@ -45,6 +60,13 @@ export function JobList({ jobs, states, signedIn, panelTop = "top-6 max-h-[calc(
   const asked = params.get("job");
   const open = wide && !closed && jobs.length ? (asked ?? (autoOpen ? jobs[0].slug : null)) : null;
   const listRef = useRef<HTMLDivElement>(null);
+  const openId = jobs.find((j) => j.slug === open)?.id;
+  // The job open now is dimmed once the person moves on.
+  const [lastOpen, setLastOpen] = useState<string | undefined>(undefined);
+  if (signedIn && openId !== lastOpen) {
+    setLastOpen(openId);
+    if (lastOpen && !opened.includes(lastOpen)) setOpened([...opened, lastOpen]);
+  }
 
   useEffect(() => {
     const mq = window.matchMedia(WIDE);
@@ -63,12 +85,47 @@ export function JobList({ jobs, states, signedIn, panelTop = "top-6 max-h-[calc(
     link?.closest("[data-slug]")?.scrollIntoView({ block: "nearest" });
   }, []);
 
+  const hide = useCallback(async (job: JobWithOrg, what: "job" | "company") => {
+    const company = job.org?.name ?? "this company";
+    const put = (on: boolean) => setHidden((h) => what === "job"
+      ? { ...h, jobs: on ? [...h.jobs, job.id] : h.jobs.filter((x) => x !== job.id) }
+      : { ...h, orgs: on ? [...h.orgs, job.org_id] : h.orgs.filter((x) => x !== job.org_id) });
+    // The next job opens in the panel when the open one goes away.
+    if (open === job.slug) {
+      const i = jobs.findIndex((j) => j.slug === job.slug);
+      const next = jobs.slice(i + 1).concat(jobs.slice(0, i)).find((j) => what === "job" ? j.id !== job.id : j.org_id !== job.org_id);
+      if (next) setJobParam(next.slug, true);
+    }
+    put(true);
+    const r = what === "job" ? await hideJob(job.id) : await hideCompany(job.org_id);
+    if (!r.ok) { put(false); toast(r.message ?? "That didn't work. Try again."); return; }
+    toast(what === "job" ? "Hidden. You won't see this job again." : `Hidden all jobs from ${company}.`, {
+      label: "Undo",
+      onClick: () => { put(false); void (what === "job" ? unhideJob(job.id) : unhideCompany(job.org_id)); },
+    });
+  }, [open, jobs]);
+
+  const saveOpen = useCallback(async () => {
+    const job = jobs.find((j) => j.slug === open);
+    if (!job || states[job.id]) return;
+    const r = await saveJob(job.id);
+    if (r.ok && r.id) { setSavedNow((s) => ({ ...s, [job.id]: { id: r.id!, stage: "saved" } })); toast("Saved to My search"); }
+    else toast(r.message ?? "That didn't save.");
+  }, [jobs, open, states]);
+
   useEffect(() => {
     if (!wide) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey || (t && (t.closest("input, textarea, select, [contenteditable], [role=dialog], [role=listbox], [data-panel]")))) return;
       if (e.key === "Escape" && open) { setClosedFor(listKey); setJobParam(null, true); return; }
+      if (signedIn && e.key === "?") { setKeysShown((v) => !v); return; }
+      if (signedIn && open && (e.key === "s" || e.key === "h")) {
+        e.preventDefault();
+        if (e.key === "s") void saveOpen();
+        else if (hideable) { const job = jobs.find((j) => j.slug === open); if (job) void hide(job, "job"); }
+        return;
+      }
       const down = e.key === "ArrowDown" || e.key === "j", up = e.key === "ArrowUp" || e.key === "k";
       // Arrows move between jobs only while one is open; otherwise they scroll the page as usual.
       if ((!down && !up) || !open) return;
@@ -78,16 +135,23 @@ export function JobList({ jobs, states, signedIn, panelTop = "top-6 max-h-[calc(
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [wide, open, jobs, select, listKey]);
+  }, [wide, open, jobs, select, listKey, signedIn, hideable, hide, saveOpen]);
 
   return (
     // minmax(0, ...) columns keep a long title or place from pushing a card past the edge of a phone screen.
     <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 ${open ? "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" : ""}`}>
       <div ref={listRef} className="grid grid-cols-[minmax(0,1fr)] content-start gap-4">
+        {signedIn && wide ? (
+          <p className="text-meta text-muted">
+            {keysShown ? <>With a job open: <Kbd>J</Kbd> <Kbd>K</Kbd> next and previous, <Kbd>S</Kbd> save{hideable ? <>, <Kbd>H</Kbd> hide</> : null}, <Kbd>Esc</Kbd> close. <button type="button" className="underline" onClick={() => setKeysShown(false)}>Hide keys</button></>
+              : <button type="button" className="underline" onClick={() => setKeysShown(true)}>Keyboard keys</button>}
+          </p>
+        ) : null}
         {jobs.map((job) => (
           <div key={job.id} data-slug={job.slug}>
             <JobCard job={job} company={job.org?.name ?? ""} agency={job.org?.agency?.name} logo={job.org?.logo_url} state={states[job.id] ?? null} signedIn={signedIn}
-              selected={open === job.slug} notes={notes[job.id]}
+              selected={open === job.slug} notes={notes[job.id]} seen={seen.has(job.id)} outside={outside[job.id] ?? null}
+              onHide={hideable ? (what) => void hide(job, what) : undefined}
               onOpen={(e) => {
                 if (!window.matchMedia(WIDE).matches || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                 e.preventDefault();
@@ -213,4 +277,8 @@ function PanelBody({ p, onClose }: { p: PanelJob; onClose: () => void }) {
       <p className="mt-8"><Link href={`/jobs/${job.slug}`} className="text-body font-bold underline">Open the full job page</Link></p>
     </>
   );
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="border border-b-2 border-input-border bg-surface px-1.5 font-[family-name:var(--font-ui)] text-label font-bold text-ink rounded-[var(--radius-control)]">{children}</kbd>;
 }

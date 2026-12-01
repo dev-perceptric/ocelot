@@ -297,6 +297,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"hidden_companies": {
+                  Row: {
+                    "created_at": string,"org_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"org_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"org_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "hidden_companies_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"hidden_jobs": {
+                  Row: {
+                    "created_at": string,"job_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"job_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"job_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "hidden_jobs_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"industries": {
                   Row: {
                     "name": string,"position": number,"slug": string
@@ -585,14 +625,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "city": string | null,"country_code": string | null,"created_at": string,"email": string | null,"full_name": string | null,"headline": string | null,"id": string,"intent": string | null,"languages": (string)[],"links": NonNullable<Json>,"match_areas": (string)[],"match_levels": (string)[],"match_min_pay": number | null,"open_to": (string)[],"phone": string | null,"preferences": NonNullable<Json>,"salary_hope_currency": string | null,"salary_hope_min": number | null,"salary_hope_period": string | null,"search_status": string,"search_status_at": string | null,"time_zone": string,"updated_at": string,"work_countries": (string)[],"years_experience": number | null
+                    "city": string | null,"country_code": string | null,"created_at": string,"email": string | null,"full_name": string | null,"headline": string | null,"id": string,"intent": string | null,"jobs_seen_at": string | null,"jobs_seen_before": string | null,"languages": (string)[],"links": NonNullable<Json>,"match_areas": (string)[],"match_levels": (string)[],"match_min_pay": number | null,"open_to": (string)[],"phone": string | null,"preferences": NonNullable<Json>,"salary_hope_currency": string | null,"salary_hope_min": number | null,"salary_hope_period": string | null,"search_status": string,"search_status_at": string | null,"time_zone": string,"updated_at": string,"work_countries": (string)[],"years_experience": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "city"?: string | null,"country_code"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string | null,"headline"?: string | null,"id": string,"intent"?: string | null,"languages"?: (string)[],"links"?: NonNullable<Json>,"match_areas"?: (string)[],"match_levels"?: (string)[],"match_min_pay"?: number | null,"open_to"?: (string)[],"phone"?: string | null,"preferences"?: NonNullable<Json>,"salary_hope_currency"?: string | null,"salary_hope_min"?: number | null,"salary_hope_period"?: string | null,"search_status"?: string,"search_status_at"?: string | null,"time_zone"?: string,"updated_at"?: string,"work_countries"?: (string)[],"years_experience"?: number | null
+                    "city"?: string | null,"country_code"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string | null,"headline"?: string | null,"id": string,"intent"?: string | null,"jobs_seen_at"?: string | null,"jobs_seen_before"?: string | null,"languages"?: (string)[],"links"?: NonNullable<Json>,"match_areas"?: (string)[],"match_levels"?: (string)[],"match_min_pay"?: number | null,"open_to"?: (string)[],"phone"?: string | null,"preferences"?: NonNullable<Json>,"salary_hope_currency"?: string | null,"salary_hope_min"?: number | null,"salary_hope_period"?: string | null,"search_status"?: string,"search_status_at"?: string | null,"time_zone"?: string,"updated_at"?: string,"work_countries"?: (string)[],"years_experience"?: number | null
                   }
                   Update: {
-                    "city"?: string | null,"country_code"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string | null,"headline"?: string | null,"id"?: string,"intent"?: string | null,"languages"?: (string)[],"links"?: NonNullable<Json>,"match_areas"?: (string)[],"match_levels"?: (string)[],"match_min_pay"?: number | null,"open_to"?: (string)[],"phone"?: string | null,"preferences"?: NonNullable<Json>,"salary_hope_currency"?: string | null,"salary_hope_min"?: number | null,"salary_hope_period"?: string | null,"search_status"?: string,"search_status_at"?: string | null,"time_zone"?: string,"updated_at"?: string,"work_countries"?: (string)[],"years_experience"?: number | null
+                    "city"?: string | null,"country_code"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string | null,"headline"?: string | null,"id"?: string,"intent"?: string | null,"jobs_seen_at"?: string | null,"jobs_seen_before"?: string | null,"languages"?: (string)[],"links"?: NonNullable<Json>,"match_areas"?: (string)[],"match_levels"?: (string)[],"match_min_pay"?: number | null,"open_to"?: (string)[],"phone"?: string | null,"preferences"?: NonNullable<Json>,"salary_hope_currency"?: string | null,"salary_hope_min"?: number | null,"salary_hope_period"?: string | null,"search_status"?: string,"search_status_at"?: string | null,"time_zone"?: string,"updated_at"?: string,"work_countries"?: (string)[],"years_experience"?: number | null
                   }
                   Relationships: [
                     {
@@ -794,6 +834,26 @@ isOneToOne: false
       columns: ["resume_id"]
 isOneToOne: false
       referencedRelation: "documents"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"viewed_jobs": {
+                  Row: {
+                    "job_id": string,"user_id": string,"viewed_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "job_id": string,"user_id": string,"viewed_at"?: string
+                  }
+                  Update: {
+                    "job_id"?: string,"user_id"?: string,"viewed_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "viewed_jobs_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
       referencedColumns: ["id"]
     }
                   ]
@@ -1061,6 +1121,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "name": string,"slug": string
             }[]
+                           },
+"mark_jobs_seen":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "mark_applied":
 { Args: { "p_job": string,"p_resume"?: string }; Returns: string

@@ -23,7 +23,11 @@ export type Filters = {
   noAgency: boolean; // leave out jobs posted by recruiting agencies
   mine: boolean; // "Use my profile": add the signed-in person's job matches (src/lib/matches.ts)
   off: string[]; // parts of the profile they took out: area, where, country, level, pay
+  tab: Tab; // signed-in tabs on Find jobs: all, new since the last visit, saved, hidden
 };
+
+export const TABS = ["all", "new", "saved", "hidden"] as const;
+export type Tab = (typeof TABS)[number];
 
 export const MATCH_PARTS = ["area", "where", "country", "level", "pay"] as const;
 
@@ -68,6 +72,7 @@ export function readFilters(p: Params): Filters {
     noAgency: one(p.no_agency) === "1",
     mine: one(p.mine) === "1",
     off: one(p.mine) === "1" ? all(p.off).filter((o) => (MATCH_PARTS as readonly string[]).includes(o)) : [],
+    tab: (TABS as readonly string[]).includes(one(p.tab) ?? "") ? (one(p.tab) as Tab) : "all",
   };
 }
 
@@ -90,6 +95,7 @@ export function filtersQuery(f: Filters, page = 1): string {
   if (f.noAgency) s.set("no_agency", "1");
   if (f.mine) s.set("mine", "1");
   if (f.mine && f.off.length) s.set("off", f.off.join(","));
+  if (f.tab && f.tab !== "all") s.set("tab", f.tab);
   if (page > 1) s.set("page", String(page));
   const out = s.toString();
   return out ? `?${out}` : "";
@@ -102,7 +108,7 @@ export const activeCount = (f: Filters) =>
 // Saved searches keep the filters (without the words) as JSON; the words go in their own column. When a job was
 // posted and the order don't apply to alerts, which only send new jobs.
 // A search made with "Use my profile" saves mine (and off), so its alerts follow the profile as it changes.
-export type SavedFilters = Omit<Filters, "q" | "posted" | "sort" | "minPay" | "noAgency" | "mine" | "off"> & { min_pay: number | null; no_agency?: boolean; mine?: boolean; off?: string[] };
+export type SavedFilters = Omit<Filters, "q" | "posted" | "sort" | "minPay" | "noAgency" | "mine" | "off" | "tab"> & { min_pay: number | null; no_agency?: boolean; mine?: boolean; off?: string[] };
 export const toSaved = (f: Filters): SavedFilters =>
   ({ where: f.where, country: f.country, city: f.city, region: f.region, category: f.category, role: f.role, industry: f.industry, level: f.level, type: f.type, pay: f.pay, min_pay: f.minPay,
     ...(f.noAgency ? { no_agency: true } : {}), ...(f.mine ? { mine: true, off: f.off } : {}) });
