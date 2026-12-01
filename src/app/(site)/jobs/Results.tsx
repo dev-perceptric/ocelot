@@ -3,8 +3,10 @@ import { PageNumbers } from "@/components/ui";
 import { EMPLOYMENT, SENIORITY } from "@/lib/jobs";
 import { countryName, placeName } from "@/lib/places";
 import { regionName } from "@/lib/regions";
-import { cardStates, countJobs, PAGE_SIZE, searchJobs } from "@/lib/queries";
-import { filtersQuery, payLabel, POSTED_LABEL, readFilters, type Filters as F } from "@/lib/search";
+import { cardStates, countJobs, PAGE_SIZE, searchJobs, type JobWithOrg } from "@/lib/queries";
+import { hiddenList, hiddenSets, pageLayer, trackedJobs } from "@/lib/myJobs";
+import { HiddenList } from "./HiddenList";
+import { filtersQuery, payLabel, POSTED_LABEL, readFilters, type Filters as F, type Tab } from "@/lib/search";
 import { searchHref } from "@/lib/seo";
 import { categoryName, industryName, roleName } from "@/lib/taxonomy";
 import { currentUser } from "@/lib/supabase/server";
@@ -58,14 +60,35 @@ export async function JobResults({ filters: f, page, heading, intro, footer, bas
   const { supabase, user } = await currentUser();
   // Signed in: the person's job matches, for "Use my profile" and the notes on each card (docs/m9-job-search.md).
   const prefs = await myMatchPrefs(supabase, user?.id);
-  const { jobs, total } = await searchJobs(withMatches(f, prefs), page);
+  const input = withMatches(f, prefs);
+  // Signed in: when this visit started (for "New since your last visit") and what they hid (part 2).
+  const [before, hidden] = user
+    ? await Promise.all([supabase.rpc("mark_jobs_seen").then((r) => (r.data as string | null) ?? null), hiddenSets(supabase)])
+    : [null, { jobs: new Set<string>(), orgs: new Set<string>() }];
+  const tab = user ? f.tab : "all";
+  const searching = tab === "all" || tab === "new";
+  const [found, allTotal, newTotal, tracked, hiddenRows, savedCount] = await Promise.all([
+    searching ? searchJobs(tab === "new" && before ? { ...input, since: before } : input, page) : Promise.resolve({ jobs: [] as JobWithOrg[], total: 0 }),
+    tab === "all" ? Promise.resolve(-1) : countJobs(input),
+    user && before ? countJobs({ ...input, since: before }) : Promise.resolve(0),
+    tab === "saved" ? trackedJobs(supabase) : Promise.resolve(null),
+    tab === "hidden" ? hiddenList(supabase) : Promise.resolve(null),
+    user ? supabase.from("tracker_items").select("id", { count: "exact", head: true }).not("job_id", "is", null).in("stage", ["saved", "applied", "interviewing", "offer"]).then((r) => r.count ?? 0) : Promise.resolve(0),
+  ]);
+  const jobs = tracked ? tracked.jobs : found.jobs.filter((j) => !hidden.jobs.has(j.id) && !hidden.orgs.has(j.org_id));
+  const total = tracked ? tracked.jobs.length : found.total;
   const active = chips(f);
   const href = (g: F, n = 1) => searchHref(g, n, base);
-  const [states, alternatives] = await Promise.all([
-    user ? cardStates(jobs.map((j) => j.id)) : Promise.resolve({}),
-    !jobs.length && (f.q || active.length) ? looser(f, active, base) : Promise.resolve([]),
+  const [states, alternatives, layer] = await Promise.all([
+    tracked ? Promise.resolve(tracked.states) : user ? cardStates(jobs.map((j) => j.id)) : Promise.resolve({}),
+    searching && !jobs.length && (f.q || active.length) ? looser(f, active, base) : Promise.resolve([]),
+    user ? pageLayer(supabase, jobs) : Promise.resolve({ viewed: [], outside: {} }),
   ]);
   const from = (page - 1) * PAGE_SIZE + 1, to = Math.min(page * PAGE_SIZE, total);
+  const tabs: [Tab, string, number][] = [
+    ["all", "All", allTotal < 0 ? found.total : allTotal], ["new", "New since your last visit", newTotal],
+    ["saved", "Saved", savedCount], ["hidden", "Hidden", hidden.jobs.size + hidden.orgs.size],
+  ];
 
   return (
     <div className={base ? "" : "mx-auto max-w-[1200px] px-5 py-10 md:px-8 md:py-12"}>
@@ -78,12 +101,23 @@ export async function JobResults({ filters: f, page, heading, intro, footer, bas
       <div className="sticky top-0 z-30 -mx-5 mt-4 border-b border-border bg-surface px-5 py-3 md:-mx-8 md:px-8"><StickyFilters filters={f} /></div>
 
       {user ? (
+        <nav aria-label="Your jobs" className="mt-5 flex gap-6 overflow-x-auto border-b border-border">
+          {tabs.map(([k, label, n]) => (
+            <Link key={k} href={href({ ...f, tab: k })} aria-current={tab === k ? "page" : undefined} scroll={false}
+              className={`-mb-px shrink-0 whitespace-nowrap border-b-[3px] py-2 text-body font-bold ${tab === k ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+              {label} <span className="font-normal">{n.toLocaleString("en-US")}</span>
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+      {user && searching ? (
         <div className="mt-4">
           <MineToggle on={f.mine} setup={!hasPrefs(prefs)} href={href({ ...f, mine: !f.mine, off: [] })}
             chips={matchChips(prefs).filter((c) => !f.off.includes(c.part)).map((c) => ({ label: c.label, href: href({ ...f, off: [...f.off, c.part] }) }))} />
         </div>
       ) : null}
-      <div className="mt-5 flex flex-wrap items-center gap-2">
+      {hiddenRows ? <HiddenList jobs={hiddenRows.jobs} companies={hiddenRows.companies} /> : null}
+      {searching ? <div className="mt-5 flex flex-wrap items-center gap-2">
         <p className="mr-2 text-meta text-muted" role="status">
           {total === 0 ? "0 jobs" : total <= PAGE_SIZE ? `${total.toLocaleString("en-US")} ${total === 1 ? "job" : "jobs"}` : `${from.toLocaleString("en-US")}–${to.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} jobs`}
         </p>
@@ -99,10 +133,16 @@ export async function JobResults({ filters: f, page, heading, intro, footer, bas
           <SaveSearch signedIn={Boolean(user)} search={filtersQuery(f)}
             defaultName={[...(f.mine ? ["My matches"] : []), ...(f.q ? [f.q] : []), ...active.map((c) => c.label)].slice(0, 3).join(", ") || "New jobs"} />
         </div>
-      </div>
-      {jobs.length ? (
+      </div> : null}
+      {tracked ? <p className="mt-5 text-meta text-muted" role="status">{total ? `${total.toLocaleString("en-US")} live ${total === 1 ? "job" : "jobs"} in your tracker` : ""}</p> : null}
+      {hiddenRows ? null : jobs.length ? (
         <JobList jobs={jobs} states={states} signedIn={Boolean(user)} panelTop="top-24 max-h-[calc(100vh-7rem)]"
-          notes={hasPrefs(prefs) ? Object.fromEntries(jobs.map((j) => [j.id, matchNotes(j, prefs)])) : {}} />
+          notes={hasPrefs(prefs) ? Object.fromEntries(jobs.map((j) => [j.id, matchNotes(j, prefs)])) : {}}
+          viewed={layer.viewed} outside={layer.outside} hideable={Boolean(user) && searching} />
+      ) : tracked ? (
+        <p className="mt-4 border border-border bg-surface p-8 text-body text-muted rounded-[var(--radius-card)]">No saved jobs that are still live. Use the bookmark on any job to save it to your tracker.</p>
+      ) : tab === "new" ? (
+        <p className="mt-4 border border-border bg-surface p-8 text-body text-muted rounded-[var(--radius-card)]">Nothing new since your last visit{f.q || active.length || f.mine ? " for this search" : ""}. New jobs come in every hour.</p>
       ) : (
         <div className="mt-4 border border-border bg-surface p-8 rounded-[var(--radius-card)]">
           <p className="text-card font-bold">{f.q || active.length ? `No jobs match${f.q ? ` "${f.q}"` : ""}${active.length ? ` with ${active.map((c) => c.label).join(", ")}` : ""}.` : "New jobs are on the way."}</p>
@@ -118,7 +158,7 @@ export async function JobResults({ filters: f, page, heading, intro, footer, bas
           ) : f.q || active.length ? <p className="mt-2 text-body text-muted">Try fewer filters or other words.</p> : null}
         </div>
       )}
-      <PageNumbers page={page} total={total} size={PAGE_SIZE} href={(n) => href(f, n)} />
+      {searching ? <PageNumbers page={page} total={total} size={PAGE_SIZE} href={(n) => href(f, n)} /> : null}
       {footer}
     </div>
   );

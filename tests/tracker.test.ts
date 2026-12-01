@@ -36,3 +36,13 @@ test("dropped cards land between their neighbours", () => {
   assert.equal(positionBetween(null, 1000), 0);
   assert.equal(positionBetween(3000, null), 4000);
 });
+
+test("a job already in the tracker from another site is found by title and company", async () => {
+  const { outsideMatches, sameJobKey } = await import("../src/lib/tracker.ts");
+  assert.equal(sameJobKey("Senior Product Marketing Manager", "Quill & Co."), sameJobKey("senior product-marketing manager", "Quill"));
+  const found = outsideMatches(
+    [{ id: "j1", title: "Senior Product Marketing Manager", company: "Quill & Co" }, { id: "j2", title: "Designer", company: "Beta" }],
+    [{ id: "c1", title: "Senior Product Marketing Manager", company: "Quill & Co, Inc.", stage: "applied" }, { id: "c2", title: "Designer", company: "", stage: "saved" }],
+  );
+  assert.deepEqual(found, { j1: { id: "c1", stage: "applied" } });
+});

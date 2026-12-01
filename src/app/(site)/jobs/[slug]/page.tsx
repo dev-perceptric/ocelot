@@ -42,6 +42,8 @@ export default async function JobPage({ params }: Props) {
     supabase.from("tracker_items").select("id, stage, application_id").eq("job_id", job.id).order("created_at").limit(1).maybeSingle(),
     supabase.from("applications").select("id, submitted_at").eq("job_id", job.id).eq("candidate_id", user.id).maybeSingle(),
   ]) : [{ data: null }, { data: null }];
+  // A signed-in visit counts as viewing the job (docs/m9-job-search.md, part 2).
+  if (user && live) await supabase.from("viewed_jobs").upsert({ user_id: user.id, job_id: job.id, viewed_at: new Date().toISOString() }, { onConflict: "user_id,job_id" });
   const notApplied = !sent && !(card && card.stage !== "saved");
   const [tz, related, resumes] = await Promise.all([
     user && sent ? myTimeZone(supabase, user.id) : Promise.resolve(DEFAULT_TZ),

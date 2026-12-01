@@ -25,10 +25,23 @@ Each ships as its own pull request.
 | Notes on cards | Each card on Find jobs and Home says how the job fits: "Pay meets your $100k", "Remote OK in Canada", "Senior fits your level", or what doesn't fit (`matchNotes` in `src/lib/matches.ts`) |
 | Find jobs in the workspace | `/app/jobs`. The sidebar's Find jobs goes there, with Use my profile on once matches are set |
 
+### 2. Hiding, viewed jobs and tabs
+
+| Item | Detail |
+|---|---|
+| Hide | Each card's "…" menu: "Not interested in this job" or "Hide all jobs from (company)", with Undo on the toast. Stored in `hidden_jobs` and `hidden_companies` (owner only, up to 5,000 jobs and 500 companies). Find jobs and Home's "New jobs for you" leave them out after the shared search runs |
+| Tabs | For signed-in people on Find jobs: All, New since your last visit, Saved, Hidden, each with a count (`?tab=`). Saved lists live jobs still in play in the tracker. Hidden lists what was hidden, each with Show again |
+| Last visit | `mark_jobs_seen()` starts a visit when Find jobs opens more than 30 minutes after the last time, and returns when the visit before started; a first visit counts the last day. Search's `since` uses it |
+| Viewed | Opening a job (the panel or its page) records it in `viewed_jobs`; the list dims viewed jobs and says "Viewed". Kept 180 days |
+| Already in your tracker | A job whose title and company match a card the person added themselves says "Already in your tracker from another site", with its stage and a link to the card (`outsideMatches` in `src/lib/tracker.ts`) |
+| Closing soon | Live jobs ending within a week show "Closes today", "Closes tomorrow" or "Closes in N days" |
+| Keys | With a job open on a wide screen: J and K (or the arrows) move, S saves, H hides, Esc closes, ? shows the keys |
+
 ## Running cost
 
 | Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
 |---|---:|---:|
 | New profile columns | $0 | $0 |
 | Searches with a person's matches (cached for 5 minutes and shared by everyone with the same matches) | $0 | $0 |
+| Hidden and viewed rows (viewed kept 180 days; about 200 rows per active person) | $0 (about 0.2 million rows) | $0 (about 4 million rows, well inside the server) |
 | **Milestone 9 adds** | **$0** | **$0** |

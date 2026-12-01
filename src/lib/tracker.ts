@@ -79,3 +79,21 @@ export function positionBetween(before: number | null, after: number | null): nu
   if (after === null) return before + 1000;
   return (before + after) / 2;
 }
+
+// ---------- The same job found elsewhere (docs/m9-job-search.md, part 2) ----------
+
+// Titles and companies compared loosely: case, punctuation, "Inc." and the like don't matter.
+const loose = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/\b(inc|llc|ltd|limited|co|corp|corporation|gmbh|pte|plc|sa|ag)\b\.?/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+export const sameJobKey = (title: string, company: string) => `${loose(title)}|${loose(company)}`;
+
+// Jobs on a list that are already in the person's tracker as a card they added themselves (from another site).
+export function outsideMatches(jobs: { id: string; title: string; company: string }[], cards: { id: string; title: string; company: string; stage: string }[]): Record<string, { id: string; stage: string }> {
+  const byKey = new Map(cards.filter((c) => c.company).map((c) => [sameJobKey(c.title, c.company), c]));
+  const out: Record<string, { id: string; stage: string }> = {};
+  for (const j of jobs) {
+    const c = byKey.get(sameJobKey(j.title, j.company));
+    if (c) out[j.id] = { id: c.id, stage: c.stage };
+  }
+  return out;
+}

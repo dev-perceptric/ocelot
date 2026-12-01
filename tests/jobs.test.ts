@@ -51,3 +51,14 @@ test("posted dates", () => {
   assert.equal(postedAgo("2026-10-25T12:00:00Z", now), "3 days ago");
   assert.equal(postedAgo("2026-10-07T12:00:00Z", now), "3 weeks ago");
 });
+
+test("jobs ending within a week say when", async () => {
+  const { closesIn } = await import("../src/lib/jobs.ts");
+  const now = new Date("2026-12-01T12:00:00Z");
+  assert.equal(closesIn("2026-12-01T20:00:00Z", now), "Closes today");
+  assert.equal(closesIn("2026-12-02T20:00:00Z", now), "Closes tomorrow");
+  assert.equal(closesIn("2026-12-05T13:00:00Z", now), "Closes in 4 days");
+  assert.equal(closesIn("2026-12-20T00:00:00Z", now), null);
+  assert.equal(closesIn("2026-11-30T00:00:00Z", now), null);
+  assert.equal(closesIn(null, now), null);
+});

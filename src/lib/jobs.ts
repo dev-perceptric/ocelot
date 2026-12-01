@@ -142,6 +142,15 @@ export function jobPostingJsonLd(job: Job, org: Org, siteUrl: string): Record<st
 }
 
 // "Today", "3 days ago", "2 weeks ago".
+// A live job ending within a week: "Closes today", "Closes tomorrow", "Closes in 5 days". Otherwise null.
+export function closesIn(expiresAt: string | null, now = new Date()): string | null {
+  if (!expiresAt) return null;
+  const ms = new Date(expiresAt).getTime() - now.getTime();
+  if (ms <= 0 || ms > 7 * 86_400_000) return null;
+  const days = Math.floor(ms / 86_400_000);
+  return days === 0 ? "Closes today" : days === 1 ? "Closes tomorrow" : `Closes in ${days} days`;
+}
+
 export function postedAgo(iso: string | null, now = new Date()): string {
   if (!iso) return "";
   const days = Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000);

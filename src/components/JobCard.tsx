@@ -4,8 +4,9 @@ import { Bookmark, BookmarkCheck, Check } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/Toast";
+import { Menu } from "@/components/Menu";
 import { CompanyLogo, Tag } from "@/components/ui";
-import { EMPLOYMENT, SENIORITY, formatSalary, formatWhere, postedAgo, type Job } from "@/lib/jobs";
+import { EMPLOYMENT, SENIORITY, closesIn, formatSalary, formatWhere, postedAgo, type Job } from "@/lib/jobs";
 import { STAGE_LABEL, type Stage } from "@/lib/tracker";
 import { saveJob } from "@/app/app/tracker/actions";
 import type { Note } from "@/lib/matches";
@@ -20,8 +21,10 @@ export function isNew(publishedAt: string | null, now = Date.now()) {
 // Order: role, company, where you can be hired from, pay, then short facts and how recent. Promoted listings say so.
 // The whole card opens the job; on Find jobs a wide screen opens it in the panel beside the list (onOpen).
 // The bookmark saves the job to My search; jobs already there say Saved or their stage.
-// notes: how the job fits the signed-in person's job matches (src/lib/matches.ts).
-export function JobCard({ job, company, agency = null, logo, state = null, signedIn = false, selected = false, onOpen, notes = [] }: {
+// notes: how the job fits the signed-in person's job matches (src/lib/matches.ts). seen: opened before, so it's dimmed.
+// outside: the same job is already in their tracker, added from another site. onHide: the "…" menu to hide the job
+// or its company (docs/m9-job-search.md, part 2).
+export function JobCard({ job, company, agency = null, logo, state = null, signedIn = false, selected = false, onOpen, notes = [], seen = false, outside = null, onHide }: {
   job: Job;
   company: string;
   agency?: string | null; // the recruiting agency that posted it for the company
@@ -31,8 +34,15 @@ export function JobCard({ job, company, agency = null, logo, state = null, signe
   selected?: boolean;
   onOpen?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   notes?: Note[];
+  seen?: boolean;
+  outside?: CardState | null;
+  onHide?: (what: "job" | "company") => void;
 }) {
   const [card, setCard] = useState<CardState | null>(state);
+  // Follows a save made elsewhere (the S key on Find jobs).
+  const [given, setGiven] = useState(state);
+  if (state !== given) { setGiven(state); setCard(state); }
+  const closing = job.status === "published" ? closesIn(job.expires_at) : null;
   const [pending, start] = useTransition();
   const salary = formatSalary(job);
   const promoted = job.featured_until && new Date(job.featured_until) > new Date();
@@ -49,7 +59,7 @@ export function JobCard({ job, company, agency = null, logo, state = null, signe
       <CompanyLogo name={company} src={logo} size={44} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="min-w-0 break-words text-card font-bold">
+          <h3 className={`min-w-0 break-words text-card font-bold ${seen && !selected ? "text-muted" : ""}`}>
             {/* The link covers the card, so the whole card opens the job. */}
             <Link href={`/jobs/${job.slug}`} onClick={onOpen} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
               {job.title}
@@ -79,15 +89,22 @@ export function JobCard({ job, company, agency = null, logo, state = null, signe
                 <Bookmark size={20} strokeWidth={1.75} aria-hidden />
               </button>
             )}
+            {onHide ? (
+              <Menu label={`More for ${job.title}`} items={[
+                { label: "Not interested in this job", onSelect: () => onHide("job") },
+                { label: `Hide all jobs from ${company}`, onSelect: () => onHide("company") },
+              ]} />
+            ) : null}
           </div>
         </div>
         <p className="text-body">{[company, formatWhere(job)].filter(Boolean).join(" / ")}</p>
         {agency ? <p className="text-meta text-muted">Posted by {agency} for {company}</p> : null}
         {salary ? <p className="text-body font-bold">{salary}</p> : null}
-        {facts.length || stage || promoted || job.apply_method === "ocelot" || isNew(job.published_at) ? (
+        {facts.length || stage || promoted || closing || job.apply_method === "ocelot" || isNew(job.published_at) ? (
           <div className="mt-1 flex flex-wrap gap-2">
             {promoted ? <span className="contents sm:hidden"><Tag tone="brand">Promoted listing</Tag></span> : null}
-            {isNew(job.published_at) ? <Tag tone="info">New</Tag> : null}
+            {isNew(job.published_at) && !seen ? <Tag tone="info">New</Tag> : null}
+            {closing ? <Tag tone="warning">{closing}</Tag> : null}
             {stage ? <Tag tone={card?.stage === "saved" ? "neutral" : "progress"}>{stage}</Tag> : null}
             {job.apply_method === "ocelot" ? <Tag tone="success">Apply on Ocelot</Tag> : null}
             {facts.map((f) => <Tag key={f}>{f}</Tag>)}
@@ -102,7 +119,13 @@ export function JobCard({ job, company, agency = null, logo, state = null, signe
             ))}
           </ul>
         ) : null}
-        <p className="mt-1 text-meta text-muted">{postedAgo(job.published_at)}</p>
+        {outside && !card ? (
+          <p className="relative z-10 mt-1 text-meta">
+            <Link href={`/app/tracker/${outside.id}`} className="underline">Already in your tracker from another site</Link>
+            {outside.stage !== "saved" ? <span className="text-muted">, {STAGE_LABEL[outside.stage as Stage] ?? outside.stage}</span> : null}
+          </p>
+        ) : null}
+        <p className="mt-1 text-meta text-muted">{postedAgo(job.published_at)}{seen ? " · Viewed" : ""}</p>
       </div>
     </article>
   );

@@ -12,7 +12,7 @@ export type SearchInput = Partial<Filters> & { company?: string; agency?: string
 export const PAGE_SIZE = 50;
 
 // The columns a job list needs: everything but the description (cards don't show it; the panel and job page load it).
-const LIST_COLUMNS = "id, org_id, slug, title, dupe_key, category, seniority, employment_type, workplace, office_places, role, " +
+export const LIST_COLUMNS = "id, org_id, slug, title, dupe_key, category, seniority, employment_type, workplace, office_places, role, " +
   "eligible_countries, time_zones, salary_min, salary_max, salary_currency, salary_period, apply_method, apply_url, status, " +
   "featured_until, published_at, expires_at, org:orgs(name, slug, logo_url, agency:agencies(name, slug))";
 
