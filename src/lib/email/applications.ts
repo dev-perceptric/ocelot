@@ -34,7 +34,8 @@ export async function emailNewApplicant(applicationId: string) {
   }
 }
 
-export async function emailStageChange(applicationIds: string[], stage: string) {
+// note: the company's own words, sent with a rejection (docs/m10-hiring.md, part 3).
+export async function emailStageChange(applicationIds: string[], stage: string, note: string | null = null) {
   if (!applicationIds.length || !(STAGE_EMAIL as readonly string[]).includes(stage)) return;
   const db = createAdmin();
   const { data: apps } = await db.from("applications").select("id, candidate_id, agency_name, job:jobs(title), org:orgs(name)")
@@ -50,7 +51,7 @@ export async function emailStageChange(applicationIds: string[], stage: string) 
       to: profile.email, userId: a.candidate_id, kind: `stage_${stage}`, runAt, onlyIfStage: { application_id: a.id, stage },
       email: stageUpdate({
         company: one<{ name: string }>(a.org)?.name ?? "The company", job: one<{ title: string }>(a.job)?.title ?? "the job",
-        stage: stage as StageEmail, cardUrl: `${SITE_URL}/app/tracker${card ? `/${card.id}` : ""}`, siteUrl: SITE_URL, agency: a.agency_name,
+        stage: stage as StageEmail, cardUrl: `${SITE_URL}/app/tracker${card ? `/${card.id}` : ""}`, siteUrl: SITE_URL, agency: a.agency_name, note,
       }),
     });
   }

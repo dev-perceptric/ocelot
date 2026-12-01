@@ -15,7 +15,9 @@ export type Snapshot = {
   languages: string[];
   links: { label: string; url: string }[];
   salary: string | null;
-  answers: { prompt: string; answer: string }[];
+  // kind and wanted come from yes or no questions (docs/m10-hiring.md, part 3); flagged: the answer isn't the one
+  // the company asked for.
+  answers: { prompt: string; answer: string; kind: "text" | "yes_no"; wanted: "yes" | "no" | null; flagged: boolean }[];
   note: string | null;
   jobTitle: string | null;
 };
@@ -42,7 +44,11 @@ export function readSnapshot(raw: unknown): Snapshot {
     : null;
   const answers = (Array.isArray(s.answers) ? s.answers : []).flatMap((a) => {
     const r = a as Record<string, unknown>;
-    return typeof r?.prompt === "string" ? [{ prompt: r.prompt, answer: typeof r.answer === "string" ? r.answer : "" }] : [];
+    if (typeof r?.prompt !== "string") return [];
+    const answer = typeof r.answer === "string" ? r.answer : "";
+    const kind = r.kind === "yes_no" ? "yes_no" as const : "text" as const;
+    const wanted: "yes" | "no" | null = kind === "yes_no" && (r.wanted === "yes" || r.wanted === "no") ? (r.wanted as "yes" | "no") : null;
+    return [{ prompt: r.prompt, answer, kind, wanted, flagged: Boolean(wanted && answer && answer !== wanted) }];
   });
   const city = str(s.city);
   const country = str(s.country_code);

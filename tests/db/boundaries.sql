@@ -1514,5 +1514,37 @@ select pg_temp.act(null);
 select pg_temp.fails(format($$select count_job_view(%L)$$, :'sdr'), 'visitors cannot add views directly');
 select pg_temp.fails(format($$select * from job_stats(%L)$$, :'sdr_org'), 'or read stats');
 reset role;
+-- ---------- Applicant review (055): yes or no answers, team ratings, rejection notes ----------
+reset role;
+update job_questions set kind = 'yes_no', wanted = 'yes' where job_id = :'sdr' and position = 2 returning id as yn_q \gset
+select pg_temp.fails($$update job_questions set kind = 'text', wanted = 'yes' where position = 2$$, 'only a yes or no question has an answer it needs');
+update profiles set full_name = 'Gus Hale' where id = '00000000-0000-0000-0000-0000000000e2';
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.fails(format($$select apply_to_job(%L, %L, %L)$$, :'sdr', :'gus_cv', :'answers'), 'a yes or no question takes only yes or no');
+select apply_to_job(:'sdr', :'gus_cv', jsonb_set(:'answers'::jsonb, array[:'yn_q'], '"no"')) as gus_app \gset
+select pg_temp.expect((select a->>'kind' = 'yes_no' and a->>'wanted' = 'yes' and a->>'answer' = 'no'
+  from applications, jsonb_array_elements(snapshot->'answers') a where id = :'gus_app' and a->>'prompt' = 'Question number 2'), 'the snapshot keeps the question''s kind and the answer it needs');
+select pg_temp.fails(format($$insert into application_ratings (application_id, user_id, stars) values (%L, auth.uid(), 5)$$, :'gus_app'), 'a candidate cannot rate an application');
+select pg_temp.fails(format($$select reject_with_note(%L, 'nope')$$, :'gus_app'), 'or reject one');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+insert into application_ratings (application_id, user_id, stars) values (:'gus_app', auth.uid(), 4);
+select pg_temp.expect((select stars from application_ratings where application_id = :'gus_app') = 4, 'the company''s team can rate an applicant');
+select pg_temp.fails(format($$insert into application_ratings (application_id, user_id, stars) values (%L, auth.uid(), 6)$$, :'gus_app'), 'ratings are 1 to 5');
+select pg_temp.fails(format($$insert into application_ratings (application_id, user_id, stars) values (%L, '00000000-0000-0000-0000-0000000000a3', 1)$$, :'gus_app'), 'nobody can rate for a teammate');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a3');
+select pg_temp.expect((select count(*) from application_ratings) = 0, 'other companies cannot see ratings');
+select pg_temp.fails(format($$insert into application_ratings (application_id, user_id, stars) values (%L, auth.uid(), 1)$$, :'gus_app'), 'or rate someone else''s applicant');
+select pg_temp.fails(format($$select reject_with_note(%L, 'nope')$$, :'gus_app'), 'or reject them');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect((select count(*) from application_ratings) = 0, 'the candidate never sees ratings');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.fails(format($$select reject_with_note(%L, %L)$$, :'gus_app', repeat('x', 3001)), 'a rejection note has a length limit');
+select reject_with_note(:'gus_app', 'Thank you, Gus. We went with someone with more SDR leadership.');
+select pg_temp.expect((select hiring_stage = 'rejected' from applications where id = :'gus_app'), 'not moving forward with a note moves the applicant');
+select pg_temp.fails(format($$select reject_with_note(%L, 'again')$$, :'gus_app'), 'and only once');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect((select message from application_events where application_id = :'gus_app' and to_stage = 'rejected') = 'Thank you, Gus. We went with someone with more SDR leadership.',
+  'the candidate sees the note on their update');
+reset role;
 select set_payments(false);
 \echo 'All boundary tests passed.'

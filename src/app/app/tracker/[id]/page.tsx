@@ -38,8 +38,8 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
   const [{ data: events }, { data: updates }, { data: tasks }, { data: interviews }, { data: resumes }, { data: app }] = await Promise.all([
     supabase.from("tracker_events").select("kind, detail, created_at").eq("item_id", id).order("created_at", { ascending: false }).limit(50),
     c.application_id
-      ? supabase.from("application_events").select("kind, to_stage, created_at").eq("application_id", c.application_id).order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] as { kind: string; to_stage: string | null; created_at: string }[] }),
+      ? supabase.from("application_events").select("kind, to_stage, created_at, message").eq("application_id", c.application_id).order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as { kind: string; to_stage: string | null; created_at: string; message: string | null }[] }),
     supabase.from("tasks").select("id, title, due_at, done_at, item_id").eq("item_id", id),
     supabase.from("interviews").select("id, item_id, starts_at, title, meeting_url, notes").eq("item_id", id),
     // Your résumés, plus the one on this card if it was sent and then deleted.
@@ -76,7 +76,13 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
           <h2 className="text-card font-bold">Updates from the company</h2>
           {app?.agency_name ? <p className="mt-1 text-meta text-muted">Sent to {app.agency_name}, a recruiting agency hiring for {c.company}.</p> : null}
           <ul className="mt-3 flex flex-col gap-1 text-body">
-            {(updates ?? []).map((u, i) => <li key={i}><span className="text-meta text-muted">{day(u.created_at)}</span> {u.kind === "submitted" ? "Application sent" : CANDIDATE_LABEL[(u.to_stage ?? "") as HiringStage] ?? u.to_stage}</li>)}
+            {(updates ?? []).map((u, i) => (
+              <li key={i}>
+                <span className="text-meta text-muted">{day(u.created_at)}</span> {u.kind === "submitted" ? "Application sent" : CANDIDATE_LABEL[(u.to_stage ?? "") as HiringStage] ?? u.to_stage}
+                {/* A note the company sent with this update (docs/m10-hiring.md, part 3). */}
+                {u.message ? <p className="mt-1 whitespace-pre-line border-l-2 border-border pl-3 text-body">{u.message}</p> : null}
+              </li>
+            ))}
           </ul>
           <p className="mt-3 text-meta text-muted">The company&apos;s updates never change your own stage.</p>
           {app && !["withdrawn", "hired"].includes(app.hiring_stage) ? <div className="mt-4"><Withdraw cardId={c.id} applicationId={c.application_id} company={c.company} /></div> : null}

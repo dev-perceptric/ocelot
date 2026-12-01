@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
+      // The résumé viewer on an applicant's page frames this route, from this site only (docs/m10-hiring.md, part 3).
+      { source: "/employer/applicants/:id/resume", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Private areas stay out of search engines.
       { source: "/app/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/employer/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },

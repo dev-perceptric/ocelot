@@ -17,7 +17,7 @@ export async function applyToJob(_: ApplyState, form: FormData): Promise<ApplySt
   const { supabase, user } = await currentUser();
   if (!user) return { error: "Your session ended. Log in again." };
   const slug = String(form.get("slug") ?? "");
-  const { data: job } = await supabase.from("jobs").select("id, title, org:orgs(name, agency:agencies(name)), job_questions(id, required)").eq("slug", slug).maybeSingle();
+  const { data: job } = await supabase.from("jobs").select("id, title, org:orgs(name, agency:agencies(name)), job_questions(id, required, kind)").eq("slug", slug).maybeSingle();
   if (!job) return { error: "This job isn't taking applications." };
 
   const errors: NonNullable<ApplyState["errors"]> = {};
@@ -34,6 +34,7 @@ export async function applyToJob(_: ApplyState, form: FormData): Promise<ApplySt
   for (const q of job.job_questions ?? []) {
     const a = String(form.get(`q_${q.id}`) ?? "").trim();
     if (q.required && !a) errors[`q_${q.id}`] = "Answer this question.";
+    else if (q.kind === "yes_no" && a && a !== "yes" && a !== "no") errors[`q_${q.id}`] = "Choose yes or no.";
     else if (a.length > 2000) errors[`q_${q.id}`] = "Keep your answer under 2,000 characters.";
     answers[q.id] = a;
   }

@@ -31,9 +31,23 @@ Each ships as its own pull request.
 | Ready to post | Five checks with the reason for each (`jobChecklist` in `src/lib/jobForm.ts`): a specific title, a role, workplace and countries, pay, and 600 characters or more about the job (200 is still the least Ocelot takes). They guide; they don't block sending |
 | Where | The new job page and the edit page. On narrow screens the preview and checklist sit under the form |
 
+### 3. Applicant board and review
+
+| Item | Detail |
+|---|---|
+| Yes or no questions | Each screening question is a written answer or yes or no, optionally with the answer the company needs ("Yes or no, flag a No"). `job_questions.kind` and `wanted`. The apply form shows Yes and No; `apply_to_job` takes only yes or no for them and keeps each question's kind and wanted answer in the snapshot |
+| Flags | An answer that isn't the one asked for is flagged on the board, the list and the applicant's page ("You asked for Yes"). Ocelot never turns anyone away for it |
+| Board | For one job, the applicants page opens as a board: New, Reviewing, Interviewing, Offer, Hired. Drag a card, or use its menu from the keyboard. Each card shows flags, the team's average rating and when they applied. Not moving forward and Withdrawn stay in the list view |
+| Résumé on the page | A PDF opens in a viewer on the applicant's page (the résumé route serves it from this site with `?inline=1`, framed from this site only). A Word résumé shows as its text. Download stays |
+| Fit | Where they live, experience, languages, pay hope beside the job's pay, and yes or no answers with flags |
+| Team ratings | One to five stars per teammate (`application_ratings`), with the team average. Only the company's team sees ratings |
+| Not moving forward, with a note | An editable kind note (`reject_with_note`). It goes in the candidate's email (sent within the hour, so a mistake can still be undone) and shows under the update on their tracker card (`application_events.message`) |
+| Next and previous | On an applicant, "3 of 12" with arrows, and J and K, move through the same job's applicants |
+
 ## Running cost
 
 | Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
 |---|---:|---:|
 | View counts (one small row per job per day, one write per view) | $0 | $0 |
+| Ratings and notes (small rows), PDF résumés streamed through the web app when viewed | $0 | $0 |
 | **Milestone 10 adds** | **$0** | **$0** |

@@ -60,3 +60,17 @@ test("the job form checklist says what's missing and why", async () => {
   assert.deepEqual(full.map((c) => c.done), [true, true, true, true, true]);
   assert.equal(jobChecklist({ title: "Designer", role: "x", workplace: "remote", eligible_countries: [], salary_min: "", salary_max: "", description: "x".repeat(300) })[2].done, false);
 });
+
+test("screening questions keep their type: written, or yes or no with the answer needed", async () => {
+  const { readJob, questionType } = await import("../src/lib/jobForm.ts");
+  const f = new Map<string, string[]>([["questions", ["Can you work in Canada?", "", "Why us?", "Do you need a visa?"]], ["question_type", ["yes_no:yes", "text", "text", "yes_no:no"]]]);
+  const { screening, questions } = readJob({ get: (k: string) => f.get(k)?.[0] ?? null, getAll: (k: string) => f.get(k) ?? [] });
+  assert.deepEqual(questions, ["Can you work in Canada?", "Why us?", "Do you need a visa?"]);
+  assert.deepEqual(screening, [
+    { prompt: "Can you work in Canada?", kind: "yes_no", wanted: "yes" },
+    { prompt: "Why us?", kind: "text", wanted: null },
+    { prompt: "Do you need a visa?", kind: "yes_no", wanted: "no" },
+  ]);
+  assert.equal(questionType({ kind: "yes_no", wanted: null }), "yes_no");
+  assert.equal(questionType({ kind: "text", wanted: null }), "text");
+});

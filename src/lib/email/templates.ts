@@ -202,7 +202,7 @@ export function newApplicant(o: { company: string; job: string; name: string; ur
 export const STAGE_EMAIL = ["interviewing", "offer", "hired", "rejected"] as const;
 export type StageEmail = (typeof STAGE_EMAIL)[number];
 
-export function stageUpdate(o: { company: string; job: string; stage: StageEmail; cardUrl: string; siteUrl: string; agency?: string | null }): Email {
+export function stageUpdate(o: { company: string; job: string; stage: StageEmail; cardUrl: string; siteUrl: string; agency?: string | null; note?: string | null }): Email {
   const copy: Record<StageEmail, { subject: string; title: string; p: string }> = {
     interviewing: {
       subject: `${o.company} would like to interview you`,
@@ -234,6 +234,7 @@ export function stageUpdate(o: { company: string; job: string; stage: StageEmail
       preview: c.p,
       blocks: [
         { p: c.p },
+        ...(o.note ? [{ p: `A note from ${o.company}:` }, { p: o.note }] : []),
         ...(o.agency ? [{ small: `${o.agency}, a recruiting agency, handles this hiring for ${o.company}.` }] : []),
         { button: { label: "View in My search", url: o.cardUrl } },
       ],

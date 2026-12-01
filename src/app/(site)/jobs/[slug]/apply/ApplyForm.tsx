@@ -8,7 +8,7 @@ import { Button, Field, inputClass, textAreaClass } from "@/components/ui";
 import { UploadResume } from "@/app/app/resumes/ResumeParts";
 import { applyToJob, type ApplyState } from "./actions";
 
-type Question = { id: string; prompt: string; required: boolean };
+type Question = { id: string; prompt: string; required: boolean; kind?: string };
 
 export function ApplyForm({ slug, userId, company, agency, email, profile, resumes, pick, questions }: {
   slug: string; userId: string; company: string; agency: string | null; email: string; profile: { full_name: string; phone: string };
@@ -54,7 +54,20 @@ export function ApplyForm({ slug, userId, company, agency, email, profile, resum
       {questions.length ? (
         <section className="flex flex-col gap-4 border border-border bg-surface p-5 rounded-[var(--radius-card)]">
           <h2 className="text-card font-bold">Questions from the company</h2>
-          {questions.map((q) => (
+          {questions.map((q) => q.kind === "yes_no" ? (
+            // A yes or no question (docs/m10-hiring.md, part 3).
+            <fieldset key={q.id} className="flex flex-col gap-2" aria-describedby={e[`q_${q.id}`] ? `q_${q.id}-error` : undefined}>
+              <legend className="text-meta font-bold">{q.required ? q.prompt : `${q.prompt} (optional)`}</legend>
+              <div className="mt-1 flex gap-3">
+                {(["yes", "no"] as const).map((v) => (
+                  <label key={v} className="flex min-h-11 cursor-pointer items-center gap-2 border border-border bg-surface px-4 has-[:checked]:border-ink rounded-[var(--radius-control)]">
+                    <input type="radio" name={`q_${q.id}`} value={v} className="size-5 accent-ink" />{v === "yes" ? "Yes" : "No"}
+                  </label>
+                ))}
+              </div>
+              {e[`q_${q.id}`] ? <p id={`q_${q.id}-error`} className="text-meta text-danger">{e[`q_${q.id}`]}</p> : null}
+            </fieldset>
+          ) : (
             <Field key={q.id} label={q.required ? q.prompt : `${q.prompt} (optional)`} htmlFor={`q_${q.id}`} error={e[`q_${q.id}`]}>
               <textarea id={`q_${q.id}`} name={`q_${q.id}`} rows={4} maxLength={2000} className={textAreaClass} {...err(`q_${q.id}`)} />
             </Field>

@@ -14,7 +14,7 @@ test("a full snapshot reads into plain fields", () => {
   assert.deepEqual(s.languages, ["English", "Vietnamese"]);
   assert.deepEqual(s.links, [{ label: "LinkedIn", url: "https://linkedin.com/in/mai" }]);
   assert.equal(s.salary, "From USD 2,000 per month");
-  assert.deepEqual(s.answers, [{ prompt: "Why us?", answer: "Fit" }]);
+  assert.deepEqual(s.answers, [{ prompt: "Why us?", answer: "Fit", kind: "text", wanted: null, flagged: false }]);
   assert.equal(s.note, "Hi");
 });
 test("deleted and broken snapshots never throw", () => {
@@ -23,4 +23,15 @@ test("deleted and broken snapshots never throw", () => {
   assert.equal(s.name, "Candidate");
   assert.deepEqual(s.answers, []);
   assert.equal(readSnapshot({ years_experience: 1 }).experience, "1 year of experience");
+});
+
+test("yes or no answers that aren't the one asked for are flagged", async () => {
+  const { readSnapshot } = await import("../src/lib/snapshot.ts");
+  const s = readSnapshot({ name: "Dee", answers: [
+    { prompt: "Can you work in Canada?", answer: "no", kind: "yes_no", wanted: "yes" },
+    { prompt: "Need a visa?", answer: "no", kind: "yes_no", wanted: "no" },
+    { prompt: "Why us?", answer: "Because", kind: "text", wanted: "yes" },
+    { prompt: "Old question", answer: "Text" },
+  ] });
+  assert.deepEqual(s.answers.map((a) => [a.kind, a.wanted, a.flagged]), [["yes_no", "yes", true], ["yes_no", "no", false], ["text", null, false], ["text", null, false]]);
 });

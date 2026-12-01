@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Tag } from "@/components/ui";
 import { JOB_STATUS } from "@/lib/jobStatus";
 import { myOrgs } from "@/lib/org";
+import { screeningOf } from "@/lib/jobForm";
 import { JobForm } from "../JobForm";
 import { JobActions } from "./JobActions";
 import { BuyListing, PaymentWait } from "../../billing/BuyListing";
@@ -20,7 +21,7 @@ export default async function EditJob({ params, searchParams }: { params: Promis
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase, current } = await myOrgs();
   if (!current) redirect("/employer");
-  const { data: job } = await supabase.from("jobs").select("*, job_questions(prompt, position)").eq("id", id).eq("org_id", current.id).maybeSingle();
+  const { data: job } = await supabase.from("jobs").select("*, job_questions(prompt, position, kind, wanted)").eq("id", id).eq("org_id", current.id).maybeSingle();
   if (!job) notFound();
   const [{ data: org }, { count: applicants }, { data: credit }, { data: settings }] = await Promise.all([
     supabase.from("orgs").select("trusted").eq("id", current.id).single(),
@@ -31,7 +32,8 @@ export default async function EditJob({ params, searchParams }: { params: Promis
   const waitingToSend = job.status === "draft" || job.status === "rejected";
   const needsListing = Boolean(settings?.payments_on) && !credit && !job.published_at && waitingToSend;
   const status = JOB_STATUS[job.status] ?? { label: job.status, tone: "neutral" as const };
-  const questions = [...(job.job_questions ?? [])].sort((a, b) => a.position - b.position).map((q) => q.prompt);
+  const questions = [...(job.job_questions ?? [])].sort((a, b) => a.position - b.position)
+    .map(screeningOf);
   const imported = job.source === "ats";
   const editable = !imported && job.status !== "closed" && job.status !== "expired" && job.status !== "suspended";
 
