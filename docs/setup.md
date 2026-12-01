@@ -17,14 +17,18 @@ npm run test:db              # access tests, needs a local Postgres (DATABASE_UR
 
 ## Stripe (Milestone 5)
 
-Billing runs from Ocelot's Singapore company. Prices (USD) live in `src/lib/packages.ts`. Payments stay off until you turn them on, so jobs need no credit until then.
+Billing runs from Perceptric LLC (Delaware, US) through the Stripe account named Ocelot (`acct_1UdnRxGwxuL6T0Iy`), in US dollars. Prices live in `src/lib/packages.ts`. Payments stay off until you turn them on, so jobs need no credit until then.
 
-1. Make a Stripe account for the Singapore company and finish its verification. Start in test mode.
-2. Developers → API keys → copy the Secret key into `STRIPE_SECRET_KEY` in `/docker/ocelot-web/.env` on the server.
-3. Developers → Webhooks → Add endpoint `https://joinocelot.com/api/stripe/webhook` with the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Copy its Signing secret into `STRIPE_WEBHOOK_SECRET` in the same file, then `cd /docker/ocelot-web && docker compose up -d`.
-4. Settings → Customer emails → turn on receipts for successful payments.
-5. Buy a listing in test mode with card 4242 4242 4242 4242 and check the job goes to review.
-6. Switch to live keys (repeat steps 2 and 3 with the live ones), then turn payments on in Admin → Billing.
+Where it stands (1 December 2026): the account's details are in, and the live webhook exists. Card payments and payouts are off until the steps marked "to do" are done.
+
+1. To do: Stripe Dashboard → Settings → Business → finish verification. Stripe is waiting on an ID document for the company representative, and card payments stay off until it's in.
+2. To do: Settings → Payouts → add the bank account for payouts.
+3. Done: the live webhook `https://joinocelot.com/api/stripe/webhook` (`we_1UhsNEGwxuL6T0IyiQil15Qa`) with the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. To make another (for test mode, say): Developers → Webhooks → Add endpoint with the same address and events.
+4. To do: Developers → API keys → copy the live Secret key into `STRIPE_SECRET_KEY` in `/docker/ocelot-web/.env` on the server. Developers → Webhooks → the endpoint above → reveal the Signing secret and copy it into `STRIPE_WEBHOOK_SECRET` in the same file. Then `cd /docker/ocelot-web && docker compose up -d`. Never put either secret in the repository.
+5. To do: Settings → Customer emails → turn on receipts for successful payments.
+6. To do: turn payments on in Admin → Billing. Buy one Standard listing ($49) with a real card, check the job goes to review and the receipt arrives, then refund it from Admin → Billing.
+
+To try it first without real money, use test mode: its own API key and its own webhook (step 3), then card 4242 4242 4242 4242.
 
 ## Optional now, useful soon
 
