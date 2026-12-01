@@ -391,6 +391,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"interview_invites": {
+                  Row: {
+                    "application_id": string,"chosen_slot": string | null,"created_at": string,"created_by": string | null,"id": string,"meeting_url": string | null,"message": string,"minutes": number,"org_id": string,"slots": (string)[],"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "application_id": string,"chosen_slot"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"meeting_url"?: string | null,"message"?: string,"minutes"?: number,"org_id": string,"slots": (string)[],"status"?: string
+                  }
+                  Update: {
+                    "application_id"?: string,"chosen_slot"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"meeting_url"?: string | null,"message"?: string,"minutes"?: number,"org_id"?: string,"slots"?: (string)[],"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "interview_invites_application_id_fkey"
+      columns: ["application_id"]
+isOneToOne: false
+      referencedRelation: "applications"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"interviews": {
                   Row: {
                     "created_at": string,"id": string,"item_id": string,"meeting_url": string | null,"notes": string,"starts_at": string,"title": string | null,"user_id": string
@@ -1182,6 +1202,12 @@ isOneToOne: false
               "name": string,"slug": string
             }[]
                            },
+"cancel_interview_invite":
+{ Args: { "p_invite": string }; Returns: undefined
+                           },
+"choose_interview_slot":
+{ Args: { "p_invite": string,"p_slot": string }; Returns: string
+                           },
 "count_job_view":
 { Args: { "p_job": string }; Returns: undefined
                            },
@@ -1314,6 +1340,9 @@ isOneToOne: false
                            },
 "reject_with_note":
 { Args: { "p_app": string,"p_note": string }; Returns: undefined
+                           },
+"send_interview_invite":
+{ Args: { "p_app": string,"p_message"?: string,"p_minutes"?: number,"p_slots": (string)[],"p_url"?: string }; Returns: string
                            },
 "set_default_resume":
 { Args: { "p_doc": string }; Returns: undefined

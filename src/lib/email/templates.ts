@@ -293,3 +293,36 @@ export function taskReminder(o: { tasks: { title: string; when: string; job: str
     }),
   };
 }
+
+// ---------- Interview invites (docs/m10-hiring.md, part 4) ----------
+
+// To the candidate: the times offered, in their own time zone, and where to pick one.
+export function interviewInvite(o: { company: string; job: string; times: string[]; minutes: number; message: string; cardUrl: string; siteUrl: string; agency?: string | null }): Email {
+  const p = `${o.company} would like to interview you for ${o.job}. Pick the time that works best: it goes straight into your tracker.`;
+  return {
+    subject: `${o.company} would like to interview you`,
+    pref: "application_updates",
+    ...layout({
+      title: "Pick an interview time",
+      preview: p,
+      blocks: [
+        { p },
+        ...(o.message ? [{ p: o.message }] : []),
+        { small: `${o.minutes} minutes. Times offered: ${o.times.join("; ")}.` },
+        ...(o.agency ? [{ small: `${o.agency}, a recruiting agency, handles this hiring for ${o.company}.` }] : []),
+        { button: { label: "Pick a time", url: o.cardUrl } },
+      ],
+      footer: optionalFooter(o.siteUrl),
+    }),
+  };
+}
+
+// To the company's team: the candidate picked a time.
+export function interviewPicked(o: { name: string; job: string; when: string; url: string; siteUrl: string }): Email {
+  const p = `${o.name} picked ${o.when} for their interview for ${o.job}.`;
+  return {
+    subject: `${o.name} picked an interview time`,
+    pref: "new_applicants",
+    ...layout({ title: "Interview time picked", preview: p, blocks: [{ p }, { button: { label: "Open applicant", url: o.url } }], footer: optionalFooter(o.siteUrl) }),
+  };
+}

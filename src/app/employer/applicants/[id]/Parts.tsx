@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { askConfirm } from "@/components/Dialog";
 import { Select } from "@/components/Select";
 import { toast } from "@/components/Toast";
-import { Button, IconButton, textAreaClass } from "@/components/ui";
+import { Button, IconButton, inputClass, textAreaClass } from "@/components/ui";
 import { HIRING_LABEL, SETTABLE, type HiringStage } from "@/lib/hiring";
 import { Trash2 } from "lucide-react";
-import { addNote, deleteNote, moveApplicants, rateApplicant, rejectWithNote } from "../actions";
+import { addNote, cancelInterviewInvite, deleteNote, moveApplicants, rateApplicant, rejectWithNote, sendInterviewInvite } from "../actions";
 
 export function StageSelect({ id, stage }: { id: string; stage: HiringStage }) {
   const router = useRouter();
@@ -144,4 +144,69 @@ export function KeyNav({ prev, next }: { prev: string | null; next: string | nul
     return () => window.removeEventListener("keydown", onKey);
   }, [prev, next, router]);
   return null;
+}
+
+// ---------- Interview invites (docs/m10-hiring.md, part 4) ----------
+
+export type Invite = { id: string; status: "open" | "chosen"; times: string[]; chosen: string | null; minutes: number };
+
+// Offer up to three times. The candidate picks one; it lands in their tracker and your team gets an email.
+export function InviteToInterview({ applicationId, first, job, invite, tz }: { applicationId: string; first: string; job: string; invite: Invite | null; tz: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [slots, setSlots] = useState([{ date: "", time: "" }, { date: "", time: "" }, { date: "", time: "" }]);
+  const [minutes, setMinutes] = useState("45");
+  const [url, setUrl] = useState("");
+  const [message, setMessage] = useState(`Hi ${first}, thanks for applying to ${job}. We'd like to talk on video. Pick the time that works best for you.`);
+  const cancel = async () => {
+    if (!invite || !(await askConfirm({ title: invite.status === "chosen" ? "Cancel this interview?" : "Take back these times?", body: `${first} will see it's no longer offered. To change the time, cancel and send new times.`, confirm: "Cancel invite", danger: true }))) return;
+    const r = await cancelInterviewInvite(applicationId, invite.id);
+    toast(r.ok ? "Invite cancelled" : r.message ?? "That didn't work. Try again.");
+    if (r.ok) router.refresh();
+  };
+  if (invite) {
+    return (
+      <div className="flex flex-col gap-2 border border-border bg-surface p-4 rounded-[var(--radius-card)]">
+        <p className="text-meta font-bold">Interview</p>
+        {invite.status === "chosen"
+          ? <p className="text-body"><strong>{invite.chosen}</strong> ({tz.replace(/_/g, " ")}), {invite.minutes} minutes. It&apos;s in {first}&apos;s tracker.</p>
+          : <p className="text-body">Waiting for {first} to pick: {invite.times.join("; ")} ({tz.replace(/_/g, " ")}).</p>}
+        <div><Button variant="ghost" onClick={cancel}>{invite.status === "chosen" ? "Cancel interview" : "Take back these times"}</Button></div>
+      </div>
+    );
+  }
+  if (!open) return <Button onClick={() => setOpen(true)}>Invite to interview</Button>;
+  const send = async () => {
+    setBusy(true);
+    const r = await sendInterviewInvite(applicationId, { slots, minutes: Number(minutes), url, message });
+    setBusy(false);
+    if (!r.ok) return toast(r.message ?? "That didn't send. Try again.");
+    toast(`Invite sent. ${first} picks a time by email or in their tracker.`);
+    setOpen(false);
+    router.refresh();
+  };
+  return (
+    <div className="flex flex-col gap-3 border border-border bg-surface p-4 rounded-[var(--radius-card)]">
+      <p className="text-meta font-bold">Offer up to three times <span className="font-normal text-muted">({tz.replace(/_/g, " ")})</span></p>
+      {slots.map((s, i) => (
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)] gap-2">
+          <label className="sr-only" htmlFor={`slot-date-${i}`}>Time {i + 1} date</label>
+          <input id={`slot-date-${i}`} type="date" value={s.date} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))} className={inputClass} />
+          <label className="sr-only" htmlFor={`slot-time-${i}`}>Time {i + 1} time</label>
+          <input id={`slot-time-${i}`} type="time" value={s.time} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, time: e.target.value } : x)))} className={inputClass} />
+        </div>
+      ))}
+      <div className="grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
+        <div><label htmlFor="iv-minutes" className="text-meta font-bold">How long</label><div className="mt-1"><Select id="iv-minutes" value={minutes} onChange={(v) => setMinutes(v ?? "45")} options={["30", "45", "60", "90"].map((m) => ({ value: m, label: `${m} minutes` }))} /></div></div>
+        <div><label htmlFor="iv-url" className="text-meta font-bold">Meeting link (optional)</label><input id="iv-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://meet.example.com/abc" className={`${inputClass} mt-1`} /></div>
+      </div>
+      <label htmlFor="iv-message" className="text-meta font-bold">Message</label>
+      <textarea id="iv-message" rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} className={textAreaClass} />
+      <div className="flex flex-wrap gap-3">
+        <Button disabled={busy} aria-busy={busy} onClick={send}>Send invite</Button>
+        <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
+      </div>
+    </div>
+  );
 }

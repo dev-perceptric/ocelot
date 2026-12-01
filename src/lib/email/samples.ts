@@ -1,7 +1,7 @@
 // Sample data for each email, for /admin/emails. Add a sample whenever a template is added.
 
 import type { Email } from "./layout.ts";
-import { applicationSent, newApplicant, stageUpdate, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, reportReceived, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered } from "./templates.ts";
+import { applicationSent, newApplicant, stageUpdate, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, reportReceived, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered, interviewInvite, interviewPicked } from "./templates.ts";
 
 export function samples(siteUrl: string): { kind: string; name: string; email: Email }[] {
   return [
@@ -21,6 +21,9 @@ export function samples(siteUrl: string): { kind: string; name: string; email: E
     { kind: "stage_offer", name: "Stage: offer (to candidate)", email: stageUpdate({ company: "Example Co", job: "Marketing Manager", stage: "offer", cardUrl: `${siteUrl}/app/tracker`, siteUrl }) },
     { kind: "stage_hired", name: "Stage: hired (to candidate)", email: stageUpdate({ company: "Example Co", job: "Marketing Manager", stage: "hired", cardUrl: `${siteUrl}/app/tracker`, siteUrl }) },
     { kind: "stage_rejected", name: "Stage: not moving forward (to candidate)", email: stageUpdate({ company: "Example Co", job: "Marketing Manager", stage: "rejected", cardUrl: `${siteUrl}/app/tracker`, siteUrl }) },
+    { kind: "stage_rejected_note", name: "Stage: not moving forward, with a note (to candidate)", email: stageUpdate({ company: "Example Co", job: "Marketing Manager", stage: "rejected", cardUrl: `${siteUrl}/app/tracker`, siteUrl, note: "Thank you for the time you put into this. We went with someone with more B2B experience, and we'd be glad to see you apply again." }) },
+    { kind: "interview_invite", name: "Interview invite: pick a time (to candidate)", email: interviewInvite({ company: "Example Co", job: "Marketing Manager", times: ["Thu 4 Dec, 10:00", "Thu 4 Dec, 14:00", "Fri 5 Dec, 11:00"], minutes: 45, message: "We'd like to talk for 45 minutes on video.", cardUrl: `${siteUrl}/app/tracker`, siteUrl }) },
+    { kind: "interview_picked", name: "Interview time picked (to company team)", email: interviewPicked({ name: "Hoa Nguyen", job: "Marketing Manager", when: "Thu 4 Dec, 10:00", url: `${siteUrl}/employer/applicants`, siteUrl }) },
     { kind: "job_alert", name: "Saved search alert", email: jobAlert({ name: "Remote SEO jobs", searchUrl: `${siteUrl}/jobs?where=remote`, siteUrl, jobs: [
       { title: "SEO Lead", company: "Example Co", where: "Remote, Vietnam", url: `${siteUrl}/jobs/sample` },
       { title: "Content Marketer", company: "Sample Labs", where: "Hybrid, Ho Chi Minh City", url: `${siteUrl}/jobs/sample-2` },

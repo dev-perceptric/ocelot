@@ -8,12 +8,16 @@ import { cleanContacts, STAGE_LABEL, STAGE_TONE, type Stage } from "@/lib/tracke
 import { CardResume } from "../../resumes/ResumeParts";
 import { CardDanger, Contacts, Details, Notes, StagePicker, Withdraw } from "./CardParts";
 import { AddInterview, AddTask, InterviewList, TaskList } from "../../tasks/TaskParts";
+import { PickInterview } from "./PickInterview";
 import { myTimeZone } from "@/lib/myTz";
 import { myResumes } from "@/lib/myResumes";
 import { pickReason, pickResume } from "@/lib/resumes";
 import { guessCategory } from "@/lib/ats/normalize";
 
 export const metadata: Metadata = { title: "Tracker" };
+
+// Offered interview times that haven't passed.
+const upcoming = (slots: string[]) => { const now = Date.now(); return slots.filter((t) => new Date(t).getTime() > now); };
 export const dynamic = "force-dynamic";
 
 const EVENT: Record<string, (d: Record<string, string>) => string> = {
@@ -35,6 +39,10 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
   const area = (c.job as unknown as { category: string | null } | null)?.category ?? guessCategory(c.title);
   const suggestedPick = pickResume(choices, area);
   const suggested = suggestedPick ? { id: suggestedPick.id, name: suggestedPick.name, reason: pickReason(suggestedPick) } : null;
+  // Times a company offered for an interview, waiting for a pick (docs/m10-hiring.md, part 4).
+  const { data: invite } = c.application_id
+    ? await supabase.from("interview_invites").select("id, slots, minutes, message").eq("application_id", c.application_id).eq("status", "open").maybeSingle()
+    : { data: null };
   const [{ data: events }, { data: updates }, { data: tasks }, { data: interviews }, { data: resumes }, { data: app }] = await Promise.all([
     supabase.from("tracker_events").select("kind, detail, created_at").eq("item_id", id).order("created_at", { ascending: false }).limit(50),
     c.application_id
@@ -91,6 +99,12 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
 
       <section className="grid gap-8 md:grid-cols-2">
         <div>
+          {invite ? (
+            <div className="mb-6">
+              <PickInterview cardId={c.id} inviteId={invite.id} company={c.company || "The company"} minutes={invite.minutes} message={invite.message} tz={tz}
+                slots={upcoming(invite.slots).map((t) => ({ iso: t, label: new Date(t).toLocaleString("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }))} />
+            </div>
+          ) : null}
           <div className="mb-2 flex items-center justify-between gap-3"><h2 className="text-card font-bold">Interviews</h2><AddInterview itemId={c.id} tz={tz} /></div>
           <InterviewList interviews={interviews ?? []} tz={tz} />
         </div>

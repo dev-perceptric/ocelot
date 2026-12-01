@@ -44,10 +44,21 @@ Each ships as its own pull request.
 | Not moving forward, with a note | An editable kind note (`reject_with_note`). It goes in the candidate's email (sent within the hour, so a mistake can still be undone) and shows under the update on their tracker card (`application_events.message`) |
 | Next and previous | On an applicant, "3 of 12" with arrows, and J and K, move through the same job's applicants |
 
+### 4. Interview invites
+
+| Item | Detail |
+|---|---|
+| Offer times | On an applicant's page: up to three times in the sender's time zone, how long (30 to 90 minutes), an optional meeting link and a message (`send_interview_invite`). A new invite replaces one still waiting; an applicant at New or Reviewing moves to Interviewing |
+| The candidate picks | An email lists the times in the candidate's own time zone. On their tracker card, "Pick a time" books one (`choose_interview_slot`): the interview goes on that card with the link and message, and the card moves to Interviewing |
+| The company hears back | The team (and the agency's staff) get an email with the picked time in their own time zone. The applicant's page shows it, and the overview lists interviews in the next 24 hours under Needs you |
+| Changing it | The company can take back times or cancel a booked interview (`cancel_interview_invite`), then send new times |
+| Privacy | `interview_invites` is readable by the company and that candidate only, and changed only through the three functions. The company never reads the candidate's tracker or interviews |
+
 ## Running cost
 
 | Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
 |---|---:|---:|
 | View counts (one small row per job per day, one write per view) | $0 | $0 |
 | Ratings and notes (small rows), PDF résumés streamed through the web app when viewed | $0 | $0 |
+| Interview emails (one invite and one "picked" per interview; inside the Resend plan already counted in `docs/m5-billing-alerts.md`) | $0 | $0 (check the Resend total if interviews grow past a few thousand a month) |
 | **Milestone 10 adds** | **$0** | **$0** |
