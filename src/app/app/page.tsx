@@ -8,23 +8,35 @@ import { AddJob } from "./tracker/AddJob";
 import { InterviewList, TaskList, type Interview, type Task } from "./tasks/TaskParts";
 import { myTimeZone } from "@/lib/myTz";
 import { trackerLogos } from "@/lib/logos";
+import { OPEN_CARD_STAGES, readStatus } from "@/lib/searchStatus";
+import { StatusBanner, StatusPicker } from "./SearchStatus";
 
 export const dynamic = "force-dynamic";
 
 export default async function MySearch() {
   const { supabase, user } = await currentUser();
   if (!user) redirect("/login?next=/app");
-  const { data: items } = await supabase.from("tracker_items").select("id, title, company, stage, updated_at").order("updated_at", { ascending: false });
+  const [{ data: items }, { data: me }] = await Promise.all([
+    supabase.from("tracker_items").select("id, title, company, stage, updated_at").order("updated_at", { ascending: false }),
+    supabase.from("profiles").select("search_status").eq("id", user.id).maybeSingle(),
+  ]);
+  const status = readStatus(me?.search_status);
+  // On phones the sidebar's status picker is out of reach, so Home has it.
+  const phoneStatus = <div className="mt-6 max-w-[360px] md:hidden"><StatusPicker id="status-home" status={status} /></div>;
 
   if (!items?.length) {
     return (
-      <ToolIntro
-        title="Your next move starts here."
-        line="Save a job or add one you found elsewhere. Only you can see your tracker."
-        action={<div className="flex flex-wrap gap-3"><AddJob /><ButtonLink href="/jobs" variant="outline">Find jobs</ButtonLink></div>}
-      />
+      <>
+        <ToolIntro
+          title="Your next move starts here."
+          line="Save a job or add one you found elsewhere. Only you can see your tracker."
+          action={<div className="flex flex-wrap gap-3"><AddJob /><ButtonLink href="/jobs" variant="outline">Find jobs</ButtonLink></div>}
+        />
+        {phoneStatus}
+      </>
     );
   }
+  const openCards = items.filter((i) => (OPEN_CARD_STAGES as readonly string[]).includes(i.stage)).length;
   const tz = await myTimeZone(supabase, user.id);
   const since = interviewCutoff();
   const [{ data: tasks }, { data: interviews }] = await Promise.all([
@@ -43,6 +55,8 @@ export default async function MySearch() {
         <h1 className="text-title font-bold">My search</h1>
         <AddJob />
       </div>
+      {phoneStatus}
+      <StatusBanner status={status} openCards={openCards} />
       <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {OPEN_STAGES.map((s) => (
           <div key={s} className="border border-border bg-surface p-4 rounded-[var(--radius-card)]">

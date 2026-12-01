@@ -1390,5 +1390,36 @@ select pg_temp.fails(format($$select mark_applied(%L, %L)$$, :'sdr', :'gus_cv'),
 select mark_applied(:'sdr');
 select pg_temp.expect((select resume_id from tracker_items where id = :'fay_card') = :'fay_mkt', 'asking again without a résumé keeps the one recorded');
 reset role;
+-- ---------- Job search status (050): private, and job alerts follow it ----------
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+update profiles set search_status = 'paused' where id = auth.uid();
+select pg_temp.expect((select search_status = 'paused' and search_status_at is not null from profiles where id = auth.uid()), 'people can set their job search status');
+select pg_temp.fails($$update profiles set search_status = 'retired' where id = auth.uid()$$, 'the status comes from the list');
+select pg_temp.fails($$update profiles set search_status_at = now() - interval '1 year' where id = auth.uid()$$, 'only the database stamps when it changed');
+select pg_temp.fails($$select * from due_alerts()$$, 'people cannot call the alert list');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+update profiles set search_status = 'hired' where id = '00000000-0000-0000-0000-0000000000e1';
+select pg_temp.expect((select count(*) from profiles where id = '00000000-0000-0000-0000-0000000000e1') = 0, 'another person cannot read someone''s status');
+reset role;
+select pg_temp.expect((select search_status from profiles where id = '00000000-0000-0000-0000-0000000000e1') = 'paused', 'or change it');
+update profiles set search_status = 'open' where id = '00000000-0000-0000-0000-00000000000d';
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.expect((select count(*) from profiles where id = '00000000-0000-0000-0000-00000000000d') = 0, 'a company cannot read the status of someone who applied');
+select pg_temp.expect((select not (snapshot ? 'search_status') from applications where id = :'dee_app'), 'and applications never carry it');
+reset role;
+insert into saved_searches (user_id, name, query, filters, frequency, checked_at) values
+  ('00000000-0000-0000-0000-0000000000e1', 'Fay daily', 'marketing', '{}', 'daily', now() - interval '2 days'),
+  ('00000000-0000-0000-0000-0000000000e2', 'Gus daily', 'sales', '{}', 'daily', now() - interval '2 days'),
+  ('00000000-0000-0000-0000-0000000000e2', 'Gus daily, quiet for a week', 'sales', '{}', 'daily', now() - interval '8 days');
+update profiles set search_status = 'open' where id = '00000000-0000-0000-0000-0000000000e2';
+select pg_temp.expect(not exists (select 1 from due_alerts() where user_id = '00000000-0000-0000-0000-0000000000e1'), 'no job alerts while the search is paused');
+select pg_temp.expect((select count(*) from due_alerts() where user_id = '00000000-0000-0000-0000-0000000000e2') = 1, 'open to offers turns daily alerts into weekly ones');
+update profiles set search_status = 'active' where id = '00000000-0000-0000-0000-0000000000e1';
+select pg_temp.expect(exists (select 1 from due_alerts() where user_id = '00000000-0000-0000-0000-0000000000e1'), 'alerts come back when the search resumes');
+insert into notification_prefs (user_id, weekly_digest) values ('00000000-0000-0000-0000-0000000000e1', true), ('00000000-0000-0000-0000-0000000000e2', true)
+  on conflict (user_id) do update set weekly_digest = true;
+update profiles set search_status = 'hired' where id = '00000000-0000-0000-0000-0000000000e2';
+select pg_temp.expect(exists (select 1 from due_digests(1000, '2026-11-30 15:00+00') where user_id = '00000000-0000-0000-0000-0000000000e1')
+  and not exists (select 1 from due_digests(1000, '2026-11-30 15:00+00') where user_id = '00000000-0000-0000-0000-0000000000e2'), 'no weekly digest after getting a job');
 select set_payments(false);
 \echo 'All boundary tests passed.'
