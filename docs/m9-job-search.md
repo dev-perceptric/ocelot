@@ -37,11 +37,23 @@ Each ships as its own pull request.
 | Closing soon | Live jobs ending within a week show "Closes today", "Closes tomorrow" or "Closes in N days" |
 | Keys | With a job open on a wide screen: J and K (or the arrows) move, S saves, H hides, Esc closes, ? shows the keys |
 
+### 3. Saved searches and followed companies on Home
+
+| Item | Detail |
+|---|---|
+| Saved searches on Home | Up to six, each with its email setting (or "Alerts paused" when the search status says so) and how many jobs are new since it was last opened from Home (`saved_searches.viewed_at`). Opening one goes to Find jobs in the workspace and starts its count again |
+| Follow a company | A Follow button on job pages, the side panel and company pages (`company_follows`, owner only, up to 500). The company never sees who follows it |
+| Companies you follow | On Home: each company's open jobs and how many are new since the person's last Find jobs visit |
+| Remind me to apply | Saving a job (card, panel, job page or the S key) offers "Remind me to apply" on the toast: a task on the card for tomorrow at 9:00 in the person's time zone, emailed by task reminders |
+| Similar jobs | The side panel lists up to three jobs in the same role (or area) at other companies |
+
 ## Running cost
 
 | Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
 |---|---:|---:|
 | New profile columns | $0 | $0 |
 | Searches with a person's matches (cached for 5 minutes and shared by everyone with the same matches) | $0 | $0 |
+| Follows and saved-search visit times | $0 | $0 |
+| Home counts (cached searches, a few per visit) | $0 | $0 |
 | Hidden and viewed rows (viewed kept 180 days; about 200 rows per active person) | $0 (about 0.2 million rows) | $0 (about 4 million rows, well inside the server) |
 | **Milestone 9 adds** | **$0** | **$0** |

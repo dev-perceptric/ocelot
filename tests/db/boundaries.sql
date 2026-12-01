@@ -1478,5 +1478,21 @@ reset role;
 update viewed_jobs set viewed_at = now() - interval '200 days' where user_id = '00000000-0000-0000-0000-0000000000e1';
 insert into viewed_jobs (user_id, job_id) select '00000000-0000-0000-0000-0000000000e1', id from jobs where id <> :'sdr' limit 1;
 select pg_temp.expect((select count(*) from viewed_jobs where user_id = '00000000-0000-0000-0000-0000000000e1' and job_id = :'sdr') = 0, 'old views are pruned');
+-- ---------- Followed companies and saved-search visits (053): each person's own ----------
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+insert into company_follows (user_id, org_id) values (auth.uid(), :'sdr_org');
+select pg_temp.expect((select count(*) from company_follows) = 1, 'people can follow a company');
+select pg_temp.fails(format($$insert into company_follows (user_id, org_id) values (%L, %L)$$, '00000000-0000-0000-0000-0000000000e2', :'sdr_org'), 'nobody can follow a company for someone else');
+update saved_searches set viewed_at = now() where id = :'fay_mine';
+select pg_temp.expect((select viewed_at > now() - interval '1 minute' from saved_searches where id = :'fay_mine'), 'people can mark their saved search as opened');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect((select count(*) from company_follows) = 0, 'another person cannot see who someone follows');
+update saved_searches set viewed_at = now() - interval '9 days' where id = :'fay_mine';
+delete from company_follows;
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.expect((select count(*) from company_follows) = 0, 'a company cannot see who follows it');
+reset role;
+select pg_temp.expect((select count(*) from company_follows where user_id = '00000000-0000-0000-0000-0000000000e1') = 1
+  and (select viewed_at > now() - interval '1 minute' from saved_searches where id = :'fay_mine'), 'and nobody else can change them');
 select set_payments(false);
 \echo 'All boundary tests passed.'

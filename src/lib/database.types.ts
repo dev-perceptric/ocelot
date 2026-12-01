@@ -217,6 +217,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"company_follows": {
+                  Row: {
+                    "created_at": string,"org_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"org_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"org_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "company_follows_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cron_passes": {
                   Row: {
                     "created_at": string,"token": string
@@ -725,14 +745,14 @@ isOneToOne: false
                   ]
                 },"saved_searches": {
                   Row: {
-                    "checked_at": string,"created_at": string,"filters": NonNullable<Json>,"frequency": string,"id": string,"last_sent_at": string | null,"name": string,"query": string,"user_id": string
+                    "checked_at": string,"created_at": string,"filters": NonNullable<Json>,"frequency": string,"id": string,"last_sent_at": string | null,"name": string,"query": string,"user_id": string,"viewed_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "checked_at"?: string,"created_at"?: string,"filters"?: NonNullable<Json>,"frequency"?: string,"id"?: string,"last_sent_at"?: string | null,"name"?: string,"query"?: string,"user_id": string
+                    "checked_at"?: string,"created_at"?: string,"filters"?: NonNullable<Json>,"frequency"?: string,"id"?: string,"last_sent_at"?: string | null,"name"?: string,"query"?: string,"user_id": string,"viewed_at"?: string
                   }
                   Update: {
-                    "checked_at"?: string,"created_at"?: string,"filters"?: NonNullable<Json>,"frequency"?: string,"id"?: string,"last_sent_at"?: string | null,"name"?: string,"query"?: string,"user_id"?: string
+                    "checked_at"?: string,"created_at"?: string,"filters"?: NonNullable<Json>,"frequency"?: string,"id"?: string,"last_sent_at"?: string | null,"name"?: string,"query"?: string,"user_id"?: string,"viewed_at"?: string
                   }
                   Relationships: [
                     

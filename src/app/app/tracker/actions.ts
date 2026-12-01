@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/supabase/server";
+import { DEFAULT_TZ, validTimeZone } from "@/lib/profile";
+import { zonedToUtc } from "@/lib/when";
 import { cleanContacts, isStage, readCard, type CardErrors, type Stage } from "@/lib/tracker";
 
 type Result = { ok: boolean; message?: string; id?: string };
@@ -104,4 +106,24 @@ export async function withdrawApplication(cardId: string, applicationId: string)
   const { error } = await supabase.rpc("withdraw_application", { p_id: applicationId });
   refresh(cardId);
   return { ok: !error, message: say(error, "That didn't work. Try again.") };
+}
+
+// "Remind me to apply", offered right after saving a job (docs/m9-job-search.md, part 3): a task on the card for
+// tomorrow at 9:00 in the person's time zone. Task reminders email it that morning.
+export async function addApplyReminder(cardId: string): Promise<Result> {
+  if (!/^[0-9a-f-]{36}$/.test(cardId)) return { ok: false };
+  const { supabase, user } = await currentUser();
+  if (!user) return { ok: false, message: "Your session ended. Log in again." };
+  const [{ data: card }, { data: profile }] = await Promise.all([
+    supabase.from("tracker_items").select("id, title, company").eq("id", cardId).maybeSingle(),
+    supabase.from("profiles").select("time_zone").eq("id", user.id).single(),
+  ]);
+  if (!card) return { ok: false, message: "That didn't save. Try again." };
+  const tz = profile?.time_zone && validTimeZone(profile.time_zone) ? profile.time_zone : DEFAULT_TZ;
+  const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: tz });
+  const title = `Apply: ${card.title}${card.company ? ` at ${card.company}` : ""}`.slice(0, 200);
+  const { error } = await supabase.from("tasks").insert({ user_id: user.id, item_id: card.id, title, due_at: zonedToUtc(tomorrow, "09:00", tz).toISOString() });
+  refresh(card.id);
+  revalidatePath("/app/tasks");
+  return { ok: !error, message: "That didn't save. Try again." };
 }

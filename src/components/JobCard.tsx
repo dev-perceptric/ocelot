@@ -8,10 +8,18 @@ import { Menu } from "@/components/Menu";
 import { CompanyLogo, Tag } from "@/components/ui";
 import { EMPLOYMENT, SENIORITY, closesIn, formatSalary, formatWhere, postedAgo, type Job } from "@/lib/jobs";
 import { STAGE_LABEL, type Stage } from "@/lib/tracker";
-import { saveJob } from "@/app/app/tracker/actions";
+import { addApplyReminder, saveJob } from "@/app/app/tracker/actions";
 import type { Note } from "@/lib/matches";
 
 export type CardState = { id: string; stage: string };
+
+// After saving: offer a reminder to apply tomorrow (docs/m9-job-search.md, part 3).
+export function savedToast(cardId: string) {
+  toast("Saved to My search", {
+    label: "Remind me to apply",
+    onClick: () => { void addApplyReminder(cardId).then((r) => toast(r.ok ? "Reminder set for tomorrow at 9:00. It's in Tasks." : r.message ?? "That didn't save.")); },
+  });
+}
 
 // Posted in the last 24 hours.
 export function isNew(publishedAt: string | null, now = Date.now()) {
@@ -83,7 +91,7 @@ export function JobCard({ job, company, agency = null, logo, state = null, signe
                 className="flex size-11 items-center justify-center hover:bg-canvas disabled:text-muted rounded-[var(--radius-control)]"
                 onClick={() => start(async () => {
                   const r = await saveJob(job.id);
-                  if (r.ok && r.id) { setCard({ id: r.id, stage: "saved" }); toast("Saved to My search"); }
+                  if (r.ok && r.id) { setCard({ id: r.id, stage: "saved" }); savedToast(r.id); }
                   else toast(r.message ?? "That didn't save.");
                 })}>
                 <Bookmark size={20} strokeWidth={1.75} aria-hidden />

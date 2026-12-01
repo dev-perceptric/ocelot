@@ -9,6 +9,8 @@ import { placeName } from "@/lib/places";
 import { getOrg } from "@/lib/queries";
 import { AREAS } from "@/lib/seo";
 import { companyAreas, MIN_JOBS_EXTRA } from "@/lib/seoData";
+import { currentUser } from "@/lib/supabase/server";
+import { FollowButton } from "../../jobs/FollowButton";
 
 export const dynamic = "force-dynamic";
 
@@ -29,12 +31,16 @@ export default async function CompanyPage({ params }: Props) {
   const byArea = (await companyAreas()).filter((c) => c.slug === org.slug && c.jobs >= MIN_JOBS_EXTRA)
     .map((c) => ({ ...c, a: AREAS.find((x) => (x.role ? `r:${x.role}` : `c:${x.category}`) === c.area) }))
     .filter((c) => c.a).sort((x, y) => y.jobs - x.jobs);
+  // Signed in: whether they follow it (docs/m9-job-search.md, part 3).
+  const { supabase, user } = await currentUser();
+  const { data: follow } = user ? await supabase.from("company_follows").select("org_id").eq("org_id", org.id).maybeSingle() : { data: null };
   const facts = [org.industry ? industryName(org.industry) : null, org.size ? SIZE_LABEL[org.size] : null, org.office_places.map(placeName).join(", ") || null].filter(Boolean);
   return (
     <div className="mx-auto max-w-[1200px] px-5 py-10 md:px-8 md:py-16">
       <div className="flex items-center gap-4">
         <CompanyLogo name={org.name} src={org.logo_url} size={64} />
         <h1 className="text-section-sm font-bold md:text-section">{org.name}</h1>
+        {jobs.length ? <div className="ml-auto"><FollowButton orgId={org.id} name={org.name} following={Boolean(follow)} signedIn={Boolean(user)} next={`/companies/${org.slug}`} /></div> : null}
       </div>
       {facts.length ? <p className="mt-3 text-body text-muted">{facts.join(" / ")}</p> : null}
       <div className="mt-3 flex flex-wrap gap-2">

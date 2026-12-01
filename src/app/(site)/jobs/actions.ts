@@ -3,7 +3,8 @@
 import type { Job, Org } from "@/lib/jobs";
 import { myTimeZone } from "@/lib/myTz";
 import { DEFAULT_TZ } from "@/lib/profile";
-import { cardStates, getJob, searchJobs, type JobWithOrg } from "@/lib/queries";
+import { cardStates, getJob, relatedJobs, searchJobs, type JobWithOrg } from "@/lib/queries";
+import { formatSalary } from "@/lib/jobs";
 import type { CardState } from "@/components/JobCard";
 import { revalidatePath, unstable_cache } from "next/cache";
 import { createVisitor, currentUser } from "@/lib/supabase/server";
@@ -17,6 +18,9 @@ export type PanelJob = {
   signedIn: boolean;
   card: { id: string; stage: Stage } | null;
   applied: { day: string; cardId: string | null } | null;
+  orgId: string;
+  following: boolean; // the person follows this company
+  similar: { slug: string; title: string; company: string; salary: string | null }[]; // the same role at other companies
 };
 
 // One job for the panel beside the Find jobs list: the same data the job page loads, including the person's own
@@ -26,10 +30,14 @@ export async function jobPanel(slug: string): Promise<PanelJob | null> {
   const job = await getJob(slug);
   if (!job) return null;
   const { supabase, user } = await currentUser();
-  const [{ data: card }, { data: sent }] = user ? await Promise.all([
-    supabase.from("tracker_items").select("id, stage, application_id").eq("job_id", job.id).order("created_at").limit(1).maybeSingle(),
-    supabase.from("applications").select("id, submitted_at").eq("job_id", job.id).eq("candidate_id", user.id).maybeSingle(),
-  ]) : [{ data: null }, { data: null }];
+  const [[{ data: card }, { data: sent }, { data: follow }], related] = await Promise.all([
+    user ? Promise.all([
+      supabase.from("tracker_items").select("id, stage, application_id").eq("job_id", job.id).order("created_at").limit(1).maybeSingle(),
+      supabase.from("applications").select("id, submitted_at").eq("job_id", job.id).eq("candidate_id", user.id).maybeSingle(),
+      supabase.from("company_follows").select("org_id").eq("org_id", job.org_id).maybeSingle(),
+    ]) : Promise.resolve([{ data: null }, { data: null }, { data: null }] as const),
+    job.status === "published" ? relatedJobs(job) : Promise.resolve({ company: [], similar: [] }),
+  ]);
   // Opening a job counts as viewing it, so the list can dim it next time.
   if (user) await supabase.from("viewed_jobs").upsert({ user_id: user.id, job_id: job.id, viewed_at: new Date().toISOString() }, { onConflict: "user_id,job_id" });
   const tz = user && sent ? await myTimeZone(supabase, user.id) : DEFAULT_TZ;
@@ -40,6 +48,10 @@ export async function jobPanel(slug: string): Promise<PanelJob | null> {
     questions,
     signedIn: Boolean(user),
     card: card ? { id: card.id, stage: card.stage as Stage } : null,
+    orgId: job.org_id,
+    following: Boolean(follow),
+    similar: related.similar.filter((j) => j.org_id !== job.org_id).slice(0, 3)
+      .map((j) => ({ slug: j.slug, title: j.title, company: j.org?.name ?? "", salary: formatSalary(j) })),
     applied: sent ? {
       day: new Date(sent.submitted_at).toLocaleDateString("en-GB", { timeZone: tz, day: "numeric", month: "short" }),
       cardId: card?.application_id === sent.id ? card.id : null,
@@ -102,4 +114,17 @@ export async function hideCompany(orgId: string): Promise<Result> {
 }
 export async function unhideCompany(orgId: string): Promise<Result> {
   return own((db, me) => db.from("hidden_companies").delete().eq("user_id", me).eq("org_id", orgId), orgId);
+}
+
+// ---------- Following companies (docs/m9-job-search.md, part 3) ----------
+
+export async function followCompany(orgId: string): Promise<Result> {
+  const r = await own((db, me) => db.from("company_follows").upsert({ user_id: me, org_id: orgId }, { onConflict: "user_id,org_id", ignoreDuplicates: true }), orgId);
+  revalidatePath("/app");
+  return r;
+}
+export async function unfollowCompany(orgId: string): Promise<Result> {
+  const r = await own((db, me) => db.from("company_follows").delete().eq("user_id", me).eq("org_id", orgId), orgId);
+  revalidatePath("/app");
+  return r;
 }

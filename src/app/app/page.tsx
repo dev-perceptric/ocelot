@@ -11,6 +11,8 @@ import { trackerLogos } from "@/lib/logos";
 import { OPEN_CARD_STAGES, readStatus } from "@/lib/searchStatus";
 import { StatusBanner, StatusPicker } from "./SearchStatus";
 import { HomeMatches } from "./HomeMatches";
+import { HomeLists } from "./HomeLists";
+import { prefsFromProfile } from "@/lib/matches";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +21,9 @@ export default async function MySearch() {
   if (!user) redirect("/login?next=/app");
   const [{ data: items }, { data: me }] = await Promise.all([
     supabase.from("tracker_items").select("id, title, company, stage, updated_at").order("updated_at", { ascending: false }),
-    supabase.from("profiles").select("search_status").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("search_status, match_areas, open_to, work_countries, match_levels, match_min_pay, jobs_seen_before").eq("id", user.id).maybeSingle(),
   ]);
+  const lists = <HomeLists supabase={supabase} prefs={prefsFromProfile(me)} status={readStatus(me?.search_status)} seenBefore={me?.jobs_seen_before ?? null} />;
   const status = readStatus(me?.search_status);
   // On phones the sidebar's status picker is out of reach, so Home has it.
   const phoneStatus = <div className="mt-6 max-w-[360px] md:hidden"><StatusPicker id="status-home" status={status} /></div>;
@@ -35,6 +38,7 @@ export default async function MySearch() {
         />
         {phoneStatus}
         <HomeMatches supabase={supabase} userId={user.id} status={status} />
+        {lists}
       </>
     );
   }
@@ -68,6 +72,7 @@ export default async function MySearch() {
         ))}
       </dl>
       <HomeMatches supabase={supabase} userId={user.id} status={status} />
+      {lists}
       {nextTasks.length || nextInterviews.length ? (
         <section className="mt-10 border border-border bg-surface p-5 rounded-[var(--radius-card)]">
           <div className="flex items-center justify-between">
