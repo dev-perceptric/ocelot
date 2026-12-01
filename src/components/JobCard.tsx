@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, BookmarkCheck } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/Toast";
@@ -8,6 +8,7 @@ import { CompanyLogo, Tag } from "@/components/ui";
 import { EMPLOYMENT, SENIORITY, formatSalary, formatWhere, postedAgo, type Job } from "@/lib/jobs";
 import { STAGE_LABEL, type Stage } from "@/lib/tracker";
 import { saveJob } from "@/app/app/tracker/actions";
+import type { Note } from "@/lib/matches";
 
 export type CardState = { id: string; stage: string };
 
@@ -19,7 +20,8 @@ export function isNew(publishedAt: string | null, now = Date.now()) {
 // Order: role, company, where you can be hired from, pay, then short facts and how recent. Promoted listings say so.
 // The whole card opens the job; on Find jobs a wide screen opens it in the panel beside the list (onOpen).
 // The bookmark saves the job to My search; jobs already there say Saved or their stage.
-export function JobCard({ job, company, agency = null, logo, state = null, signedIn = false, selected = false, onOpen }: {
+// notes: how the job fits the signed-in person's job matches (src/lib/matches.ts).
+export function JobCard({ job, company, agency = null, logo, state = null, signedIn = false, selected = false, onOpen, notes = [] }: {
   job: Job;
   company: string;
   agency?: string | null; // the recruiting agency that posted it for the company
@@ -28,6 +30,7 @@ export function JobCard({ job, company, agency = null, logo, state = null, signe
   signedIn?: boolean;
   selected?: boolean;
   onOpen?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  notes?: Note[];
 }) {
   const [card, setCard] = useState<CardState | null>(state);
   const [pending, start] = useTransition();
@@ -89,6 +92,15 @@ export function JobCard({ job, company, agency = null, logo, state = null, signe
             {job.apply_method === "ocelot" ? <Tag tone="success">Apply on Ocelot</Tag> : null}
             {facts.map((f) => <Tag key={f}>{f}</Tag>)}
           </div>
+        ) : null}
+        {notes.length ? (
+          <ul aria-label="How it fits you" className="mt-1 flex flex-wrap gap-2">
+            {notes.map((n) => (
+              <li key={n.text} className={`inline-flex items-center gap-1 px-2 py-0.5 text-label font-bold ${n.ok ? "bg-success-bg text-success" : "bg-canvas text-muted"}`}>
+                {n.ok ? <Check size={12} strokeWidth={2.5} aria-hidden /> : null}{n.text}
+              </li>
+            ))}
+          </ul>
         ) : null}
         <p className="mt-1 text-meta text-muted">{postedAgo(job.published_at)}</p>
       </div>

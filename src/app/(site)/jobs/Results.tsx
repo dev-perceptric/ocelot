@@ -13,6 +13,9 @@ import { StickyFilters } from "./StickyFilters";
 import { JobList } from "./JobList";
 import { SearchBox } from "./SearchBox";
 import { SaveSearch } from "./SaveSearch";
+import { MineToggle } from "./MineToggle";
+import { hasPrefs, matchChips, matchNotes } from "@/lib/matches";
+import { myMatchPrefs, withMatches } from "@/lib/myMatches";
 
 // Find jobs and every role and place page: the search box, the filter bar, the list and its pages.
 
@@ -38,27 +41,34 @@ export function chips(f: F) {
 }
 
 // When a search finds nothing: the same search with one thing taken away, with how many jobs each finds. Up to three.
-async function looser(f: F, active: ReturnType<typeof chips>): Promise<{ label: string; href: string; jobs: number }[]> {
+async function looser(f: F, active: ReturnType<typeof chips>, base?: string): Promise<{ label: string; href: string; jobs: number }[]> {
   const tries: { label: string; f: F }[] = [];
   if (f.q) tries.push({ label: active.length ? `"${f.q}" with no filters` : `All jobs`, f: active.length ? readFilters({ q: f.q }) : readFilters({}) });
   if (f.q && active.length) tries.push({ label: `${active.map((c) => c.label).join(", ")} without "${f.q}"`, f: { ...f, q: "" } });
   for (const c of active) tries.push({ label: `Without ${c.label}`, f: { ...f, ...c.without } });
   if (f.q && !f.where.includes("remote")) tries.push({ label: `Remote "${f.q}" jobs`, f: { ...readFilters({ q: f.q }), where: ["remote"] } });
-  const counted = await Promise.all(tries.slice(0, 5).map(async (t) => ({ label: t.label, href: searchHref(t.f), jobs: await countJobs(t.f) })));
+  const counted = await Promise.all(tries.slice(0, 5).map(async (t) => ({ label: t.label, href: searchHref(t.f, 1, base), jobs: await countJobs(t.f) })));
   return counted.filter((t) => t.jobs > 0).sort((a, b) => b.jobs - a.jobs).slice(0, 3);
 }
 
-export async function JobResults({ filters: f, page, heading, intro, footer }: { filters: F; page: number; heading: React.ReactNode; intro?: React.ReactNode; footer?: React.ReactNode }) {
-  const [{ jobs, total }, { user }] = await Promise.all([searchJobs(f, page), currentUser()]);
+// base: "/app/jobs" when shown inside the job search workspace; links stay there.
+export async function JobResults({ filters: f, page, heading, intro, footer, base }: {
+  filters: F; page: number; heading: React.ReactNode; intro?: React.ReactNode; footer?: React.ReactNode; base?: string;
+}) {
+  const { supabase, user } = await currentUser();
+  // Signed in: the person's job matches, for "Use my profile" and the notes on each card (docs/m9-job-search.md).
+  const prefs = await myMatchPrefs(supabase, user?.id);
+  const { jobs, total } = await searchJobs(withMatches(f, prefs), page);
   const active = chips(f);
+  const href = (g: F, n = 1) => searchHref(g, n, base);
   const [states, alternatives] = await Promise.all([
     user ? cardStates(jobs.map((j) => j.id)) : Promise.resolve({}),
-    !jobs.length && (f.q || active.length) ? looser(f, active) : Promise.resolve([]),
+    !jobs.length && (f.q || active.length) ? looser(f, active, base) : Promise.resolve([]),
   ]);
   const from = (page - 1) * PAGE_SIZE + 1, to = Math.min(page * PAGE_SIZE, total);
 
   return (
-    <div className="mx-auto max-w-[1200px] px-5 py-10 md:px-8 md:py-12">
+    <div className={base ? "" : "mx-auto max-w-[1200px] px-5 py-10 md:px-8 md:py-12"}>
       {heading}
       {/* Keep the other filters when searching again. */}
       <SearchBox key={f.q} q={f.q} keep={[...new URLSearchParams(filtersQuery({ ...f, q: "" }).slice(1))]} className="mt-6" />
@@ -67,25 +77,32 @@ export async function JobResults({ filters: f, page, heading, intro, footer }: {
       {/* The filters stay at the top of the screen while the list scrolls under them, like on the home page. */}
       <div className="sticky top-0 z-30 -mx-5 mt-4 border-b border-border bg-surface px-5 py-3 md:-mx-8 md:px-8"><StickyFilters filters={f} /></div>
 
+      {user ? (
+        <div className="mt-4">
+          <MineToggle on={f.mine} setup={!hasPrefs(prefs)} href={href({ ...f, mine: !f.mine, off: [] })}
+            chips={matchChips(prefs).filter((c) => !f.off.includes(c.part)).map((c) => ({ label: c.label, href: href({ ...f, off: [...f.off, c.part] }) }))} />
+        </div>
+      ) : null}
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <p className="mr-2 text-meta text-muted" role="status">
           {total === 0 ? "0 jobs" : total <= PAGE_SIZE ? `${total.toLocaleString("en-US")} ${total === 1 ? "job" : "jobs"}` : `${from.toLocaleString("en-US")}–${to.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} jobs`}
         </p>
         {active.map((c) => (
-          <Link key={c.label} href={searchHref({ ...f, ...c.without })} aria-label={`Remove filter ${c.label}`}
+          <Link key={c.label} href={href({ ...f, ...c.without })} aria-label={`Remove filter ${c.label}`}
             className="inline-flex items-center gap-1 border border-border bg-surface px-2 py-1 text-meta hover:border-ink rounded-[var(--radius-control)]">
             {c.label} <span aria-hidden>×</span>
           </Link>
         ))}
-        {active.length > 1 ? <Link href={searchHref(readFilters({ q: f.q }))} className="text-meta underline">Clear all</Link> : null}
+        {active.length > 1 ? <Link href={href({ ...readFilters({ q: f.q }), mine: f.mine, off: f.off })} className="text-meta underline">Clear all</Link> : null}
         <div className="ml-auto flex items-center gap-2">
           <SortPicker filters={f} />
           <SaveSearch signedIn={Boolean(user)} search={filtersQuery(f)}
-            defaultName={(f.q ? [f.q, ...active.map((c) => c.label)] : active.map((c) => c.label)).slice(0, 3).join(", ") || "New jobs"} />
+            defaultName={[...(f.mine ? ["My matches"] : []), ...(f.q ? [f.q] : []), ...active.map((c) => c.label)].slice(0, 3).join(", ") || "New jobs"} />
         </div>
       </div>
       {jobs.length ? (
-        <JobList jobs={jobs} states={states} signedIn={Boolean(user)} panelTop="top-24 max-h-[calc(100vh-7rem)]" />
+        <JobList jobs={jobs} states={states} signedIn={Boolean(user)} panelTop="top-24 max-h-[calc(100vh-7rem)]"
+          notes={hasPrefs(prefs) ? Object.fromEntries(jobs.map((j) => [j.id, matchNotes(j, prefs)])) : {}} />
       ) : (
         <div className="mt-4 border border-border bg-surface p-8 rounded-[var(--radius-card)]">
           <p className="text-card font-bold">{f.q || active.length ? `No jobs match${f.q ? ` "${f.q}"` : ""}${active.length ? ` with ${active.map((c) => c.label).join(", ")}` : ""}.` : "New jobs are on the way."}</p>
@@ -101,7 +118,7 @@ export async function JobResults({ filters: f, page, heading, intro, footer }: {
           ) : f.q || active.length ? <p className="mt-2 text-body text-muted">Try fewer filters or other words.</p> : null}
         </div>
       )}
-      <PageNumbers page={page} total={total} size={PAGE_SIZE} href={(n) => searchHref(f, n)} />
+      <PageNumbers page={page} total={total} size={PAGE_SIZE} href={(n) => href(f, n)} />
       {footer}
     </div>
   );

@@ -585,14 +585,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "city": string | null,"country_code": string | null,"created_at": string,"email": string | null,"full_name": string | null,"headline": string | null,"id": string,"intent": string | null,"languages": (string)[],"links": NonNullable<Json>,"open_to": (string)[],"phone": string | null,"preferences": NonNullable<Json>,"salary_hope_currency": string | null,"salary_hope_min": number | null,"salary_hope_period": string | null,"search_status": string,"search_status_at": string | null,"time_zone": string,"updated_at": string,"work_countries": (string)[],"years_experience": number | null
+                    "city": string | null,"country_code": string | null,"created_at": string,"email": string | null,"full_name": string | null,"headline": string | null,"id": string,"intent": string | null,"languages": (string)[],"links": NonNullable<Json>,"match_areas": (string)[],"match_levels": (string)[],"match_min_pay": number | null,"open_to": (string)[],"phone": string | null,"preferences": NonNullable<Json>,"salary_hope_currency": string | null,"salary_hope_min": number | null,"salary_hope_period": string | null,"search_status": string,"search_status_at": string | null,"time_zone": string,"updated_at": string,"work_countries": (string)[],"years_experience": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "city"?: string | null,"country_code"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string | null,"headline"?: string | null,"id": string,"intent"?: string | null,"languages"?: (string)[],"links"?: NonNullable<Json>,"open_to"?: (string)[],"phone"?: string | null,"preferences"?: NonNullable<Json>,"salary_hope_currency"?: string | null,"salary_hope_min"?: number | null,"salary_hope_period"?: string | null,"search_status"?: string,"search_status_at"?: string | null,"time_zone"?: string,"updated_at"?: string,"work_countries"?: (string)[],"years_experience"?: number | null
+                    "city"?: string | null,"country_code"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string | null,"headline"?: string | null,"id": string,"intent"?: string | null,"languages"?: (string)[],"links"?: NonNullable<Json>,"match_areas"?: (string)[],"match_levels"?: (string)[],"match_min_pay"?: number | null,"open_to"?: (string)[],"phone"?: string | null,"preferences"?: NonNullable<Json>,"salary_hope_currency"?: string | null,"salary_hope_min"?: number | null,"salary_hope_period"?: string | null,"search_status"?: string,"search_status_at"?: string | null,"time_zone"?: string,"updated_at"?: string,"work_countries"?: (string)[],"years_experience"?: number | null
                   }
                   Update: {
-                    "city"?: string | null,"country_code"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string | null,"headline"?: string | null,"id"?: string,"intent"?: string | null,"languages"?: (string)[],"links"?: NonNullable<Json>,"open_to"?: (string)[],"phone"?: string | null,"preferences"?: NonNullable<Json>,"salary_hope_currency"?: string | null,"salary_hope_min"?: number | null,"salary_hope_period"?: string | null,"search_status"?: string,"search_status_at"?: string | null,"time_zone"?: string,"updated_at"?: string,"work_countries"?: (string)[],"years_experience"?: number | null
+                    "city"?: string | null,"country_code"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string | null,"headline"?: string | null,"id"?: string,"intent"?: string | null,"languages"?: (string)[],"links"?: NonNullable<Json>,"match_areas"?: (string)[],"match_levels"?: (string)[],"match_min_pay"?: number | null,"open_to"?: (string)[],"phone"?: string | null,"preferences"?: NonNullable<Json>,"salary_hope_currency"?: string | null,"salary_hope_min"?: number | null,"salary_hope_period"?: string | null,"search_status"?: string,"search_status_at"?: string | null,"time_zone"?: string,"updated_at"?: string,"work_countries"?: (string)[],"years_experience"?: number | null
                   }
                   Relationships: [
                     {
@@ -1114,7 +1114,7 @@ isOneToOne: false
 { Args: { "p_job": string }; Returns: string
                            },
 "search_jobs":
-{ Args: { "agency"?: string,"category"?: string,"city"?: string,"company"?: string,"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"p_limit"?: number,"p_offset"?: number,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"sort"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: {
+{ Args: { "agency"?: string,"category"?: string,"categories"?: (string)[],"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"p_limit"?: number,"p_offset"?: number,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"sort"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: {
               "apply_method": string,
 "apply_url": string | null,
 "category": string | null,
@@ -1160,10 +1160,10 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "search_jobs_count":
-{ Args: { "agency"?: string,"category"?: string,"city"?: string,"company"?: string,"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"types"?: (string)[],"workplaces"?: (string)[] }; Returns: number
+{ Args: { "agency"?: string,"category"?: string,"categories"?: (string)[],"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: number
                            },
 "search_matches":
-{ Args: { "agency"?: string,"category"?: string,"city"?: string,"company"?: string,"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"types"?: (string)[],"workplaces"?: (string)[] }; Returns: {
+{ Args: { "agency"?: string,"category"?: string,"categories"?: (string)[],"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: {
               "featured": boolean,"id": string,"org_id": string,"published_at": string,"rank": number
             }[]
                            },

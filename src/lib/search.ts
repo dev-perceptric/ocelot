@@ -21,7 +21,11 @@ export type Filters = {
   minPay: number | null; // yearly
   sort: "best" | "new";
   noAgency: boolean; // leave out jobs posted by recruiting agencies
+  mine: boolean; // "Use my profile": add the signed-in person's job matches (src/lib/matches.ts)
+  off: string[]; // parts of the profile they took out: area, where, country, level, pay
 };
+
+export const MATCH_PARTS = ["area", "where", "country", "level", "pay"] as const;
 
 export const POSTED = [1, 3, 7, 30];
 export const MIN_PAY = [50_000, 75_000, 100_000, 125_000, 150_000, 200_000];
@@ -62,6 +66,8 @@ export function readFilters(p: Params): Filters {
     minPay: MIN_PAY.includes(Number(one(p.min_pay))) ? Number(one(p.min_pay)) : null,
     sort: one(p.sort) === "new" ? "new" : "best",
     noAgency: one(p.no_agency) === "1",
+    mine: one(p.mine) === "1",
+    off: one(p.mine) === "1" ? all(p.off).filter((o) => (MATCH_PARTS as readonly string[]).includes(o)) : [],
   };
 }
 
@@ -82,6 +88,8 @@ export function filtersQuery(f: Filters, page = 1): string {
   if (f.minPay) s.set("min_pay", String(f.minPay));
   if (f.sort === "new") s.set("sort", "new");
   if (f.noAgency) s.set("no_agency", "1");
+  if (f.mine) s.set("mine", "1");
+  if (f.mine && f.off.length) s.set("off", f.off.join(","));
   if (page > 1) s.set("page", String(page));
   const out = s.toString();
   return out ? `?${out}` : "";
@@ -93,9 +101,11 @@ export const activeCount = (f: Filters) =>
 
 // Saved searches keep the filters (without the words) as JSON; the words go in their own column. When a job was
 // posted and the order don't apply to alerts, which only send new jobs.
-export type SavedFilters = Omit<Filters, "q" | "posted" | "sort" | "minPay" | "noAgency"> & { min_pay: number | null; no_agency?: boolean };
+// A search made with "Use my profile" saves mine (and off), so its alerts follow the profile as it changes.
+export type SavedFilters = Omit<Filters, "q" | "posted" | "sort" | "minPay" | "noAgency" | "mine" | "off"> & { min_pay: number | null; no_agency?: boolean; mine?: boolean; off?: string[] };
 export const toSaved = (f: Filters): SavedFilters =>
-  ({ where: f.where, country: f.country, city: f.city, region: f.region, category: f.category, role: f.role, industry: f.industry, level: f.level, type: f.type, pay: f.pay, min_pay: f.minPay, ...(f.noAgency ? { no_agency: true } : {}) });
+  ({ where: f.where, country: f.country, city: f.city, region: f.region, category: f.category, role: f.role, industry: f.industry, level: f.level, type: f.type, pay: f.pay, min_pay: f.minPay,
+    ...(f.noAgency ? { no_agency: true } : {}), ...(f.mine ? { mine: true, off: f.off } : {}) });
 
 // Reads saved filters back through readFilters, so anything stale or unknown is dropped.
 export function fromSaved(query: string, json: unknown): Filters {
@@ -107,5 +117,6 @@ export function fromSaved(query: string, json: unknown): Filters {
     level: list(s.level), type: list(s.type), pay: s.pay === true ? "1" : undefined,
     min_pay: typeof s.min_pay === "number" ? String(s.min_pay) : undefined,
     no_agency: s.no_agency === true ? "1" : undefined,
+    mine: s.mine === true ? "1" : undefined, off: list(s.off),
   });
 }

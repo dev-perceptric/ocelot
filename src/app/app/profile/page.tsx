@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/supabase/server";
 import { ProfileForm } from "./ProfileForm";
 import { DEFAULT_TZ } from "@/lib/profile";
+import { prefsFromProfile } from "@/lib/matches";
+import { MatchSetup } from "../matches/MatchSetup";
 
 export const metadata: Metadata = { title: "Profile" };
 export const dynamic = "force-dynamic";
@@ -40,6 +42,12 @@ export default async function ProfilePage() {
           }}
         />
       </div>
+      {/* Private: shapes "New jobs for you", "Use my profile" and alerts. Companies never see it (docs/m9-job-search.md). */}
+      <section id="matches" className="mt-12 max-w-[720px] scroll-mt-6 border-t border-border pt-6">
+        <h2 className="text-card font-bold">Job matches</h2>
+        <p className="mt-1 text-body text-muted">What Ocelot looks for on Home and with Use my profile, along with the workplaces and countries above. Only you see this.</p>
+        <div className="mt-2"><MatchSetup initial={prefsFromProfile(p)} /></div>
+      </section>
     </>
   );
 }

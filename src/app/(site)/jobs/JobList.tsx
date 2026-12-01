@@ -8,6 +8,7 @@ import { JobCard, type CardState } from "@/components/JobCard";
 import { JobDescription } from "@/components/JobDescription";
 import { CompanyLogo, IconButton, Loading, Tag } from "@/components/ui";
 import { CATEGORY, EMPLOYMENT, SENIORITY, formatSalary, formatWhere, postedAgo } from "@/lib/jobs";
+import type { Note } from "@/lib/matches";
 import type { JobWithOrg } from "@/lib/queries";
 import { roleName } from "@/lib/taxonomy";
 import { ApplyButton, OcelotApply, SaveButton } from "./[slug]/SaveApply";
@@ -27,8 +28,9 @@ function setJobParam(slug: string | null, replace = false) {
 
 // panelTop keeps the open job's panel clear of a sticky bar above the list; end goes under the last card. With
 // autoOpen off, the list fills the width and the panel opens only when someone picks a job.
-export function JobList({ jobs, states, signedIn, panelTop = "top-6 max-h-[calc(100vh-3rem)]", end, autoOpen = true }: {
+export function JobList({ jobs, states, signedIn, panelTop = "top-6 max-h-[calc(100vh-3rem)]", end, autoOpen = true, notes = {} }: {
   jobs: JobWithOrg[]; states: Record<string, CardState>; signedIn: boolean; panelTop?: string; end?: React.ReactNode; autoOpen?: boolean;
+  notes?: Record<string, Note[]>; // how each job fits the person's job matches
 }) {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -85,7 +87,7 @@ export function JobList({ jobs, states, signedIn, panelTop = "top-6 max-h-[calc(
         {jobs.map((job) => (
           <div key={job.id} data-slug={job.slug}>
             <JobCard job={job} company={job.org?.name ?? ""} agency={job.org?.agency?.name} logo={job.org?.logo_url} state={states[job.id] ?? null} signedIn={signedIn}
-              selected={open === job.slug}
+              selected={open === job.slug} notes={notes[job.id]}
               onOpen={(e) => {
                 if (!window.matchMedia(WIDE).matches || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                 e.preventDefault();
