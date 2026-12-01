@@ -1,0 +1,34 @@
+# Milestone 9: A better job search for signed-in people
+
+Goal: Find jobs knows what the person wants and remembers what they've done. Done when a signed-in person sees new jobs that fit them on Home, can search with their profile in one tap, can hide what they don't want, and can pick up where they left off.
+
+Rules that hold across every part:
+- Everything personal here (job matches, hidden jobs, viewed jobs, followed companies) belongs to the person alone. Row level security keeps it so, and `tests/db/boundaries.sql` proves it.
+- Search stays one shared, cached query (`src/lib/queries.ts`). Personal parts are added as filters or applied after the search, never by changing what other people see.
+- Find jobs inside the workspace (`/app/jobs`) is the same search as `/jobs`, with the sidebar kept and every link staying there.
+
+## Parts
+
+Each ships as its own pull request.
+
+### 1. Job matches
+
+| Item | Detail |
+|---|---|
+| What's kept | Job areas (`profiles.match_areas`), levels (`match_levels`) and lowest yearly pay (`match_min_pay`), plus the workplaces (`open_to`) and countries (`work_countries`) already on the profile. Private like the rest of the profile; applications don't copy them |
+| Setup on Home | A card for people with no matches yet: job areas, workplace, countries, lowest pay and level, with a live count of matching jobs. "Fill in from my résumé" takes job areas from the résumés' tags (the default first), a level from years of experience, and workplaces and countries from the profile, and says where each came from. "Skip for now" stops Home asking (`preferences.matches_skipped`) |
+| Profile | A "Job matches" section to change areas, levels and pay. Workplaces and countries stay in the profile form above it |
+| New jobs for you | On Home: the best matches posted this week, with a count and "See all". Open to offers shows the top three; Paused and Got a job show none |
+| Use my profile | A switch on Find jobs (`?mine=1`). Each part of the profile is a chip that can be taken out (`?off=area,pay`). A filter the person sets themselves wins over the profile. Role and place pages don't apply |
+| Search | `search_jobs` and `search_jobs_count` take several countries (`countries`) and job areas (`categories`) at once, and `since` (published after) for later parts |
+| Alerts | A saved search made with Use my profile saves `mine` (and `off`). `alert_jobs` reads the profile when the alert goes out, so alerts follow the profile as it changes |
+| Notes on cards | Each card on Find jobs and Home says how the job fits: "Pay meets your $100k", "Remote OK in Canada", "Senior fits your level", or what doesn't fit (`matchNotes` in `src/lib/matches.ts`) |
+| Find jobs in the workspace | `/app/jobs`. The sidebar's Find jobs goes there, with Use my profile on once matches are set |
+
+## Running cost
+
+| Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
+|---|---:|---:|
+| New profile columns | $0 | $0 |
+| Searches with a person's matches (cached for 5 minutes and shared by everyone with the same matches) | $0 | $0 |
+| **Milestone 9 adds** | **$0** | **$0** |

@@ -1421,5 +1421,35 @@ insert into notification_prefs (user_id, weekly_digest) values ('00000000-0000-0
 update profiles set search_status = 'hired' where id = '00000000-0000-0000-0000-0000000000e2';
 select pg_temp.expect(exists (select 1 from due_digests(1000, '2026-11-30 15:00+00') where user_id = '00000000-0000-0000-0000-0000000000e1')
   and not exists (select 1 from due_digests(1000, '2026-11-30 15:00+00') where user_id = '00000000-0000-0000-0000-0000000000e2'), 'no weekly digest after getting a job');
+-- ---------- Job matches (051): private settings, several countries and areas in search, alerts that follow them ----------
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+update profiles set match_areas = '{marketing,sales}', match_levels = '{senior}', match_min_pay = 100000, work_countries = '{US}' where id = auth.uid();
+select pg_temp.expect((select match_areas = '{marketing,sales}' and match_min_pay = 100000 from profiles where id = auth.uid()), 'people can set their job matches');
+select pg_temp.fails($$update profiles set match_areas = '{astrology}' where id = auth.uid()$$, 'job areas come from the list');
+select pg_temp.fails($$update profiles set match_levels = '{boss}' where id = auth.uid()$$, 'levels come from the list');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect((select count(*) from profiles where id = '00000000-0000-0000-0000-0000000000e1') = 0, 'nobody else can read someone''s job matches');
+update profiles set match_areas = '{legal}' where id = '00000000-0000-0000-0000-0000000000e1';
+reset role;
+select pg_temp.expect((select match_areas from profiles where id = '00000000-0000-0000-0000-0000000000e1') = '{marketing,sales}', 'or change them');
+-- Search with several areas and countries finds a job in any of them.
+update jobs set expires_at = now() + interval '20 days' where id = :'sdr';
+select category as sdr_area, eligible_countries[1] as sdr_country from jobs where id = :'sdr' \gset
+select pg_temp.act(null);
+select pg_temp.expect(exists (select 1 from search_jobs(categories => array[:'sdr_area', 'legal']) where id = :'sdr'), 'search finds a job in any of several job areas');
+select pg_temp.expect(not exists (select 1 from search_jobs(categories => array['legal']) where id = :'sdr'), 'and not in others');
+select pg_temp.expect(exists (select 1 from search_jobs(countries => array['ZZ', :'sdr_country']) where id = :'sdr'), 'search finds a job open in any of several countries');
+select pg_temp.expect(not exists (select 1 from search_jobs(since => now() + interval '1 minute') where id = :'sdr'), 'since leaves out older jobs');
+select pg_temp.expect((select search_jobs_count(categories => array[:'sdr_area'])) >= 1, 'counting takes the same filters');
+-- A saved search made with Use my profile follows the profile when the alert goes out.
+reset role;
+update profiles set match_areas = array[:'sdr_area'], match_levels = '{}', match_min_pay = null, open_to = '{}', work_countries = array[:'sdr_country'] where id = '00000000-0000-0000-0000-0000000000e1';
+insert into saved_searches (user_id, name, query, filters, frequency, checked_at)
+  values ('00000000-0000-0000-0000-0000000000e1', 'My matches', '', '{"mine": true}', 'daily', now() - interval '400 days') returning id as fay_mine \gset
+select pg_temp.expect(exists (select 1 from alert_jobs(:'fay_mine') where id = :'sdr'), 'an alert made with Use my profile finds jobs in the profile''s areas');
+update profiles set match_areas = '{legal}' where id = '00000000-0000-0000-0000-0000000000e1';
+select pg_temp.expect(not exists (select 1 from alert_jobs(:'fay_mine') where id = :'sdr'), 'and follows the profile when it changes');
+update saved_searches set filters = '{"mine": true, "off": ["area"]}' where id = :'fay_mine';
+select pg_temp.expect(exists (select 1 from alert_jobs(:'fay_mine') where id = :'sdr'), 'a part the person took out is left out');
 select set_payments(false);
 \echo 'All boundary tests passed.'
