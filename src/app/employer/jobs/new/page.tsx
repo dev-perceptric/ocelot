@@ -15,7 +15,7 @@ export default async function NewJob() {
       <Link href="/employer/jobs" className="text-meta underline">Jobs</Link>
       <h1 className="mt-3 text-title font-bold">Post a job</h1>
       <div className="mt-8">
-        <JobForm live={false} trusted={Boolean(org?.trusted)} values={{
+        <JobForm company={{ name: current.name, logo: current.logo_url }} live={false} trusted={Boolean(org?.trusted)} values={{
           id: null, title: "", role: null, seniority: null, employment_type: "full_time", workplace: null,
           office_places: org?.office_places ?? [], eligible_countries: ["VN"], salary_min: "", salary_max: "",
           salary_currency: "USD", salary_period: "month", description: "", apply_method: "external", apply_url: "", questions: [],

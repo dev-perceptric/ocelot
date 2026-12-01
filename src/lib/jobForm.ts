@@ -105,3 +105,23 @@ export function readJob(f: FormLike): { data?: JobInput; questions: string[]; er
     },
   };
 }
+
+// ---------- "Ready to post" beside the job form (docs/m10-hiring.md, part 2) ----------
+
+export type CheckInput = { title: string; role: string | null; workplace: string | null; eligible_countries: string[]; salary_min: string; salary_max: string; description: string };
+export type Check = { key: string; done: boolean; title: string; line: string };
+
+const GENERIC = /^(job|jobs|hiring|role|position|vacancy|opening|we('| a)?re hiring)$/i;
+
+// What makes a job easy to find and worth applying to. Each line says why, in plain words.
+export function jobChecklist(v: CheckInput): Check[] {
+  const title = v.title.trim();
+  const text = v.description.trim();
+  return [
+    { key: "title", done: title.length >= 6 && !GENERIC.test(title), title: "A specific job title", line: "The words people search for, like \"Content Marketing Manager\"." },
+    { key: "role", done: Boolean(v.role), title: "A role", line: "Puts the job on its role page and in role filters." },
+    { key: "where", done: Boolean(v.workplace) && v.eligible_countries.length > 0, title: "Workplace and countries", line: "Shows it to people searching in those countries." },
+    { key: "pay", done: Boolean(v.salary_min.trim() || v.salary_max.trim()), title: "Pay", line: "People who filter by pay only see jobs that show it." },
+    { key: "about", done: text.length >= 600, title: "About the job, 600 characters or more", line: text.length >= 200 ? `${text.length} so far. Say what they'll do, with whom, and how hiring works.` : `${text.length} so far. 200 is the least Ocelot takes.` },
+  ];
+}

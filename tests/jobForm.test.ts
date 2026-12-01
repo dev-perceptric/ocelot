@@ -50,3 +50,13 @@ test("bad values are named", () => {
     ["questions", "a"], ["questions", "b"], ["questions", "c"], ["questions", "d"], ["questions", "e"], ["questions", "f"]]));
   assert.deepEqual(Object.keys(errors).sort(), ["eligible_countries", "questions", "role", "title", "workplace"]);
 });
+
+test("the job form checklist says what's missing and why", async () => {
+  const { jobChecklist } = await import("../src/lib/jobForm.ts");
+  const empty = jobChecklist({ title: "Hiring", role: null, workplace: null, eligible_countries: [], salary_min: "", salary_max: "", description: "" });
+  assert.deepEqual(empty.map((c) => c.done), [false, false, false, false, false]);
+  assert.match(empty[4].line, /200 is the least/);
+  const full = jobChecklist({ title: "Content Marketing Manager", role: "content", workplace: "remote", eligible_countries: ["CA"], salary_min: "95000", salary_max: "", description: "x".repeat(650) });
+  assert.deepEqual(full.map((c) => c.done), [true, true, true, true, true]);
+  assert.equal(jobChecklist({ title: "Designer", role: "x", workplace: "remote", eligible_countries: [], salary_min: "", salary_max: "", description: "x".repeat(300) })[2].done, false);
+});

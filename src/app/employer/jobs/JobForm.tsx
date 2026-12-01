@@ -1,13 +1,15 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { Check } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { JobCard } from "@/components/JobCard";
 import { keepValues } from "@/components/forms";
 import { Select } from "@/components/Select";
 import { toast } from "@/components/Toast";
 import { Button, Field, IconButton, inputClass, textAreaClass } from "@/components/ui";
 import { X } from "lucide-react";
-import { SENIORITIES, TYPES } from "@/lib/jobForm";
-import { EMPLOYMENT, SENIORITY } from "@/lib/jobs";
+import { jobChecklist, SENIORITIES, TYPES } from "@/lib/jobForm";
+import { EMPLOYMENT, SENIORITY, type Job } from "@/lib/jobs";
 import { CITIES, COUNTRIES } from "@/lib/places";
 import { CATEGORIES, CURRENCIES, PERIODS, ROLES } from "@/lib/taxonomy";
 import { saveJob, type JobState } from "./actions";
@@ -28,8 +30,28 @@ const WORKPLACE_CHOICES = [
   { value: "on_site", label: "On-site", line: "In the office every day" },
 ];
 
-export function JobForm({ values, live, trusted }: { values: JobValues; live: boolean; trusted: boolean }) {
+// What the form holds right now, for the preview and the checklist beside it (docs/m10-hiring.md, part 2).
+type Snap = Omit<JobValues, "id" | "questions" | "apply_url">;
+const snapOf = (v: JobValues): Snap => ({ ...v });
+function readForm(form: HTMLFormElement, before: Snap): Snap {
+  const f = new FormData(form);
+  const one = (k: string) => (f.has(k) ? String(f.get(k) ?? "") : null);
+  return {
+    title: one("title") ?? before.title, role: one("role") || null, seniority: one("seniority") || null, employment_type: one("employment_type") || null,
+    workplace: one("workplace") || null, office_places: f.getAll("office_places").map(String), eligible_countries: f.getAll("eligible_countries").map(String),
+    salary_min: one("salary_min") ?? "", salary_max: one("salary_max") ?? "", salary_currency: one("salary_currency") || null, salary_period: one("salary_period") || null,
+    description: one("description") ?? before.description, apply_method: (one("apply_method") as JobValues["apply_method"]) || before.apply_method,
+  };
+}
+const num = (s: string) => { const n = Number(s.replace(/[^0-9.]/g, "")); return s.trim() && Number.isFinite(n) ? n : null; };
+
+export function JobForm({ values, live, trusted, company }: { values: JobValues; live: boolean; trusted: boolean; company: { name: string; logo: string | null } }) {
   const [state, action, pending] = useActionState<JobState, FormData>(saveJob, {});
+  const formRef = useRef<HTMLFormElement>(null);
+  const [snap, setSnap] = useState<Snap>(() => snapOf(values));
+  const [now] = useState(() => new Date().toISOString());
+  // Picks in the app's dropdowns change hidden inputs without an input event, so read the form just after any change.
+  const reread = () => setTimeout(() => { if (formRef.current) setSnap((b) => readForm(formRef.current!, b)); }, 0);
   const [workplace, setWorkplace] = useState(values.workplace);
   const [applyMethod, setApplyMethod] = useState(values.apply_method === "ocelot" && !values.id ? "external" : values.apply_method);
   const [questions, setQuestions] = useState(values.questions.length ? values.questions : []);
@@ -38,8 +60,16 @@ export function JobForm({ values, live, trusted }: { values: JobValues; live: bo
   useEffect(() => { if (state.savedAt && !state.error) toast("Job saved"); }, [state.savedAt, state.error]);
   const err = (k: keyof typeof e) => (e[k] ? { "aria-invalid": true, "aria-describedby": `${k}-error` } : {});
 
+  const checks = jobChecklist(snap);
+  const preview = {
+    id: "preview", slug: "preview", title: snap.title.trim() || "Job title", workplace: snap.workplace, office_places: snap.office_places, eligible_countries: snap.eligible_countries,
+    salary_min: num(snap.salary_min), salary_max: num(snap.salary_max), salary_currency: snap.salary_currency, salary_period: snap.salary_period,
+    employment_type: snap.employment_type, seniority: snap.seniority, apply_method: snap.apply_method, status: "published", published_at: now, expires_at: null, featured_until: null,
+  } as unknown as Job;
+
   return (
-    <form onSubmit={keepValues(action)} className="flex max-w-[760px] flex-col gap-10" noValidate>
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,760px)_minmax(0,1fr)]">
+    <form ref={formRef} onSubmit={keepValues(action)} onInput={reread} onChange={reread} onClick={reread} onKeyUp={reread} className="flex max-w-[760px] flex-col gap-10" noValidate>
       {values.id ? <input type="hidden" name="id" value={values.id} /> : null}
 
       <Group title="The role">
@@ -150,6 +180,25 @@ export function JobForm({ values, live, trusted }: { values: JobValues; live: bo
       </div>
       {live && !trusted ? <p className="-mt-6 text-meta text-muted">Changes go to review before candidates see them.</p> : null}
     </form>
+    <aside aria-label="Preview and checklist" className="flex flex-col gap-4 lg:sticky lg:top-6">
+      <section className="border border-border bg-surface p-4 rounded-[var(--radius-card)]">
+        <h2 className="text-body font-bold">How it looks in search</h2>
+        {/* A picture of the card: nothing in it can be clicked. */}
+        <div inert className="mt-3"><JobCard job={preview} company={company.name} logo={company.logo} /></div>
+      </section>
+      <section className="border border-border bg-surface p-4 rounded-[var(--radius-card)]">
+        <div className="flex items-center justify-between gap-3"><h2 className="text-body font-bold">Ready to post</h2><span className="text-meta"><strong>{checks.filter((c) => c.done).length}</strong> of {checks.length}</span></div>
+        <ul className="mt-2">
+          {checks.map((c) => (
+            <li key={c.key} className="flex items-start gap-3 border-t border-border py-3 first:border-t-0">
+              <span aria-hidden className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${c.done ? "border-ink bg-ink text-surface" : "border-input-border"}`}>{c.done ? <Check size={12} strokeWidth={3} /> : null}</span>
+              <span className="min-w-0"><span className="block text-meta font-bold">{c.title}<span className="sr-only">{c.done ? ", done" : ", not yet"}</span></span><span className="text-meta text-muted">{c.line}</span></span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </aside>
+    </div>
   );
 }
 

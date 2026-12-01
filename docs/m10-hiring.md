@@ -23,6 +23,14 @@ Each ships as its own pull request.
 | First steps | For a company with no jobs, and as "Finish setting up" until done: logo and about, a verified work email, a first job, a teammate. Shows free founding listings left |
 | Jobs page | Tabs: Live, Drafts and review, Closed. Each job shows pay (or "No pay shown"), views, applicants with new ones, and days left, marked when 7 or fewer |
 
+### 2. Job form preview and checklist
+
+| Item | Detail |
+|---|---|
+| How it looks in search | Beside the job form, the job's card as candidates will see it in search, updated as the employer types and picks. It's a picture: nothing in it can be clicked |
+| Ready to post | Five checks with the reason for each (`jobChecklist` in `src/lib/jobForm.ts`): a specific title, a role, workplace and countries, pay, and 600 characters or more about the job (200 is still the least Ocelot takes). They guide; they don't block sending |
+| Where | The new job page and the edit page. On narrow screens the preview and checklist sit under the form |
+
 ## Running cost
 
 | Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |

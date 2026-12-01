@@ -67,7 +67,7 @@ export default async function EditJob({ params, searchParams }: { params: Promis
       <div className="mt-6"><JobActions id={job.id} status={job.status} everPublished={Boolean(job.published_at)} slug={job.slug} /></div>
       {editable ? (
         <div className="mt-8">
-          <JobForm live={job.status === "published"} trusted={Boolean(org?.trusted)} values={{
+          <JobForm company={{ name: current.name, logo: current.logo_url }} live={job.status === "published"} trusted={Boolean(org?.trusted)} values={{
             id: job.id, title: job.title, role: job.role, seniority: job.seniority, employment_type: job.employment_type,
             workplace: job.workplace, office_places: job.office_places, eligible_countries: job.eligible_countries,
             salary_min: job.salary_min?.toString() ?? "", salary_max: job.salary_max?.toString() ?? "",
