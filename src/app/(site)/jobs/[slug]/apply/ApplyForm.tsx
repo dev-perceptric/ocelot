@@ -10,14 +10,14 @@ import { applyToJob, type ApplyState } from "./actions";
 
 type Question = { id: string; prompt: string; required: boolean };
 
-export function ApplyForm({ slug, userId, company, agency, email, profile, resumes, questions }: {
+export function ApplyForm({ slug, userId, company, agency, email, profile, resumes, pick, questions }: {
   slug: string; userId: string; company: string; agency: string | null; email: string; profile: { full_name: string; phone: string };
-  resumes: { id: string; name: string }[]; questions: Question[];
+  resumes: { id: string; name: string }[]; pick: { id: string; reason: string } | null; questions: Question[];
 }) {
   const [state, action, pending] = useActionState<ApplyState, FormData>(applyToJob, {});
-  // A newly uploaded résumé arrives first in the list; pick it.
+  // Starts on the résumé Ocelot picked for this job. A newly uploaded résumé arrives first in the list; pick it.
   const [seen, setSeen] = useState(resumes[0]?.id ?? "");
-  const [resume, setResume] = useState(resumes[0]?.id ?? "");
+  const [resume, setResume] = useState(pick?.id ?? resumes[0]?.id ?? "");
   if ((resumes[0]?.id ?? "") !== seen) { setSeen(resumes[0]?.id ?? ""); setResume(resumes[0]?.id ?? ""); }
   const e = state.errors ?? {};
   const err = (k: string) => (e[k] ? { "aria-invalid": true, "aria-describedby": `${k}-error` } : {});
@@ -43,7 +43,11 @@ export function ApplyForm({ slug, userId, company, agency, email, profile, resum
             <Select id="resume" name="resume" value={resume} onChange={(v) => setResume(v ?? "")} invalid={Boolean(e.resume)}
               options={resumes.map((r) => ({ value: r.id, label: r.name }))} />
           </Field>
-        ) : e.resume ? <p id="resume-error" className="text-meta text-danger">{e.resume}</p> : null}
+        ) : null}
+        {!resumes.length && e.resume ? <p id="resume-error" className="text-meta text-danger">{e.resume}</p>
+          : resumes.length > 0 && pick && resume === pick.id ? (
+            <p className="text-meta text-muted">Picked because it&apos;s {pick.reason}. <Link href="/app/resumes" className="underline">Tag your résumés</Link></p>
+          ) : null}
         <div><UploadResume userId={userId} label={resumes.length ? "Upload another" : "Upload résumé"} variant="outline" /></div>
       </section>
 

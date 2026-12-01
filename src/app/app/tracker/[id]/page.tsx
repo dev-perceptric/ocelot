@@ -9,6 +9,9 @@ import { CardResume } from "../../resumes/ResumeParts";
 import { CardDanger, Contacts, Details, Notes, StagePicker, Withdraw } from "./CardParts";
 import { AddInterview, AddTask, InterviewList, TaskList } from "../../tasks/TaskParts";
 import { myTimeZone } from "@/lib/myTz";
+import { myResumes } from "@/lib/myResumes";
+import { pickReason, pickResume } from "@/lib/resumes";
+import { guessCategory } from "@/lib/ats/normalize";
 
 export const metadata: Metadata = { title: "Tracker" };
 export const dynamic = "force-dynamic";
@@ -25,9 +28,13 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { supabase, user } = await currentUser();
   if (!user) redirect(`/login?next=/app/tracker/${id}`);
-  const { data: c } = await supabase.from("tracker_items").select("*, job:jobs(slug, status)").eq("id", id).maybeSingle();
+  const { data: c } = await supabase.from("tracker_items").select("*, job:jobs(slug, status, category)").eq("id", id).maybeSingle();
   if (!c) notFound();
-  const tz = await myTimeZone(supabase, user.id);
+  const [tz, choices] = await Promise.all([myTimeZone(supabase, user.id), c.resume_id ? Promise.resolve([]) : myResumes(supabase, user.id)]);
+  // With no résumé picked yet, the one tagged for this job's area (an outside job's area comes from its title).
+  const area = (c.job as unknown as { category: string | null } | null)?.category ?? guessCategory(c.title);
+  const suggestedPick = pickResume(choices, area);
+  const suggested = suggestedPick ? { id: suggestedPick.id, name: suggestedPick.name, reason: pickReason(suggestedPick) } : null;
   const [{ data: events }, { data: updates }, { data: tasks }, { data: interviews }, { data: resumes }, { data: app }] = await Promise.all([
     supabase.from("tracker_events").select("kind, detail, created_at").eq("item_id", id).order("created_at", { ascending: false }).limit(50),
     c.application_id
@@ -88,7 +95,7 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
       </section>
       <section><Notes id={c.id} initial={c.notes} /></section>
       <section className="border-t border-border pt-6">
-        {resumes?.length ? <div className="max-w-[360px]"><CardResume itemId={c.id} value={c.resume_id} resumes={resumes} /></div>
+        {resumes?.length ? <div className="max-w-[360px]"><CardResume itemId={c.id} value={c.resume_id} resumes={resumes} suggested={suggested} /></div>
           : <Link href="/app/resumes" className="text-body font-bold underline">Upload a résumé</Link>}
       </section>
       <section className="border-t border-border pt-6"><h2 className="mb-4 text-card font-bold">Details</h2><Details id={c.id} values={{ title: c.title, company: c.company, url: c.url ?? "", location: c.location ?? "", salary: c.salary ?? "" }} /></section>

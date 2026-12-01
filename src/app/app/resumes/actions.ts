@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { RESUME_MAX, isResumePath, resumeName, sniffResume } from "@/lib/resumes";
+import { myResumes } from "@/lib/myResumes";
+import { RESUME_MAX, isArea, isResumePath, pickReason, pickResume, resumeName, sniffResume } from "@/lib/resumes";
+import { guessResumeAreas, resumeText } from "@/lib/resumeText";
 import { createAdmin, currentUser } from "@/lib/supabase/server";
 
-type Result = { ok: boolean; message?: string };
+type Result = { ok: boolean; message?: string; areas?: string[] };
 
 const refresh = () => {
   revalidatePath("/app/resumes");
@@ -13,7 +15,8 @@ const refresh = () => {
 
 // The browser uploads into the person's own folder; this reads the file's first bytes before it counts.
 // A renamed or broken file is removed. The row is added with the service role after checking who is
-// asking, since people can't add résumé rows themselves.
+// asking, since people can't add résumé rows themselves. Its words are read to suggest the job areas it's for
+// (docs/m8-resumes-and-status.md); the person can change them.
 export async function addResume(path: string, fileName: string): Promise<Result> {
   const { supabase, user } = await currentUser();
   if (!user) return { ok: false, message: "Your session ended. Log in again." };
@@ -26,12 +29,46 @@ export async function addResume(path: string, fileName: string): Promise<Result>
   const refuse = async (message: string) => { await store.remove([path]); return { ok: false, message }; };
   if (!type) return refuse("That file isn't a real PDF or Word file. Save it again as PDF or .docx and upload it.");
   if (bytes.length > RESUME_MAX) return refuse("Choose a file under 5 MB.");
-  const { error } = await createAdmin().from("documents").insert({
+  const { data: doc, error } = await createAdmin().from("documents").insert({
     user_id: user.id, name: resumeName(fileName), storage_path: path, mime_type: type, size_bytes: bytes.length,
-  });
-  if (error) return refuse(/limit/.test(error.message) ? error.message : "That file didn't upload. Try again.");
+  }).select("id").single();
+  if (error || !doc) return refuse(error && /limit/.test(error.message) ? error.message : "That file didn't upload. Try again.");
+  const areas = guessResumeAreas(resumeText(bytes, type), fileName);
+  if (areas.length) await supabase.from("resume_prefs").insert({ document_id: doc.id, user_id: user.id, areas });
   refresh();
-  return { ok: true };
+  return { ok: true, areas };
+}
+
+// The job areas a résumé is for. Ocelot picks it for jobs in those areas.
+export async function setResumeAreas(id: string, areas: string[]): Promise<Result> {
+  const clean = [...new Set(areas)].filter(isArea);
+  if (clean.length !== areas.length || clean.length > 10) return { ok: false, message: "Choose job areas from the list." };
+  const { supabase, user } = await currentUser();
+  if (!user) return { ok: false, message: "Your session ended. Log in again." };
+  const { error } = await supabase.from("resume_prefs").upsert({ document_id: id, user_id: user.id, areas: clean }, { onConflict: "document_id" });
+  refresh();
+  return { ok: !error, areas: clean, message: "That didn't save. Try again." };
+}
+
+// The résumé Ocelot uses when none is tagged for a job's area.
+export async function setDefaultResume(id: string): Promise<Result> {
+  const { supabase, user } = await currentUser();
+  if (!user) return { ok: false, message: "Your session ended. Log in again." };
+  const { error } = await supabase.rpc("set_default_resume", { p_doc: id });
+  refresh();
+  return { ok: !error, message: "That didn't save. Try again." };
+}
+
+// For "Did you apply?" on a job page: the person's résumés and the one Ocelot would pick for this job.
+export async function resumesForJob(jobId: string): Promise<{ resumes: { id: string; name: string }[]; pick: string | null; reason: string | null }> {
+  const { supabase, user } = await currentUser();
+  if (!user) return { resumes: [], pick: null, reason: null };
+  const [list, { data: job }] = await Promise.all([
+    myResumes(supabase, user.id),
+    supabase.from("jobs").select("category").eq("id", jobId).maybeSingle(),
+  ]);
+  const pick = pickResume(list, job?.category ?? null);
+  return { resumes: list.map((r) => ({ id: r.id, name: r.name })), pick: pick?.id ?? null, reason: pick ? pickReason(pick) : null };
 }
 
 export async function renameResume(id: string, name: string): Promise<Result> {
