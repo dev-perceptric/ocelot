@@ -8,6 +8,7 @@ import { Select } from "@/components/Select";
 import { toast } from "@/components/Toast";
 import { Button, ButtonLink } from "@/components/ui";
 import { STAGE_LABEL, type Stage } from "@/lib/tracker";
+import { savedToast } from "@/components/JobCard";
 import { markApplied, saveJob } from "@/app/app/tracker/actions";
 import { resumesForJob } from "@/app/app/resumes/actions";
 
@@ -80,7 +81,7 @@ export function SaveButton({ jobId, slug, signedIn, card }: Props) {
   return (
     <Button variant="outline" disabled={pending} aria-busy={pending} onClick={() => start(async () => {
       const r = await saveJob(jobId);
-      if (r.ok && r.id) { setSaved({ id: r.id, stage: "saved" }); toast("Saved to My search"); }
+      if (r.ok && r.id) { setSaved({ id: r.id, stage: "saved" }); savedToast(r.id); }
       else toast(r.message ?? "That didn't save.");
     })}>
       <Bookmark size={18} strokeWidth={1.75} aria-hidden />Save job

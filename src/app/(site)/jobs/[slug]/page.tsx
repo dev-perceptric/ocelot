@@ -13,6 +13,7 @@ import { DEFAULT_TZ } from "@/lib/profile";
 import { currentUser } from "@/lib/supabase/server";
 import { ReportButton } from "./ReportButton";
 import { ApplyButton, OcelotApply, SaveButton } from "./SaveApply";
+import { FollowButton } from "../FollowButton";
 import type { Stage } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
@@ -38,10 +39,11 @@ export default async function JobPage({ params }: Props) {
   if (!job) notFound();
   const live = job.status === "published";
   const { supabase, user } = await currentUser();
-  const [{ data: card }, { data: sent }] = user ? await Promise.all([
+  const [{ data: card }, { data: sent }, { data: follow }] = user ? await Promise.all([
     supabase.from("tracker_items").select("id, stage, application_id").eq("job_id", job.id).order("created_at").limit(1).maybeSingle(),
     supabase.from("applications").select("id, submitted_at").eq("job_id", job.id).eq("candidate_id", user.id).maybeSingle(),
-  ]) : [{ data: null }, { data: null }];
+    supabase.from("company_follows").select("org_id").eq("org_id", job.org_id).maybeSingle(),
+  ]) : [{ data: null }, { data: null }, { data: null }];
   // A signed-in visit counts as viewing the job (docs/m9-job-search.md, part 2).
   if (user && live) await supabase.from("viewed_jobs").upsert({ user_id: user.id, job_id: job.id, viewed_at: new Date().toISOString() }, { onConflict: "user_id,job_id" });
   const notApplied = !sent && !(card && card.stage !== "saved");
@@ -67,7 +69,10 @@ export default async function JobPage({ params }: Props) {
           __html: JSON.stringify(jobPostingJsonLd(job, job.org, SITE_URL)).replace(/</g, "\\u003c"),
         }} />
       ) : null}
-      <JobView job={job} org={job.org} questions={job.questions} aside={<ReportButton slug={job.slug} signedIn={Boolean(user)} />}
+      <JobView job={job} org={job.org} questions={job.questions} aside={<>
+        {live ? <FollowButton orgId={job.org_id} name={job.org.name} following={Boolean(follow)} signedIn={Boolean(user)} next={`/jobs/${job.slug}`} /> : null}
+        <ReportButton slug={job.slug} signedIn={Boolean(user)} />
+      </>}
         apply={<>
           {applyEl}
           {pick ? <p className="text-meta text-muted">Résumé for this job: <span className="font-bold text-ink">{pick.name}</span>, {pickReason(pick)}. <Link href="/app/resumes" className="underline">Résumés</Link></p> : null}

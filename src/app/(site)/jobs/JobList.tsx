@@ -4,7 +4,7 @@ import { ExternalLink, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { JobCard, type CardState } from "@/components/JobCard";
+import { JobCard, savedToast, type CardState } from "@/components/JobCard";
 import { JobDescription } from "@/components/JobDescription";
 import { CompanyLogo, IconButton, Loading, Tag } from "@/components/ui";
 import { CATEGORY, EMPLOYMENT, SENIORITY, formatSalary, formatWhere, postedAgo } from "@/lib/jobs";
@@ -14,6 +14,7 @@ import { roleName } from "@/lib/taxonomy";
 import { ApplyButton, OcelotApply, SaveButton } from "./[slug]/SaveApply";
 import { hideCompany, hideJob, jobPanel, unhideCompany, unhideJob, type PanelJob } from "./actions";
 import { saveJob } from "@/app/app/tracker/actions";
+import { FollowButton } from "./FollowButton";
 import { toast } from "@/components/Toast";
 
 // Find jobs on a wide screen works like a mail app: the list on the left, the job open on the right. The open job is
@@ -109,7 +110,7 @@ export function JobList({ jobs: given, states: givenStates, signedIn, panelTop =
     const job = jobs.find((j) => j.slug === open);
     if (!job || states[job.id]) return;
     const r = await saveJob(job.id);
-    if (r.ok && r.id) { setSavedNow((s) => ({ ...s, [job.id]: { id: r.id!, stage: "saved" } })); toast("Saved to My search"); }
+    if (r.ok && r.id) { setSavedNow((s) => ({ ...s, [job.id]: { id: r.id!, stage: "saved" } })); savedToast(r.id); }
     else toast(r.message ?? "That didn't save.");
   }, [jobs, open, states]);
 
@@ -240,6 +241,7 @@ function PanelBody({ p, onClose }: { p: PanelJob; onClose: () => void }) {
           <CompanyLogo name={org.name} src={org.logo_url} size={40} />
           <Link href={`/companies/${org.slug}`} className="text-body font-bold underline">{org.name}</Link>
           {org.business_verified_at ? <Tag tone="success">Company verified</Tag> : null}
+          {p.signedIn ? <FollowButton orgId={p.orgId} name={org.name} following={p.following} signedIn next={`/jobs/${job.slug}`} /> : null}
         </div>
         <div className="-mr-3 -mt-3 flex shrink-0">
           <Link href={`/jobs/${job.slug}`} aria-label="Open the full job page" title="Open the full job page"
@@ -272,6 +274,19 @@ function PanelBody({ p, onClose }: { p: PanelJob; onClose: () => void }) {
         <section className="mt-8">
           <h3 className="text-card font-bold">Questions you&apos;ll answer when you apply</h3>
           <ol className="mt-3 list-decimal pl-6 text-body">{questions.map((q) => <li key={q} className="mt-1">{q}</li>)}</ol>
+        </section>
+      ) : null}
+      {p.similar.length ? (
+        <section className="mt-8 border-t border-border pt-6">
+          <h3 className="text-card font-bold">Similar jobs</h3>
+          <ul className="mt-2">
+            {p.similar.map((x) => (
+              <li key={x.slug} className="border-t border-border py-3 first:border-t-0">
+                <Link href={`/jobs/${x.slug}`} className="font-bold hover:underline">{x.title}</Link>
+                <p className="text-meta text-muted">{[x.company, x.salary].filter(Boolean).join(" · ")}</p>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
       <p className="mt-8"><Link href={`/jobs/${job.slug}`} className="text-body font-bold underline">Open the full job page</Link></p>
