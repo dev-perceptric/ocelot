@@ -9,6 +9,7 @@ import { toast } from "@/components/Toast";
 import { Button, Field, IconButton, inputClass, textAreaClass } from "@/components/ui";
 import { STAGE_LABEL, STAGES, type Contact, type Stage } from "@/lib/tracker";
 import { deleteCard, saveContacts, saveNotes, setStage, updateCard, withdrawApplication, type CardState } from "../actions";
+import { offerGotAJob } from "../../SearchStatus";
 
 export function StagePicker({ id, stage }: { id: string; stage: Stage }) {
   const [value, setValue] = useState(stage);
@@ -20,8 +21,9 @@ export function StagePicker({ id, stage }: { id: string; stage: Stage }) {
           const before = value;
           setValue(v as Stage);
           const r = await setStage(id, v as Stage);
-          if (r.ok) toast(`Moved to ${STAGE_LABEL[v as Stage]}`);
-          else { setValue(before); toast(r.message ?? "That didn't move. Try again."); }
+          if (!r.ok) { setValue(before); toast(r.message ?? "That didn't move. Try again."); return; }
+          toast(`Moved to ${STAGE_LABEL[v as Stage]}`);
+          if (v === "accepted") void offerGotAJob();
         }} />
     </div>
   );

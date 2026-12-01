@@ -7,10 +7,11 @@ export type { NavItem };
 // The signed-in shell, one per side of Ocelot: job search (/app), hiring (/employer) and admin (/admin). A sidebar on
 // desktop with icons, sections and the person's account at the bottom; a top bar with a scrolling row on phones.
 // Each side shows only its own pages; the account menu switches between job search and hiring.
-export function Workspace({ nav, email, top, space, switchTo, children }: {
+export function Workspace({ nav, email, top, bottom, space, switchTo, children }: {
   nav: NavItem[];
   email: string;
   top?: React.ReactNode; // above the nav, e.g. the company switcher
+  bottom?: React.ReactNode; // above the account box on desktop, e.g. the job search status
   space: string; // which side this is: "Job search", "Hiring", "Admin"
   switchTo?: { href: string; label: string }; // the other side, in the account menu
   children: React.ReactNode;
@@ -25,7 +26,8 @@ export function Workspace({ nav, email, top, space, switchTo, children }: {
         </div>
         {top ? <div className="px-1">{top}</div> : null}
         <SideNav nav={nav} />
-        <div className="mt-auto hidden md:block">
+        <div className="mt-auto hidden flex-col gap-4 md:flex">
+          {bottom ? <div className="px-1">{bottom}</div> : null}
           <AccountBox email={email} switchTo={switchTo} />
         </div>
       </aside>

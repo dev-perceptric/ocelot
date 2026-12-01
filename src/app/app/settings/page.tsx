@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui";
 import { DeleteAccount, EmailForm, NotificationSwitches } from "./SettingsForms";
 import { SavedSearches } from "./SavedSearches";
 import { filtersQuery, fromSaved } from "@/lib/search";
+import { alertNote, readStatus } from "@/lib/searchStatus";
 
 export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
@@ -12,10 +13,13 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const { supabase, user } = await currentUser();
   if (!user) redirect("/login?next=/app/settings");
-  const [{ data: prefs }, { data: searches }] = await Promise.all([
+  const [{ data: prefs }, { data: searches }, { data: me }] = await Promise.all([
     supabase.from("notification_prefs").select("*").eq("user_id", user.id).maybeSingle(),
     supabase.from("saved_searches").select("id, name, query, filters, frequency").eq("user_id", user.id).order("created_at"),
+    supabase.from("profiles").select("search_status").eq("id", user.id).maybeSingle(),
   ]);
+  // Job alerts follow the job search status (docs/m8-resumes-and-status.md, part 2).
+  const note = alertNote(readStatus(me?.search_status));
   // Companies where this person is the only member go with the account; the dialog names them.
   const { data: mine } = await supabase.from("org_members").select("org_id, org:orgs(name)").eq("user_id", user.id);
   const ids = (mine ?? []).map((m) => m.org_id);
@@ -48,6 +52,7 @@ export default async function SettingsPage() {
       {searches?.length ? (
         <section className="mt-10 border-t border-border pt-6">
           <h2 className="text-card font-bold">Saved searches</h2>
+          {note ? <p className="mt-1 text-body text-muted">{note} Change your job search status in the sidebar or on Home.</p> : null}
           <div className="mt-2">
             <SavedSearches searches={searches.map((s) => ({ id: s.id, name: s.name, frequency: s.frequency, href: `/jobs${filtersQuery(fromSaved(s.query, s.filters))}` }))} />
           </div>

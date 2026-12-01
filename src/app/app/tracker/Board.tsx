@@ -7,6 +7,7 @@ import { toast } from "@/components/Toast";
 import { CompanyLogo, Table, Tag, Td, Th } from "@/components/ui";
 import { CLOSED_STAGES, OPEN_STAGES, positionBetween, STAGE_LABEL, STAGE_TONE, STAGES, type Stage } from "@/lib/tracker";
 import { setStage } from "./actions";
+import { offerGotAJob } from "../SearchStatus";
 
 export type Card = { id: string; title: string; company: string; logo: string | null; stage: Stage; position: number; next: string; updated_at: string };
 
@@ -28,7 +29,10 @@ export function Board({ cards: initial, view, closed }: { cards: Card[]; view: "
     setCards(cards.map((c) => (c.id === id ? { ...c, stage, position } : c)));
     const r = await setStage(id, stage, position);
     if (!r.ok) { setCards(before); toast(r.message ?? "That didn't move. Try again."); }
-    else toast(`Moved to ${STAGE_LABEL[stage]}`);
+    else {
+      toast(`Moved to ${STAGE_LABEL[stage]}`);
+      if (stage === "accepted") void offerGotAJob();
+    }
   };
 
   const menu = (c: Card) => (

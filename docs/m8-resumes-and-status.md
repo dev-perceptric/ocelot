@@ -24,12 +24,27 @@ Each ships as its own pull request.
 | Freshness | A résumé added over six months ago is marked "Over 6 months old" |
 | Export | "Export my data" includes the job areas |
 
+### 2. Job search status
+
+| Item | Detail |
+|---|---|
+| Statuses | Actively looking (the default), Open to offers, Paused, Got a job (`profiles.search_status`, `src/lib/searchStatus.ts`). The database stamps when it changed |
+| Where | The job search sidebar, above the account box. On phones, where the sidebar's bottom is hidden, on Home |
+| Job alerts | `due_alerts` follows it: Actively looking sends each saved search as set; Open to offers sends daily searches weekly; Paused and Got a job send none. Settings says so above the saved searches |
+| Weekly digest | `due_digests` skips Paused and Got a job |
+| Task reminders | Keep coming in every status: they're the person's own follow-ups |
+| Home | While paused: "Your search is paused" with Resume my search. After Got a job: a congrats note, Archive open cards (Saved, Applied, Interviewing and Offer move to Archived, each move in the card's history) and Stay open to offers |
+| Accepted | Moving a card to Accepted, on the board or the card page, asks whether to set the status to Got a job |
+| Privacy | Only the person reads or changes it. Companies never see it, and applications don't copy it |
+
 ## Running cost
 
 | Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
 |---|---:|---:|
 | `resume_prefs` rows (one per résumé) | $0 | $0 |
 | Reading résumé text on upload (CPU on the shared server, well under a second per file) | $0 | $0 |
+| Status column and the changed alert and digest queries | $0 | $0 |
+| Resend email: paused and hired people get no alerts or digests, so slightly fewer emails | $0 (can only go down) | $0 (can only go down) |
 | **Milestone 8 adds** | **$0** | **$0** |
 
 Reading résumés with AI later (better PDFs, levels and places) would add token cost; price it before building.
