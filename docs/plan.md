@@ -68,7 +68,7 @@ One small worker (`ocelot-worker` on the VPS) reads `jobs_queue` (same pattern a
 - The webhook is signed and idempotent (store the Stripe event id, ignore repeats).
 - A paid job goes live only after both payment and review pass. The 30 days start at publish.
 - A rejected paid listing keeps its credit for a fixed version, or gets a refund on request.
-- Stripe availability: Stripe does not support businesses based in Vietnam. Ocelot bills from its Singapore company.
+- Stripe availability: Stripe does not support businesses based in Vietnam. Ocelot bills from Perceptric LLC, a US company (Delaware), through its Stripe account named Ocelot. Setup and what's left to do: `docs/setup.md`.
 
 ## Trust and safety
 
@@ -113,11 +113,11 @@ Monthly totals. Anything not confirmed on the vendor's own page is marked "check
 | Nightly backups (`ocelot-backup`, on the server; Backblaze B2 copy optional) | $0, B2 under $1 (check) | $0, B2 about $1 (check) |
 | OVH SYS-1 (6 cores, 32 GB, Beauharnois, Canada): web app (768 MB), `ocelot-jobs` for the job board sync (1 GB, one core), worker (256 MB) and Supabase, already paid and shared with other projects | $0 extra (check the OVH invoice) | $0 extra (check the OVH invoice) |
 | Resend email (Pro $20 for 50,000 a month at Beta once alerts start, Scale $90 for 100,000 at Growth) | $20 (check) | $90 (check) |
-| Stripe fees (Singapore account, about 3.4% + S$0.50 per card payment) | about $5 on $100 of sales (check) | about $140 on $3,000 of sales (check) |
+| Stripe fees (US account: 2.9% + 30¢ per card payment, plus 1.5% for cards from outside the US; figured with half the cards from outside the US) | about $4 on $100 of sales (check) | about $125 on $3,000 of sales (check) |
 | Sentry errors (free tier) | $0 | $26 (check) |
 | PostHog analytics (free tier) | $0 | $0 (check) |
 | Domain joinocelot.com (about $12 a year) | $1 | $1 |
 | Claude tokens | $0 (no AI at launch) | $0 |
-| **Total** | **about $27** | **about $258** |
+| **Total** | **about $26** | **about $243** |
 
 AI is off for launch. When URL extraction for outside jobs is added (Milestone 7 or later), add its token cost here.

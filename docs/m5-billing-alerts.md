@@ -2,7 +2,7 @@
 
 Goal: companies pay for listings, and candidates hear about new jobs. Done when a paid job goes live only after both payment and review, and a candidate who saved a search gets an email with the new matches.
 
-Billing runs through Stripe from a Singapore company (Stripe doesn't take businesses based in Vietnam). Prices are in US dollars.
+Billing runs through Stripe from Perceptric LLC, a US company (Stripe doesn't take businesses based in Vietnam). Prices are in US dollars.
 
 Rules that hold across every part:
 - With payments on, a job goes to review and goes live only with a listing credit attached. The database checks this, not just the screens.
@@ -23,7 +23,7 @@ Each ships as its own pull request.
 | Sending for review | Uses a credit the company already has (founding or bought). With none, the button opens Stripe Checkout for the chosen package and the job goes to review once the payment lands |
 | Webhook | `/api/stripe/webhook`: checks the signature, stores each event id once, marks the order paid, adds the credit, attaches it to the job and sends the job to review |
 | Going live | Review passes and a credit is attached. Featured sets 7 days of promotion from the publish date |
-| Setup | Stripe account for the Singapore company, two Fly secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) and the webhook address. Steps in `docs/setup.md` |
+| Setup | The Stripe account named Ocelot (Perceptric LLC), two secrets in `/docker/ocelot-web/.env` on the server (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`) and the webhook address. Steps and what's left to do in `docs/setup.md` |
 
 ### 2. Billing pages (done)
 
@@ -48,9 +48,9 @@ Each ships as its own pull request.
 
 | Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
 |---|---:|---:|
-| Stripe fees, Singapore account: about 3.4% + S$0.50 per card payment, more for cards from other countries | about $5 on $100 of sales (check) | about $140 on $3,000 of sales (check) |
+| Stripe fees, US account: 2.9% + 30¢ per card payment, plus 1.5% for cards from outside the US (figured with half from outside the US) | about $4 on $100 of sales (check) | about $125 on $3,000 of sales (check) |
 | Resend email. Beta: about 3,300 a month with alerts, past the free 3,000, so Pro at $20. Growth: about 63,000 a month (alerts 24,000, digest 16,000, applications 18,000, reminders 5,000), past Pro's 50,000, so Scale at $90 | $20 (check) | $90 (check) |
 | Worker and app: an hourly call, no new machines | $0 | $0 |
-| **Milestone 5 total** | **about $25** | **about $230** |
+| **Milestone 5 total** | **about $24** | **about $215** |
 
-Against the plan's earlier totals this adds $20 at Beta (Resend Pro) and $120 at Growth (Stripe $50 more with Singapore rates, Resend $70 more for Scale). `docs/plan.md` has the new totals.
+Against the plan's earlier totals this adds $20 at Beta (Resend Pro) and about $105 at Growth (Stripe about $35 more than first planned, Resend $70 more for Scale). `docs/plan.md` has the new totals.
