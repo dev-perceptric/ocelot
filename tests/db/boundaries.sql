@@ -926,7 +926,7 @@ update job_sources set sync_hours = 24, last_synced_at = now() - interval '7 hou
 select pg_temp.expect(not exists (select 1 from due_sources() where provider = 'workday'), 'crawl boards sync once a day');
 update job_sources set last_synced_at = now() - interval '25 hours' where provider = 'workday';
 select pg_temp.expect(exists (select 1 from due_sources() where provider = 'workday'), 'and sync again after a day');
-select pg_temp.expect((select max_imported_jobs from app_settings) = 100000, 'imported jobs are capped at 100,000 on Ocelot''s own database (044_open_up.sql)');
+select pg_temp.expect((select max_imported_jobs from app_settings) = 300000, 'imported jobs are capped at 300,000 on Ocelot''s own database (057_search_300k.sql)');
 select pg_temp.fails($$insert into job_sources (org_id, provider, board) select id, 'myspace', 'acme' from orgs where slug = 'region-co'$$, 'unknown board kinds are refused');
 select pg_temp.fails($$insert into board_candidates (slug, name, found_by) values ('odd', 'Odd', 'rumor')$$, 'a list entry says where it came from');
 reset role;
@@ -1014,6 +1014,47 @@ select pg_temp.expect((select count(*) from search_jobs(p_limit => 2)) <= 2 and 
   (select array_agg(id) from (select id from search_jobs() offset 1 limit 2) x), 'a page is the same jobs as that part of the full list');
 reset role;
 update orgs set suspended_at = null where slug = 'region-co';
+-- ---------- Search at 300,000 jobs (057_search_300k.sql) ----------
+reset role;
+select pg_temp.expect(not exists (select 1 from jobs j where j.status = 'published' and j.shown and j.published_at is not null
+    and not exists (select 1 from private.search_rows s where s.id = j.id))
+  and not exists (select 1 from private.search_rows s join jobs j on j.id = s.id where j.status <> 'published' or not j.shown or j.title <> s.title),
+  'search''s short rows match the shown live jobs');
+select pg_temp.act(null);
+select pg_temp.fails($$select count(*) from private.search_rows$$, 'visitors cannot read the short rows');
+select pg_temp.fails($$select count(*) from private.matches()$$, 'or call the search helper');
+select pg_temp.fails($$select private.sync_search_row(gen_random_uuid())$$, 'or rewrite a short row');
+reset role;
+select pg_temp.act('00000000-0000-0000-0000-00000000000a');
+select pg_temp.fails($$select count(*) from private.search_rows$$, 'nor can a company member');
+reset role;
+-- Every page, read one at a time, gives the full list in the same order, in both orders.
+select pg_temp.expect((select array_agg(id order by n) from (select id, row_number() over () as n from search_jobs()) x) =
+  (select array_agg(id order by p, n) from generate_series(0, 20) p, lateral (select id, row_number() over () as n from search_jobs(p_limit => 3, p_offset => p * 3)) y),
+  'pages put together are the whole list');
+select pg_temp.expect((select array_agg(id order by n) from (select id, row_number() over () as n from search_jobs(sort => 'new')) x) =
+  (select array_agg(id order by p, n) from generate_series(0, 20) p, lateral (select id, row_number() over () as n from search_jobs(sort => 'new', p_limit => 3, p_offset => p * 3)) y),
+  'newest first too');
+-- The sitemap in parts: each part starts after the last job of the one before.
+select pg_temp.act(null);
+select pg_temp.expect((select array_agg(slug) from sitemap_jobs(null, null, 1000)) = (select array_agg(slug) from (
+    select slug from sitemap_jobs(null, null, 2)
+    union all select slug from sitemap_jobs((select published_at from sitemap_jobs(null, null, 2) offset 1), (select slug from sitemap_jobs(null, null, 2) offset 1), 1000)) x),
+  'the sitemap reads part after part with nothing missed or repeated');
+reset role;
+-- A new job with no other copy is shown at once; the hourly pass mends a group with two shown copies or none.
+insert into jobs (org_id, slug, title, description, status, published_at, expires_at, apply_method, apply_url, eligible_countries, workplace)
+select o.id, 'lone-1', 'Loneword Rep', 'Sell.', 'published', now(), now() + interval '30 days', 'external', 'https://example.com', '{US}', 'remote'
+from orgs o where o.slug = 'region-co';
+select pg_temp.expect((select shown from jobs where slug = 'lone-1') and exists (select 1 from search_jobs(q => 'loneword')), 'a new job that is the only copy is shown at once');
+alter table jobs disable trigger jobs_refresh_shown_update;
+update jobs set shown = true where slug in ('sm-1', 'sm-2');
+update jobs set shown = false where slug = 'lone-1';
+alter table jobs enable trigger jobs_refresh_shown_update;
+select refresh_shown();
+select pg_temp.expect((select count(*) from jobs where slug in ('sm-1', 'sm-2') and shown) = 1 and (select shown from jobs where slug = 'lone-1')
+  and (select count(*) from search_jobs(q => 'sitemapword')) = 1, 'the hourly pass leaves one shown copy in each group');
+select pg_temp.expect((select shown_checked_at from app_settings) is not null, 'and notes when it ran');
 -- ---------- Pages with one extra filter (037_seo_more.sql) ----------
 reset role;
 update jobs set seniority = 'senior', employment_type = 'contract', salary_min = 120000, salary_max = 160000, salary_currency = 'USD', salary_period = 'year'
