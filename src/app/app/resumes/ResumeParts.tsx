@@ -1,6 +1,7 @@
 "use client";
 
-import { FileText } from "lucide-react";
+import { FilePen, FileText } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { askConfirm, askText, Modal } from "@/components/Dialog";
@@ -17,7 +18,33 @@ import { addResume, deleteResume, renameResume, setCardResume, setDefaultResume,
 export type Resume = {
   id: string; name: string; mime_type: string; size_bytes: number; added: string; used: number; sent: boolean;
   areas: string[]; isDefault: boolean; best: boolean; old: boolean; stats: { sent: number; interviews: number; offers: number };
+  buildId: string | null; // made in the résumé builder
 };
+export type Draft = { id: string; name: string; edited: string };
+
+// Résumés started in the builder that aren't in the list yet.
+export function BuildList({ drafts }: { drafts: Draft[] }) {
+  return (
+    <section className="mt-8">
+      <h2 className="text-card font-bold">In the builder</h2>
+      <p className="mt-1 text-meta text-muted">Not in your list yet. Open one and choose Save to my résumés.</p>
+      <ul className="mt-3 divide-y divide-border border border-border bg-surface rounded-[var(--radius-card)]">
+        {drafts.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <span className="flex min-w-0 items-center gap-3">
+              <FilePen size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
+              <span className="min-w-0">
+                <span className="block break-words font-bold">{d.name}</span>
+                <span className="block text-meta text-muted">Edited {d.edited}</span>
+              </span>
+            </span>
+            <Link href={`/app/resumes/builder/${d.id}`} className="min-h-11 content-center px-2 font-bold underline">Keep building</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function UploadResume({ userId, label = "Upload résumé", variant }: { userId: string; label?: string; variant?: "outline" }) {
   const router = useRouter();
@@ -90,6 +117,7 @@ export function ResumeList({ resumes }: { resumes: Resume[] }) {
                   <a href={`/app/resumes/${r.id}/download`} className="min-w-0 break-words text-card font-bold underline-offset-2 hover:underline">{r.name}</a>
                   {r.isDefault ? <Tag>Default</Tag> : null}
                   {r.best ? <Tag tone="success">Best results</Tag> : null}
+                  {r.buildId ? <Tag>Made in Ocelot</Tag> : null}
                 </div>
                 <p className="mt-1 text-meta text-muted">{RESUME_TYPES[r.mime_type as ResumeType] ?? "File"} · {fileSize(r.size_bytes)} · Added {r.added}</p>
                 {r.old ? <p className="mt-3 flex flex-wrap items-center gap-2 text-meta"><Tag tone="warning">Over 6 months old</Tag>Add recent work before you send it again.</p> : null}
@@ -115,6 +143,7 @@ export function ResumeList({ resumes }: { resumes: Resume[] }) {
                   {r.isDefault ? null : <Button variant="outline" className="min-h-10 px-3 text-meta" onClick={() => makeDefault(r)}>Make default</Button>}
                   <Menu label={`Actions for ${r.name}`} items={[
                     { label: "Download", onSelect: () => { window.open(`/app/resumes/${r.id}/download`, "_self"); } },
+                    ...(r.buildId ? [{ label: "Edit in builder", href: `/app/resumes/builder/${r.buildId}` }] : []),
                     { label: "Rename", onSelect: () => rename(r) },
                     { label: "Choose job areas", onSelect: () => setEditing(r) },
                     { label: "Delete", onSelect: () => remove(r), danger: true },
