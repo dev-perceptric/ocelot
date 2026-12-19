@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin";
 import { PACKAGE_LABEL, dollars } from "@/lib/packages";
 import { createAdmin } from "@/lib/supabase/server";
+import { checkLimits, resumeCheckOn, spentThisMonth } from "@/lib/resumeCheckServer";
 import { Table, Tag, Td, Th } from "@/components/ui";
 import { PaymentsSwitch, RefundOrder } from "../AdminButtons";
 import { day } from "../format";
@@ -13,10 +14,12 @@ const STATUS = { pending: { label: "Not paid", tone: "neutral" }, paid: { label:
 export default async function AdminBilling() {
   await requireAdmin();
   const db = createAdmin();
-  const [{ data: settings }, { data: orders }] = await Promise.all([
+  const [{ data: settings }, { data: orders }, aiLimits, aiSpent] = await Promise.all([
     db.from("app_settings").select("payments_on, updated_at").single(),
     db.from("orders").select("id, created_at, package, amount_cents, currency, status, receipt_url, org_id, org_name, agency_name, job:jobs(title), entitlements(job:jobs(published_at))")
       .neq("status", "pending").order("created_at", { ascending: false }).limit(100),
+    checkLimits(),
+    spentThisMonth(),
   ]);
   const since = new Date(); since.setDate(1); since.setHours(0, 0, 0, 0);
   const month = (orders ?? []).filter((o) => o.status === "paid" && new Date(o.created_at) >= since).reduce((n, o) => n + o.amount_cents, 0);
@@ -28,6 +31,11 @@ export default async function AdminBilling() {
         <h2 className="text-card font-bold">Payments</h2>
         <p className="text-body">{settings?.payments_on ? "On. New jobs need a listing credit to go to review." : "Off. New jobs go to review without a listing credit."}</p>
         <div><PaymentsSwitch on={Boolean(settings?.payments_on)} /></div>
+      </section>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-card font-bold">Résumé checks (AI)</h2>
+        <p className="text-body">{resumeCheckOn() ? "On." : "Off. Set ANTHROPIC_API_KEY on ocelot-web to turn it on."} Spent this month: ${aiSpent.toFixed(2)} of the ${aiLimits.monthlyUsd.toFixed(2)} limit. Each person can run {aiLimits.daily} a day.</p>
+        <p className="text-meta text-muted">Change the limits in app_settings (resume_check_monthly_usd, resume_check_daily_limit). docs/m12-resume-check.md</p>
       </section>
       <section>
         <h2 className="text-card font-bold">Orders</h2>

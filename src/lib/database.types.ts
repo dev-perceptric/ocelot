@@ -93,14 +93,14 @@ isOneToOne: false
                   ]
                 },"app_settings": {
                   Row: {
-                    "id": boolean,"last_cron_at": string | null,"last_cron_result": string | null,"max_imported_jobs": number,"payments_on": boolean,"shown_checked_at": string | null,"updated_at": string
+                    "id": boolean,"last_cron_at": string | null,"last_cron_result": string | null,"max_imported_jobs": number,"payments_on": boolean,"resume_check_daily_limit": number,"resume_check_monthly_usd": number,"shown_checked_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"shown_checked_at"?: string | null,"updated_at"?: string
+                    "id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"shown_checked_at"?: string | null,"updated_at"?: string
+                    "id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -769,6 +769,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"resume_check_usage": {
+                  Row: {
+                    "cost_usd": number,"created_at": string,"id": number,"input_tokens": number,"output_tokens": number,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cost_usd"?: number,"created_at"?: string,"id"?: never,"input_tokens"?: number,"output_tokens"?: number,"user_id"?: string | null
+                  }
+                  Update: {
+                    "cost_usd"?: number,"created_at"?: string,"id"?: never,"input_tokens"?: number,"output_tokens"?: number,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"resume_checks": {
+                  Row: {
+                    "created_at": string,"document_id": string,"id": string,"job_id": string,"job_version": string,"model": string,"result": NonNullable<Json>,"score": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"document_id": string,"id"?: string,"job_id": string,"job_version": string,"model": string,"result": NonNullable<Json>,"score": number,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"document_id"?: string,"id"?: string,"job_id"?: string,"job_version"?: string,"model"?: string,"result"?: NonNullable<Json>,"score"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "resume_checks_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "resume_checks_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: false
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"resume_prefs": {
                   Row: {
                     "areas": (string)[],"document_id": string,"is_default": boolean,"updated_at": string,"user_id": string
@@ -1277,6 +1317,9 @@ isOneToOne: false
                            },
 "request_agency_client":
 { Args: { "p_agency": string,"p_org_slug": string }; Returns: string
+                           },
+"resume_check_spend":
+{ Args: { "p_since": string }; Returns: number
                            },
 "revoke_agency_invite":
 { Args: { "p_id": string }; Returns: undefined
