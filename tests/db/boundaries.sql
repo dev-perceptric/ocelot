@@ -1581,6 +1581,50 @@ select cancel_interview_invite(:'fay_inv');
 select pg_temp.expect((select status from interview_invites where id = :'fay_inv') = 'cancelled', 'the company can cancel');
 select send_interview_invite(:'fay_app', array[now() + interval '6 days']) as fay_inv2 \gset
 select pg_temp.expect((select count(*) from interview_invites where application_id = :'fay_app' and status in ('open', 'chosen')) = 1, 'and send new times');
+-- ---------- Résumé check (059): saved results and usage are the candidate's alone ----------
+reset role;
+insert into resume_checks (user_id, document_id, job_id, job_version, score, result, model)
+  values ('00000000-0000-0000-0000-0000000000e1', :'fay_mkt', :'sdr', 'v1', 70, '{"reason": "Good fit"}', 'claude-haiku-5-5') returning id as fay_check \gset
+insert into resume_checks (user_id, document_id, job_id, job_version, score, result, model)
+  values ('00000000-0000-0000-0000-00000000000d', :'dee_m4', :'sdr', 'v1', 55, '{"reason": "Some gaps"}', 'claude-haiku-5-5') returning id as dee_check \gset
+insert into resume_check_usage (user_id, input_tokens, output_tokens, cost_usd) values
+  ('00000000-0000-0000-0000-0000000000e1', 4000, 2500, 0.0017), ('00000000-0000-0000-0000-00000000000d', 4000, 2500, 0.0017);
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.expect((select count(*) from resume_checks) = 1 and (select id from resume_checks) = :'fay_check', 'people see their own résumé checks only');
+select pg_temp.expect((select count(*) from resume_check_usage) = 1, 'and their own check usage only');
+select pg_temp.fails(format($$insert into resume_checks (user_id, document_id, job_id, job_version, score, result, model) values (auth.uid(), %L, %L, 'v2', 99, '{}', 'x')$$, :'fay_mkt', :'sdr'), 'people cannot write check results themselves');
+select pg_temp.fails(format($$update resume_checks set score = 100 where id = %L$$, :'fay_check'), 'or change a saved score');
+select pg_temp.fails($$insert into resume_check_usage (user_id) values (auth.uid())$$, 'usage is written by the server only');
+select pg_temp.fails($$delete from resume_check_usage$$, 'nobody can clear their usage to get more checks');
+select pg_temp.fails($$update resume_check_usage set cost_usd = 0$$, 'or lower the month''s spend');
+select pg_temp.fails($$select resume_check_spend(now() - interval '1 month')$$, 'only the server reads what everyone''s checks cost');
+reset role;
+select pg_temp.expect(resume_check_spend(now() - interval '1 day') >= 0.0034, 'the month''s spend counts everyone''s checks');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect((select count(*) from resume_checks) = 0 and (select count(*) from resume_check_usage) = 0, 'another candidate cannot see someone''s checks or usage');
+delete from resume_checks where id = :'fay_check';
+reset role;
+select pg_temp.expect(exists (select 1 from resume_checks where id = :'fay_check'), 'or delete them');
+-- Dee sent this résumé to the company with her application. The company still never sees a check on it.
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.expect((select count(*) from documents where id = :'dee_m4') = 1, 'the company can see the résumé it got');
+select pg_temp.expect((select count(*) from resume_checks) = 0 and (select count(*) from resume_check_usage) = 0, 'but never the candidate''s résumé checks or usage');
+select pg_temp.act(null);
+select pg_temp.expect((select count(*) from resume_checks) = 0 and (select count(*) from resume_check_usage) = 0, 'visitors see no résumé checks');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+delete from resume_checks where id = :'fay_check';
+reset role;
+select pg_temp.expect(not exists (select 1 from resume_checks where id = :'fay_check'), 'people can delete their own saved checks');
+select pg_temp.expect((select count(*) from resume_check_usage where user_id = '00000000-0000-0000-0000-0000000000e1') = 1, 'deleting a check keeps the usage, so the daily limit holds');
+-- A deleted résumé takes its checks with it, also one that went to a company and is only hidden (014).
+insert into resume_checks (user_id, document_id, job_id, job_version, score, result, model)
+  values ('00000000-0000-0000-0000-0000000000e1', :'fay_gen', :'sdr', 'v1', 60, '{}', 'claude-haiku-5-5') returning id as fay_gen_check \gset
+update documents set deleted_at = now() where id = :'fay_gen';
+select pg_temp.expect(not exists (select 1 from resume_checks where id = :'fay_gen_check'), 'a hidden résumé''s checks are deleted');
+insert into resume_checks (user_id, document_id, job_id, job_version, score, result, model)
+  values ('00000000-0000-0000-0000-0000000000e2', :'gus_cv', :'sdr', 'v1', 40, '{}', 'claude-haiku-5-5') returning id as gus_check \gset
+delete from documents where id = :'gus_cv';
+select pg_temp.expect(not exists (select 1 from resume_checks where id = :'gus_check'), 'a removed résumé''s checks are deleted');
 reset role;
 select set_payments(false);
 \echo 'All boundary tests passed.'

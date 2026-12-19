@@ -10,9 +10,12 @@ import { myResumes } from "@/lib/myResumes";
 import { countView } from "@/lib/jobViews";
 import { myTimeZone } from "@/lib/myTz";
 import { pickReason, pickResume } from "@/lib/resumes";
+import { jobVersion } from "@/lib/resumeCheck";
+import { checkLimits, checksToday, resumeCheckOn, savedChecks } from "@/lib/resumeCheckServer";
 import { DEFAULT_TZ } from "@/lib/profile";
 import { currentUser } from "@/lib/supabase/server";
 import { ReportButton } from "./ReportButton";
+import { ResumeCheck } from "./ResumeCheck";
 import { ApplyButton, OcelotApply, SaveButton } from "./SaveApply";
 import { FollowButton } from "../FollowButton";
 import type { Stage } from "@/lib/tracker";
@@ -53,10 +56,16 @@ export default async function JobPage({ params }: Props) {
   const [tz, related, resumes] = await Promise.all([
     user && sent ? myTimeZone(supabase, user.id) : Promise.resolve(DEFAULT_TZ),
     live ? relatedJobs(job) : Promise.resolve({ company: [], similar: [] }),
-    user && live && notApplied ? myResumes(supabase, user.id) : Promise.resolve([]),
+    user && live ? myResumes(supabase, user.id) : Promise.resolve([]),
   ]);
   // Which of their résumés fits this job (docs/m8-resumes-and-status.md).
   const pick = pickResume(resumes, job.category ?? null);
+  // "Optimize my résumé for this job" (docs/m12-resume-check.md): only with an AI key and a résumé.
+  const check = user && pick && resumeCheckOn() ? await Promise.all([
+    savedChecks(supabase, job.id, jobVersion(job.title, job.description)),
+    checkLimits(),
+    checksToday(user.id),
+  ]).then(([saved, limits, used]) => ({ saved, left: Math.max(0, limits.daily - used) })) : null;
   const states = user ? await cardStates([...related.company, ...related.similar].map((j) => j.id)) : {};
   const props = {
     jobId: job.id, slug: job.slug, title: job.title, company: job.org.name, applyUrl: job.apply_method === "external" ? job.apply_url : null,
@@ -73,12 +82,13 @@ export default async function JobPage({ params }: Props) {
         }} />
       ) : null}
       <JobView job={job} org={job.org} questions={job.questions} aside={<>
+        {check && pick ? <ResumeCheck jobId={job.id} resumes={resumes.map((r) => ({ id: r.id, name: r.name }))} pick={pick.id} pickWhy={pickReason(pick)} saved={check.saved} left={check.left} /> : null}
         {live ? <FollowButton orgId={job.org_id} name={job.org.name} following={Boolean(follow)} signedIn={Boolean(user)} next={`/jobs/${job.slug}`} /> : null}
         <ReportButton slug={job.slug} signedIn={Boolean(user)} />
       </>}
         apply={<>
           {applyEl}
-          {pick ? <p className="text-meta text-muted">Résumé for this job: <span className="font-bold text-ink">{pick.name}</span>, {pickReason(pick)}. <Link href="/app/resumes" className="underline">Résumés</Link></p> : null}
+          {pick && notApplied ? <p className="text-meta text-muted">Résumé for this job: <span className="font-bold text-ink">{pick.name}</span>, {pickReason(pick)}. <Link href="/app/resumes" className="underline">Résumés</Link></p> : null}
         </>}
         save={live ? <SaveButton {...props} /> : null} />
       {related.company.length ? (

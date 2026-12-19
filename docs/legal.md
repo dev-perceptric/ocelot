@@ -11,8 +11,9 @@
 | 5 | Minimum age (16 now) | Labour and data rules for minors differ by country |
 | 6 | Liability wording (section 9 of the Terms) | Plain-language placeholder |
 | 7 | Paid listings: refund wording, tax and invoices | Needed before payments ship (Milestone 5) |
-| 8 | Data processing terms with OVHcloud, Resend and Google | The Privacy page lists them as service providers |
+| 8 | Data processing terms with OVHcloud, Resend, Google and Anthropic | The Privacy page lists them as service providers. Anthropic (Claude API) gets a résumé's text and a job post only when a candidate runs a résumé check (`docs/m12-resume-check.md`); confirm its commercial terms (no training on API data, how long it keeps requests) and the transfer to the US |
 | 9 | `hello@joinocelot.com` must reach a real inbox | Both pages give it as the contact. Set up forwarding in Namecheap or an inbox before launch |
 | 10 | Retention periods for email logs, server logs and backups | The Privacy page says "only as long as needed"; real numbers are better |
+| 11 | Résumé check wording on the Privacy page and in the check's dialog | It says the résumé text goes to Anthropic for the check, is not stored by Ocelot, and that only the result is saved. Under Decree 13/2023, check whether running the check counts as consent for the transfer |
 
 When the pages change, update the "Last updated" date at the top of each.

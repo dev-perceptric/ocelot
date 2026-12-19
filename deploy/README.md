@@ -78,6 +78,22 @@ https://github.com/dev-perceptric/ocelot/settings/variables/actions
 Add `uptime/gatus-endpoint.yaml` under `endpoints:` in the `uptime` project's Gatus config with the same alerts as
 the other apps, then `docker compose restart` in `/docker/uptime`.
 
+## 8b. Résumé check (optional, Claude API)
+
+"Optimize my résumé for this job" (`docs/m12-resume-check.md`) is on only when `ocelot-web` has an Anthropic key.
+Without one the button is hidden and nothing else changes.
+
+1. Create a key at https://console.anthropic.com → **API keys** (a workspace for Ocelot, with a monthly spend limit
+   set there too).
+2. On the server: `nano /docker/ocelot-web/.env`, add `ANTHROPIC_API_KEY=...`, then
+   `cd /docker/ocelot-web && docker compose up -d`. `ocelot-jobs` and `ocelot-worker` don't need it.
+3. Limits live in `app_settings`: `resume_check_daily_limit` (checks per person per day, 10) and
+   `resume_check_monthly_usd` (all checks together per calendar month, $100). Change them with
+   `docker exec sb-ocelot-db-1 psql -U postgres -c "update app_settings set resume_check_monthly_usd = 150"`.
+   Admin → Billing shows this month's spend.
+
+To turn it off, remove the key and run `docker compose up -d` again. Saved results stay for the people who ran them.
+
 ## 9. Check it works
 
 - [ ] https://joinocelot.com/api/health answers `{"ok":true}` with a valid certificate; `www` redirects to it.

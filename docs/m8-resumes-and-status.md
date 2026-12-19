@@ -48,3 +48,5 @@ Each ships as its own pull request.
 | **Milestone 8 adds** | **$0** | **$0** |
 
 Reading résumés with AI later (better PDFs, levels and places) would add token cost; price it before building.
+
+The résumé check (`docs/m12-resume-check.md`) is a separate feature the person starts on a job page. It does send a résumé's text to an AI provider, keeps only the result, and leaves this part of Milestone 8 unchanged.

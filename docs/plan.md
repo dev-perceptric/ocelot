@@ -101,6 +101,7 @@ Each milestone ends with tests on its access rules.
 | 8 | Résumés and search status (`docs/m8-resumes-and-status.md`) | Résumés tagged by job area and picked for each job, résumé results, job search status | Ocelot picks and records the résumé for every application, and alerts follow the search status |
 | 9 | A better job search (`docs/m9-job-search.md`) | Job matches, Use my profile, Find jobs in the workspace, hiding and viewed jobs, tabs, saved searches and followed companies on Home | A signed-in person sees new jobs that fit them on Home and can hide what they don't want |
 | 10 | A better hiring workspace (`docs/m10-hiring.md`) | Overview with what needs you, job views and applicants, job form preview and checklist, screening flags, applicant board and review, team ratings, rejection notes, interview invites | An employer sees what needs them and moves applicants along quickly and kindly |
+| 12 | Résumé check (`docs/m12-resume-check.md`) | "Optimize my résumé for this job": match score, missing keywords and honest rewrites from Claude Haiku 5.5, saved for the candidate, with daily and monthly limits | A candidate checks a résumé against a job and can open the result again later |
 
 Planning estimate for one full-time developer: 10–14 weeks to public beta.
 
@@ -118,7 +119,7 @@ Monthly totals. Anything not confirmed on the vendor's own page is marked "check
 | Sentry errors (free tier) | $0 | $26 (check) |
 | PostHog analytics (free tier) | $0 | $0 (check) |
 | Domain joinocelot.com (about $12 a year) | $1 | $1 |
-| Claude tokens | $0 (no AI at launch) | $0 |
-| **Total** | **about $26** | **about $243** |
+| Claude tokens: résumé check, Claude Haiku 5.5 at about $0.0017 a check, 2,400 checks at Beta and 48,000 at Growth (`docs/m12-resume-check.md`; capped by `resume_check_monthly_usd`) | about $4 (check) | about $82 (check) |
+| **Total** | **about $30** | **about $325** |
 
-AI is off for launch. When URL extraction for outside jobs is added (Milestone 7 or later), add its token cost here.
+The résumé check is the only AI so far, and it is off until `ANTHROPIC_API_KEY` is set. When URL extraction for outside jobs is added (Milestone 7 or later), add its token cost here.

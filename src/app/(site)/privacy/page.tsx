@@ -10,7 +10,7 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy"
-      updated="21 November 2026"
+      updated="19 December 2026"
       intro={<p>Ocelot is a job marketplace and a private job search workspace at joinocelot.com. This page explains what we collect, why, who can see it, and how you stay in control. Questions: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>}
       sections={[
         {
@@ -19,6 +19,7 @@ export default function Privacy() {
               <li><strong>Your account:</strong> your email address and how you sign in (an email code or Google).</li>
               <li><strong>Your profile:</strong> what you choose to add, such as your name, headline, city, experience, languages, links and the salary you&apos;re looking for.</li>
               <li><strong>Your job search:</strong> jobs you save or track, notes, tasks, interviews and résumés you upload.</li>
+              <li><strong>Résumé checks:</strong> when you choose to check a résumé against a job, we save the result (a match score, keywords and suggested rewrites). We don&apos;t keep a copy of the résumé&apos;s text.</li>
               <li><strong>Applications:</strong> what you send to a company when you apply through Ocelot.</li>
               <li><strong>Companies:</strong> company details, team members and job listings that employers add.</li>
               <li><strong>Emails:</strong> a record of the emails we send you (when, which kind, and whether it was delivered).</li>
@@ -50,6 +51,7 @@ export default function Privacy() {
                 <li>OVHcloud: the server that runs the website, the database, sign-in and file storage.</li>
                 <li>Resend: sending email.</li>
                 <li>Google: only if you choose to sign in with Google.</li>
+                <li>Anthropic (the Claude AI): only when you run a résumé check on a job page. We send that résumé&apos;s text and the job post to get the result. Companies never see your checks.</li>
               </ul>
               <p>We share data with authorities only when the law requires it.</p>
             </>
@@ -57,13 +59,14 @@ export default function Privacy() {
         },
         {
           id: "where", title: "Where your data is kept", body: (
-            <p>Ocelot&apos;s data is stored in Canada. Some providers, such as our email provider, may process data in other countries. When data moves across borders, we use providers with appropriate safeguards and follow the rules that apply to those transfers.</p>
+            <p>Ocelot&apos;s data is stored in Canada. Some providers, such as our email provider and Anthropic for résumé checks, may process data in other countries. When data moves across borders, we use providers with appropriate safeguards and follow the rules that apply to those transfers.</p>
           ),
         },
         {
           id: "how-long", title: "How long we keep it", body: (
             <ul>
               <li>Your account, profile and tracker: until you delete your account.</li>
+              <li>Résumé check results: until you delete the résumé or your account.</li>
               <li>Applications you sent: a company keeps its hiring record after you delete your account, with your name, contact details and résumé removed.</li>
               <li>Email records and server logs: only as long as needed to run and protect the service.</li>
               <li>Backups: deleted data can remain in backups until those backups expire.</li>
