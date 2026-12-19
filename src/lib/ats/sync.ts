@@ -13,6 +13,8 @@ export type SyncResult = { seen: number; imported: number; added: number; update
 
 const TEST_BASE = process.env.ATS_TEST_URL;
 const LIVE_DAYS = 30;
+// Jobs added or closed in one database call: a big board in one call could run past the time limit (057_search_300k.sql).
+const WRITE_BATCH = 200;
 
 export async function getJson(url: string, fetchImpl: typeof fetch = fetch) {
   const res = await fetchImpl(url, { headers: { Accept: "application/json", "User-Agent": "Ocelot job sync (joinocelot.com)" }, signal: AbortSignal.timeout(20_000) });
@@ -127,10 +129,12 @@ export async function syncSource(src: Source, fetchImpl: typeof fetch = fetch): 
         ...f.job, source_hash: f.hash, expires_at: until, org_id: src.org_id, source: "ats", source_id: src.id, apply_method: "external",
         slug: f.slug, status: "published", published_at: now.toISOString(),
       }));
-      if (rows.length) {
-        const { error } = await db.from("jobs").insert(rows);
+      // In batches: each new job runs its own checks (its group, its shown copy, its search row), and one call with a
+      // whole big board in it could pass the database's time limit.
+      for (let i = 0; i < rows.length; i += WRITE_BATCH) {
+        const { error } = await db.from("jobs").insert(rows.slice(i, i + WRITE_BATCH));
         if (error) throw error;
-        added = rows.length;
+        added += Math.min(WRITE_BATCH, rows.length - i);
       }
     }
     // Live jobs still on the board stay live another 30 days; topped up when fewer than 20 are left.
@@ -140,10 +144,10 @@ export async function syncSource(src: Source, fetchImpl: typeof fetch = fetch): 
     }
     const keep = new Set(picked.map((p) => p.job.external_id));
     const gone = (existing ?? []).filter((j) => j.status === "published" && !keep.has(j.external_id ?? "")).map((j) => j.id);
-    if (gone.length) {
-      const { error } = await db.from("jobs").update({ status: "closed" }).in("id", gone);
+    for (let i = 0; i < gone.length; i += WRITE_BATCH) {
+      const { error } = await db.from("jobs").update({ status: "closed" }).in("id", gone.slice(i, i + WRITE_BATCH));
       if (error) throw error;
-      closed = gone.length;
+      closed += Math.min(WRITE_BATCH, gone.length - i);
     }
     await db.from("job_sources").update({ last_synced_at: now.toISOString(), last_error: null, last_seen: raw.length, last_imported: picked.length }).eq("id", src.id);
     return { seen: raw.length, imported: picked.length, added, updated, closed };

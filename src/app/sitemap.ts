@@ -7,10 +7,10 @@ import { companyAreas, MIN_JOBS_EXTRA, seoPages, sitemapJobs } from "@/lib/seoDa
 export const dynamic = "force-dynamic";
 
 // The sitemap in parts (search engines take at most 50,000 addresses a file): part 0 is the main pages, the role
-// and place pages with enough jobs to be listed, the companies hiring and their pages by area, agencies with live jobs; parts 1 to 4 list live jobs, 40,000 each. Closed jobs and
+// and place pages with enough jobs to be listed, the companies hiring and their pages by area, agencies with live jobs; parts 1 to 8 list live jobs, 40,000 each (320,000 in all). Closed jobs and
 // the other copies of a job listed twice drop out on their own.
 const PER_FILE = 40_000;
-export const SITEMAP_PARTS = 5;
+export const SITEMAP_PARTS = 9;
 
 export async function generateSitemaps() {
   return Array.from({ length: SITEMAP_PARTS }, (_, id) => ({ id }));
