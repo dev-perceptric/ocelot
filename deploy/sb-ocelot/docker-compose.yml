@@ -19,6 +19,7 @@ services:
     image: supabase/postgres:17.6.1.136
     restart: unless-stopped
     # 2 GB since Ocelot opened up to every job; enough for 300,000 jobs (about 1.2 GB on disk, deploy/README.md "Server size").
+    # Keep it at 2 GB on the server too: a copy left at 512m took the database API down for 8 days in December 2026.
     mem_limit: 2g
     command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_min_messages=fatal",
       "-c", "shared_buffers=512MB", "-c", "effective_cache_size=1536MB", "-c", "work_mem=16MB"]
