@@ -8,7 +8,7 @@ export async function GET() {
   const { supabase, user } = await currentUser();
   if (!user) return new Response("Log in to export your data.", { status: 401 });
 
-  const own = async (table: "tracker_items" | "tracker_events" | "tasks" | "interviews" | "saved_jobs" | "saved_searches" | "documents" | "resume_prefs" | "resume_checks" | "resume_check_usage" | "reports", col = "user_id") => {
+  const own = async (table: "tracker_items" | "tracker_events" | "tasks" | "interviews" | "saved_jobs" | "saved_searches" | "documents" | "resume_prefs" | "resume_builds" | "resume_checks" | "resume_check_usage" | "reports", col = "user_id") => {
     const { data } = await supabase.from(table).select("*").eq(col, user.id);
     return data ?? [];
   };
@@ -30,6 +30,7 @@ export async function GET() {
     saved_searches: await own("saved_searches"),
     documents: await own("documents"),
     resume_job_areas: await own("resume_prefs"),
+    resume_builder: await own("resume_builds"),
     resume_checks: { results: await own("resume_checks"), usage: await own("resume_check_usage") },
     applications: applications.data ?? [],
     companies: memberships.data ?? [],

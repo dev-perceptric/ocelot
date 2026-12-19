@@ -749,6 +749,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"resume_builds": {
+                  Row: {
+                    "created_at": string,"data": Json,"document_id": string | null,"id": string,"name": string,"saved_at": string | null,"template": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"data"?: Json,"document_id"?: string | null,"id"?: string,"name"?: string,"saved_at"?: string | null,"template"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"data"?: Json,"document_id"?: string | null,"id"?: string,"name"?: string,"saved_at"?: string | null,"template"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "resume_builds_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"resume_check_usage": {
                   Row: {
                     "cost_usd": number,"created_at": string,"id": number,"input_tokens": number,"output_tokens": number,"user_id": string | null

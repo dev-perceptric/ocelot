@@ -12,6 +12,7 @@ import { OPEN_CARD_STAGES, readStatus } from "@/lib/searchStatus";
 import { StatusBanner, StatusPicker } from "./SearchStatus";
 import { HomeMatches } from "./HomeMatches";
 import { HomeLists } from "./HomeLists";
+import { ResumeNudge } from "./ResumeNudge";
 import { prefsFromProfile } from "@/lib/matches";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +20,12 @@ export const dynamic = "force-dynamic";
 export default async function MySearch() {
   const { supabase, user } = await currentUser();
   if (!user) redirect("/login?next=/app");
-  const [{ data: items }, { data: me }] = await Promise.all([
+  const [{ data: items }, { data: me }, { count: resumeCount }] = await Promise.all([
     supabase.from("tracker_items").select("id, title, company, stage, updated_at").order("updated_at", { ascending: false }),
     supabase.from("profiles").select("search_status, match_areas, open_to, work_countries, match_levels, match_min_pay, jobs_seen_before").eq("id", user.id).maybeSingle(),
+    supabase.from("documents").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("deleted_at", null),
   ]);
+  const nudge = resumeCount === 0 ? <ResumeNudge /> : null;
   const lists = <HomeLists supabase={supabase} prefs={prefsFromProfile(me)} status={readStatus(me?.search_status)} seenBefore={me?.jobs_seen_before ?? null} />;
   const status = readStatus(me?.search_status);
   // On phones the sidebar's status picker is out of reach, so Home has it.
@@ -37,6 +40,7 @@ export default async function MySearch() {
           action={<div className="flex flex-wrap gap-3"><AddJob /><ButtonLink href="/app/jobs" variant="outline">Find jobs</ButtonLink></div>}
         />
         {phoneStatus}
+        {nudge}
         <HomeMatches supabase={supabase} userId={user.id} status={status} />
         {lists}
       </>
@@ -63,6 +67,7 @@ export default async function MySearch() {
       </div>
       {phoneStatus}
       <StatusBanner status={status} openCards={openCards} />
+      {nudge}
       <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {OPEN_STAGES.map((s) => (
           <div key={s} className="border border-border bg-surface p-4 rounded-[var(--radius-card)]">
