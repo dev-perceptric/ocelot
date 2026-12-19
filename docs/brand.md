@@ -9,7 +9,7 @@ Source: Ocelot Brand Guidelines PDF. This file is the working copy for the build
 - Employers: Meet your next great hire. Publish a role and manage applicants in one straightforward workspace.
 - Short description: Ocelot helps people find work and organize their job search, while giving companies a simple way to post jobs and manage applicants.
 - Names: "Ocelot" in sentences, "OCELOT" in the wordmark, joinocelot.com as the address. Product areas: **Jobs**, **My search**, **For employers**.
-- Voice: confident, useful, honest, respectful, open about paid placement. Short sentences and plain verbs. No hunter or prey words, no hustle pressure, no jokes about rejection.
+- Voice: confident, useful, honest, respectful, open about paid placement. Plain verbs and a warm tone. Keep UI text short, and in longer copy mix short and longer sentences so each tip comes with its reason. No hunter or prey words, no hustle pressure, no jokes about rejection.
 
 | Say | Avoid |
 |---|---|
