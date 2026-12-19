@@ -108,11 +108,61 @@ The OVH SYS-1 has 6 cores and 32 GB, shared with the other apps. On the old Host
 slowed Ocelot down to stay under its CPU limit (discovery paused, boards synced twice a week). Migration
 `038_ovh_limits.sql` undid that, and `ocelot-jobs` now gets one full core. Don't run `trim-server.sh` on OVH.
 
-Since migration `044_open_up.sql` (every role, every country, up to 100,000 imported jobs), `sb-ocelot`'s database gets
-2 GB with 512 MB of shared buffers, and `ocelot-jobs` gets two cores. Measured on 1 CPU and 1 GB: at 100,000 jobs the
-first page takes about 0.7 s and a keyword search about 1.2 s before the site's 5-minute cache; at 250,000 rows
-(150,000 shown after duplicates) about 1 s and 2 s, so about 150,000 is the practical top without more work on
-search. 100,000 jobs take about 350 MB.
+Since migration `044_open_up.sql` (every role, every country), `sb-ocelot`'s database gets 2 GB with 512 MB of shared
+buffers, and `ocelot-jobs` gets two cores. That stays the same at 300,000 imported jobs (`057_search_300k.sql`).
+
+At about 100,000 jobs the database API fell over in December 2026. Search, the sitemap's job list, the hourly shown-copy
+pass and job board inserts all ran past their time limits, because each one read and sorted every live job on every
+call. Migration 057 changed that:
+
+- Search reads `private.search_rows`, one short row per job that search shows (no description). A trigger keeps it in
+  step with `jobs`. The word index lives there too.
+- A page in the usual order (promoted first, then companies taking turns) counts each company's matches and reads only
+  the companies on the page. With no search words and many matches, it walks the companies in the day's mix and takes
+  each one's newest job. "Newest first" reads the newest matches straight from an index.
+- The sitemap reads its job list in parts, each starting after the last job of the part before. The web app keeps the
+  list in memory for an hour (the Next.js data cache refuses anything over 2 MB, so the list used to be read again on
+  every sitemap request).
+- The hourly `refresh_shown` checks only groups where a promotion ended or that don't have exactly one shown copy.
+- Job board sync adds and closes jobs 200 at a time.
+
+The order of results is the same as before. The one change: with "newest first", jobs posted at the very same moment
+no longer take turns by company.
+
+Measured on a copy of the schema with 331,250 jobs: 300,000 live imported jobs (50,000 of them copies, so 248,000 shown)
+and 31,250 closed ones, from 6,000 companies (the biggest has 2,835 jobs), across 64 countries (40% United States), 30%
+with pay and 125 promoted. Postgres 16 on one CPU core in a 2 GB memory limit, with the same settings as `sb-ocelot`
+(512 MB shared buffers, 16 MB work memory). Each number is the middle of three runs, before the site's 5-minute cache.
+
+| What | Before | After |
+|---|---:|---:|
+| First page, usual order | 1.6 s | 0.03 s |
+| First page, newest first | 1.9 s | 0.01 s |
+| Page 20 | 1.7 s | 0.09 s |
+| Count of all jobs | 0.62 s | 0.03 s |
+| Canada: first page and count | 0.61 s and 0.54 s | 0.07 s and 0.09 s |
+| United States and engineering: first page | 0.65 s | 0.05 s |
+| Keyword in 2% of jobs ("pharmacist"): first page and count | 0.62 s and 0.59 s | 0.09 s and 0.06 s |
+| Keyword in 96% of jobs ("engineer"): first page and count | 2.5 s and 1.6 s | 0.75 s and 0.44 s |
+| Suggestions for "eng" | 0.21 s | 0.09 s |
+| Companies hiring | 0.35 s | 0.06 s |
+| A role and place page's summary (United States) | 1.0 s | 0.34 s |
+| Sitemap: first 1,000 jobs | 3.6 s | 0.01 s |
+| Sitemap: 1,000 jobs from number 199,000 | 3.4 s | 0.01 s |
+| Hourly shown-copy pass | 4.1 s | 0.07 s |
+| Hourly role and place page counts | 6.0 s | 4.2 s |
+| Adding 2,000 jobs in one call | 3.4 s | 1.3 s |
+
+The page counts are the slowest hourly step left. They run once an hour from `ocelot-jobs`, away from visitors.
+Visitors' calls stop after 3 seconds. The slowest search left is a word found in almost every job, at under a second on
+one core. The test data puts "engineer" in 96% of jobs, likely far more than any word in real job text.
+
+Size: the test database took 1.36 GB before and 1.24 GB once its rows were rewritten (jobs no longer keep their own
+copy of the words). Right after the migration it is bigger (1.9 GB on the test copy), since the space of the dropped
+`jobs.search` column comes back only as rows are rewritten. Board sync rewrites each live imported job within about two
+weeks, when it tops up its 30 days. `VACUUM FULL jobs` gets the space back at once, but it locks the table for a while
+(about 25 seconds on the test copy), so run it only at a quiet time, if ever. The migration itself took 73 seconds on
+the test copy.
 
 After pulling a compose change from the repo (such as the `ocelot-jobs` CPU limit), copy the file to its folder in
 `/docker` and run `docker compose up -d` there. autodeploy only updates images.

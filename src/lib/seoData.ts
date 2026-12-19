@@ -179,17 +179,36 @@ export async function companyAreas(): Promise<CompanyArea[]> {
   try { return await cachedCompanyAreas(); } catch (e) { console.error(e); return []; }
 }
 
-// Live jobs for the sitemap, a thousand at a time (the API's page size), kept for an hour.
-export const sitemapJobs = unstable_cache(async (): Promise<{ slug: string; published_at: string | null }[]> => {
-  if (!supabaseReady) return [];
+type SitemapJob = { slug: string; published_at: string | null };
+
+// Live jobs for the sitemap, a thousand at a time (the API's page size). Each call starts after the last job of the one
+// before (057_search_300k.sql), so the database reads only that part.
+async function readSitemapJobs(): Promise<SitemapJob[]> {
   const db = createVisitor();
-  const out: { slug: string; published_at: string | null }[] = [];
-  for (let from = 0; from < 200_000; from += 1000) {
-    const { data, error } = await db.rpc("sitemap_jobs").range(from, from + 999);
+  const out: SitemapJob[] = [];
+  let afterAt: string | undefined;
+  let afterSlug: string | undefined;
+  while (out.length < 400_000) {
+    const { data, error } = await db.rpc("sitemap_jobs", { p_after_at: afterAt, p_after_slug: afterSlug, p_limit: 1000 });
     // Thrown, so a half-read list isn't kept: the sitemap answers with an error and search engines try again.
     if (error) throw new Error(`sitemap_jobs: ${error.message}`);
     out.push(...(data ?? []));
     if (!data || data.length < 1000) break;
+    afterAt = data[data.length - 1].published_at;
+    afterSlug = data[data.length - 1].slug;
   }
   return out;
-}, ["sitemap-jobs"], { revalidate: 3600 });
+}
+
+// Kept in memory for an hour, and read once when several sitemap parts ask at the same moment. The Next.js data cache
+// refuses anything over 2 MB, and the full list is far bigger, so it was read again on every sitemap request.
+let sitemapMemo: { at: number; jobs: SitemapJob[] } | null = null;
+let sitemapReading: Promise<SitemapJob[]> | null = null;
+export async function sitemapJobs(): Promise<SitemapJob[]> {
+  if (!supabaseReady) return [];
+  if (sitemapMemo && Date.now() - sitemapMemo.at < 3_600_000) return sitemapMemo.jobs;
+  sitemapReading ??= readSitemapJobs()
+    .then((jobs) => { sitemapMemo = { at: Date.now(), jobs }; return jobs; })
+    .finally(() => { sitemapReading = null; });
+  return sitemapReading;
+}

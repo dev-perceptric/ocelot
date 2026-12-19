@@ -16,7 +16,7 @@ export const LIST_COLUMNS = "id, org_id, slug, title, dupe_key, category, senior
   "eligible_countries, time_zones, salary_min, salary_max, salary_currency, salary_period, apply_method, apply_url, status, " +
   "featured_until, published_at, expires_at, org:orgs(name, slug, logo_url, agency:agencies(name, slug))";
 
-// Job search through search_jobs and search_jobs_count (supabase/migrations/036_search_speed.sql): only live jobs
+// Job search through search_jobs and search_jobs_count (supabase/migrations/057_search_300k.sql): only live jobs
 // from companies that aren't suspended, one copy of each, promoted first, then taking turns between companies. Every visitor sees the
 // same results, so each search and page is kept for 5 minutes and shared: most visits, crawlers included, never reach
 // the database. A database hiccup shows an empty list instead of an error page, and isn't kept.
@@ -117,7 +117,7 @@ export async function getOrg(slug: string): Promise<{ org: Org; jobs: Job[] } | 
 
 export type HiringCompany = { name: string; slug: string; logo_url: string | null; jobs: number };
 
-// Companies with live jobs, most jobs first (hiring_companies, 036_search_speed.sql), kept for 10 minutes. Read a
+// Companies with live jobs, most jobs first (hiring_companies, 057_search_300k.sql), kept for 10 minutes. Read a
 // thousand at a time (the API's page size), so the list doesn't stop at 1,000.
 const cachedCompanies = unstable_cache(async (): Promise<HiringCompany[]> => {
   const out: HiringCompany[] = [];
