@@ -1581,6 +1581,52 @@ select cancel_interview_invite(:'fay_inv');
 select pg_temp.expect((select status from interview_invites where id = :'fay_inv') = 'cancelled', 'the company can cancel');
 select send_interview_invite(:'fay_app', array[now() + interval '6 days']) as fay_inv2 \gset
 select pg_temp.expect((select count(*) from interview_invites where application_id = :'fay_app' and status in ('open', 'chosen')) = 1, 'and send new times');
+-- ---------- Résumé builder (058): the form is the candidate's alone; companies only get the PDF ----------
+reset role;
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+insert into resume_builds (user_id, name, data) values (auth.uid(), 'Fay marketing', '{"contact": {"name": "Fay Doe", "phone": "+1 555 0100"}}')
+  returning id as fay_build \gset
+select pg_temp.expect((select count(*) from resume_builds) = 1, 'a candidate sees their own résumé draft');
+update resume_builds set data = '{"contact": {"name": "Fay Doe"}, "summary": "Ten years in SDR teams."}', template = 'modern' where id = :'fay_build';
+select pg_temp.expect((select template = 'modern' and data->>'summary' = 'Ten years in SDR teams.' from resume_builds where id = :'fay_build'), 'and can edit it');
+select pg_temp.fails($$insert into resume_builds (user_id, name) values ('00000000-0000-0000-0000-0000000000e2', 'Not mine')$$, 'nobody can add a draft for someone else');
+select pg_temp.fails(format($$update resume_builds set document_id = %L where id = %L$$, :'fay_mkt', :'fay_build'), 'people cannot link a draft to a résumé file themselves');
+select pg_temp.fails(format($$insert into resume_builds (user_id, name, document_id) values (auth.uid(), 'x', %L)$$, :'fay_mkt'), 'or add one already linked');
+select pg_temp.fails(format($$update resume_builds set saved_at = now() where id = %L$$, :'fay_build'), 'or mark it saved');
+select pg_temp.fails(format($$update resume_builds set user_id = '00000000-0000-0000-0000-0000000000e2' where id = %L$$, :'fay_build'), 'or hand it to someone else');
+select pg_temp.fails($$insert into resume_builds (user_id, data) values (auth.uid(), '[]')$$, 'the form is a JSON object');
+select pg_temp.fails($$insert into resume_builds (user_id, template) values (auth.uid(), 'fancy')$$, 'styles come from the list');
+-- The server saves the PDF as one of Fay's résumés and links it (service role, after checking who is asking).
+reset role;
+set role service_role;
+update resume_builds set document_id = :'fay_mkt', saved_at = now() where id = :'fay_build';
+reset role;
+-- Another candidate can't see, change or delete the draft.
+select pg_temp.act('00000000-0000-0000-0000-0000000000e2');
+select pg_temp.expect((select count(*) from resume_builds) = 0, 'another candidate cannot see someone''s résumé draft');
+update resume_builds set name = 'Taken' where id = :'fay_build';
+delete from resume_builds where id = :'fay_build';
+-- A company Fay applied to gets the résumé she sent, never the form behind it.
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.expect((select count(*) from documents where id = :'fay_mkt') = 1, 'the company sees the résumé sent with the application');
+select pg_temp.expect((select count(*) from resume_builds) = 0, 'but never the builder draft behind it');
+update resume_builds set name = 'Taken' where id = :'fay_build';
+select pg_temp.fails($$insert into resume_builds (user_id, name) values ('00000000-0000-0000-0000-0000000000e1', 'Planted')$$, 'and cannot add drafts for a candidate');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a3');
+select pg_temp.expect((select count(*) from resume_builds) = 0, 'other companies cannot see drafts');
+select pg_temp.act(null);
+select pg_temp.fails($$select count(*) from resume_builds$$, 'visitors cannot read drafts');
+reset role;
+select pg_temp.expect((select name = 'Fay marketing' and document_id = :'fay_mkt' from resume_builds where id = :'fay_build'), 'the draft is unchanged by anyone else');
+-- Up to 10 drafts each.
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+insert into resume_builds (user_id, name) select auth.uid(), 'Draft ' || n from generate_series(2, 10) n;
+select pg_temp.fails($$insert into resume_builds (user_id, name) values (auth.uid(), 'One too many')$$, 'a candidate has at most 10 drafts');
+delete from resume_builds where name like 'Draft %';
+delete from resume_builds where id = :'fay_build';
+select pg_temp.expect((select count(*) from resume_builds) = 0, 'a candidate can delete their drafts');
+reset role;
+select pg_temp.expect((select count(*) from documents where id = :'fay_mkt') = 1, 'deleting a draft keeps the résumé it saved');
 reset role;
 select set_payments(false);
 \echo 'All boundary tests passed.'

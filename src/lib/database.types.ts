@@ -749,6 +749,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"resume_builds": {
+                  Row: {
+                    "created_at": string,"data": Json,"document_id": string | null,"id": string,"name": string,"saved_at": string | null,"template": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"data"?: Json,"document_id"?: string | null,"id"?: string,"name"?: string,"saved_at"?: string | null,"template"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"data"?: Json,"document_id"?: string | null,"id"?: string,"name"?: string,"saved_at"?: string | null,"template"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "resume_builds_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"resume_prefs": {
                   Row: {
                     "areas": (string)[],"document_id": string,"is_default": boolean,"updated_at": string,"user_id": string

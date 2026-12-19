@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // The résumé builder reads its font files at run time (src/lib/resumeFonts.ts).
+  outputFileTracingIncludes: { "/app/resumes/**": ["./assets/fonts/**"] },
   async headers() {
     return [
       {
