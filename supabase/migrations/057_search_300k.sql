@@ -303,7 +303,8 @@ begin
       select r.id from r
       order by r.featured desc,
         case when search_jobs.sort = 'new' then r.published_at end desc nulls last,
-        r.turn, r.rank desc, md5(r.org_id::text || current_date::text), r.published_at desc nulls last, r.id
+        -- Newest first doesn't take turns between companies, the same as the paged path below.
+        case when search_jobs.sort = 'new' then 0 else r.turn end, r.rank desc, md5(r.org_id::text || current_date::text), r.published_at desc nulls last, r.id
       offset v_off);
   elsif search_jobs.sort = 'new' then
     -- Promoted first (few), then the newest matches, read from the index by date.
