@@ -127,6 +127,29 @@ slowed Ocelot down to stay under its CPU limit (discovery paused, boards synced 
 Since migration `044_open_up.sql` (every role, every country), `sb-ocelot`'s database gets 2 GB with 512 MB of shared
 buffers, and `ocelot-jobs` gets two cores. That stays the same at 300,000 imported jobs (`057_search_300k.sql`).
 
+**Keep the database at 2 GB.** Use `mem_limit: 2g` with `shared_buffers=512MB`, exactly as in
+`deploy/sb-ocelot/docker-compose.yml`. Don't raise it: 2 GB holds 300,000 jobs, and the other apps share the server.
+Don't lower it either. In December 2026 the server's copy of the file still said `mem_limit: 512m`. The 512 MB cache
+then filled the whole limit, Postgres pushed into swap, queries timed out, and PostgREST (`rest`) stopped. It stayed
+down for 8 days, and no jobs were updated in that time.
+
+autodeploy only updates images, so a compose change in the repo never reaches the server by itself. Check the server
+after any change to this file, and once a month:
+
+```bash
+docker stats --no-stream sb-ocelot-db-1
+```
+
+The memory column should end in `/ 2GiB`. If it doesn't, copy the repo's file over and restart the database (Ocelot is
+down for about 30 seconds):
+
+```bash
+cd /docker/sb-ocelot && docker compose up -d db rest
+```
+
+Also check that `rest` is running (`docker compose ps rest` in `/docker/sb-ocelot`). If it's missing, job board sync
+and the worker stop, but the site still loads from its cache, so nothing looks wrong at first.
+
 At about 100,000 jobs the database API fell over in December 2026. Search, the sitemap's job list, the hourly shown-copy
 pass and job board inserts all ran past their time limits, because each one read and sorted every live job on every
 call. Migration 057 changed that:
