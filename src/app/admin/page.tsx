@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin";
+import { serverSpace, spaceStats } from "@/lib/serverSpace";
 import { createAdmin } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ type Counts = Record<string, number>;
 
 export default async function AdminHome() {
   await requireAdmin();
-  const { data } = await createAdmin().rpc("admin_counts");
+  const [{ data }, space] = await Promise.all([createAdmin().rpc("admin_counts"), serverSpace()]);
   const c = (data ?? {}) as Counts;
   const groups: { title: string; stats: [string, number, string?][] }[] = [
     { title: "People", stats: [["People", c.people], ["Candidates with a profile", c.candidates], ["Companies", c.companies, "/admin/companies"], ["Company members", c.members]] },
@@ -31,6 +32,21 @@ export default async function AdminHome() {
           </dl>
         </section>
       ))}
+      <section className="mt-8">
+        <h2 className="text-card font-bold">Server</h2>
+        {space ? (
+          <dl className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {spaceStats(space).map(([label, value, total]) => (
+              <div key={label} className="border border-border bg-surface p-5 rounded-[var(--radius-card)]">
+                <dt className="text-meta text-muted">{label}</dt>
+                <dd className="mt-1 text-title font-bold">{value} <span className="text-meta font-normal text-muted">{total}</span></dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="mt-3 text-meta text-muted">The server&apos;s numbers couldn&apos;t be read.</p>
+        )}
+      </section>
     </>
   );
 }

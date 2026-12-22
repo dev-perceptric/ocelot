@@ -120,6 +120,9 @@ DNS elsewhere.
 
 ## Server size
 
+Admin → Overview shows the server's free disk, free memory and load (`src/lib/serverSpace.ts`), read from inside `ocelot-web`,
+so you can check for room without signing in to the server. Adds $0 a month at Beta and Growth.
+
 The OVH SYS-1 has 6 cores and 32 GB, shared with the other apps. On the old Hostinger KVM 2, `deploy/trim-server.sh`
 slowed Ocelot down to stay under its CPU limit (discovery paused, boards synced twice a week). Migration
 `038_ovh_limits.sql` undid that, and `ocelot-jobs` now gets one full core. Don't run `trim-server.sh` on OVH.
