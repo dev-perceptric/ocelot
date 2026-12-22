@@ -1,0 +1,152 @@
+# Milestone 16: The jobs API (plan)
+
+Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
+
+**Status: a plan, waiting for a yes. Nothing here is built.**
+
+## Who it's for
+
+| Customer | What they do with it |
+|---|---|
+| Job boards | Fill a board with fresh jobs, and take them down when they close |
+| Sales and recruiting tools | Show which companies are hiring, and for what |
+| Agencies and data teams | Pull lists such as "companies in Canada hiring for Salesforce this week" |
+
+What makes it worth choosing: jobs come straight from the employer's own career page, closing dates come from the board itself, and the same job is never charged twice within 90 days.
+
+What it leaves out: anything about candidates, applications or résumés. Jobs that companies post on Ocelot themselves stay out too, until the terms ask those companies.
+
+## Ways to build it
+
+| Way | Trade-off |
+|---|---|
+| Open the database's own API to customers | Quickest to start. There's no good place to count credits, and any change to a table would break customers |
+| **A small API in the same app, in its own container at `api.joinocelot.com` (picked)** | Uses the search, payments and sign-in Ocelot has. A busy customer can't slow the website down. It shares the one database |
+| A separate service with its own search engine | Best past 2 to 3 million jobs. It needs another 2 to 4 GB of memory (an estimate) and a second copy of the data to keep in step |
+| Sell through an API marketplace | They bring some buyers. They also take a share of each sale and own the customer |
+
+The second way can grow into the third later without customers noticing, because they only ever see `/v1`.
+
+## What customers call
+
+| Call | What it gives | Credits |
+|---|---|---:|
+| `POST /v1/jobs/search` | Full jobs, newest first, up to 100 at a time | 1 per job |
+| `POST /v1/jobs/count` | How many jobs a search finds, so people know the cost first | Free |
+| `GET /v1/jobs/{id}` | One job | 1 |
+| `POST /v1/jobs/status` | Open or closed, with the closing date, for up to 1,000 jobs the customer already has | Free |
+| `GET /v1/companies?q=` | Find a company and its id | Free |
+| `GET /v1/lists` | The words filters accept: countries, job areas, roles | Free |
+| `GET /v1/credits` | Credits left, when they end, and use by day | Free |
+
+A search looks like this:
+
+```
+POST https://api.joinocelot.com/v1/jobs/search
+Authorization: Bearer ocelot_live_...
+
+{ "words": "salesforce", "countries": ["CA"], "first_seen_after": "2026-12-15", "limit": 25 }
+```
+
+```
+{
+  "jobs": [{
+    "id": "...", "title": "Salesforce Administrator", "status": "open",
+    "posted_at": "2026-12-14", "first_seen_at": "2026-12-16T09:12:00Z", "closed_at": null,
+    "company": { "id": "...", "name": "...", "website": "...", "industry": null },
+    "workplace": "hybrid", "places": ["..."], "countries": ["CA"],
+    "area": "sales", "role": null, "level": "mid", "type": "full_time",
+    "pay": { "min": 80000, "max": 95000, "currency": "CAD", "period": "year" },
+    "description": "...", "apply_url": "https://..."
+  }],
+  "next": "...", "credits": { "used": 25, "left": 1975 }
+}
+```
+
+- Filters are the ones job search has: words, company, countries, city, region, workplace, area, role, level, type, pay and dates.
+- `next` starts the following page exactly where the last one ended, so new jobs coming in don't cause repeats or gaps.
+- A daily pull is one search with `first_seen_after`.
+- Mistakes get a plain sentence and a fixed code, for example `not_enough_credits: This page has 25 new jobs and you have 13 credits. Ask for 13 or fewer, or add credits.`
+
+## Credits
+
+- 1 credit is 1 job, with its company included.
+- A job the customer already got is free for 90 days, on every key they have. Only jobs that are new to them count.
+- When a page costs more than what's left, nothing is charged and nothing is sent.
+- Every new account gets 250 credits a month. They don't carry over.
+- Bought credits are one-time packs that last 12 months. The ones that end soonest are used first.
+
+| Pack | Price | Per 1,000 jobs | TheirStack, nearest pack |
+|---|---:|---:|---:|
+| 2,000 | $19 | $9.50 | 1,500 for $19 ($12.67) |
+| 10,000 | $59 | $5.90 | $69 ($6.90) |
+| 50,000 | $139 | $2.78 | $155 ($3.10) |
+| 200,000 | $349 | $1.75 | $429 ($2.14) |
+| More | Write to us | | $799 for 500,000 |
+
+TheirStack's prices were read from its pricing page on 22 December 2026. The bigger packs cost more than in the first draft ($99 and $199). With 285,778 live jobs, $199 would have bought two thirds of everything Ocelot has.
+
+Packs come first because Ocelot's Stripe code already takes one-time payments. Monthly plans, which renew by themselves, can follow once people buy packs again and again.
+
+## How it works
+
+| Item | Detail |
+|---|---|
+| Accounts | A new `data_accounts` table, apart from employer companies: someone buying data usually isn't posting jobs. One owner at first, teammates later |
+| Keys | Up to 5 per account. Shown once, stored only as a fingerprint (SHA-256), with a name, last use and an off switch |
+| Charging | One database function, `api_take`, does it all in one step: locks the account, finds which jobs are new to it, checks the balance, uses the credits and records the jobs. Two calls at the same moment can't spend the same credit |
+| Payments | `data_orders` and a function of its own, so nothing changes for paid listings. The same Stripe webhook, checked the same way: signature, amount, and each event once |
+| Speed limits | Free: 2 calls a second and 500 a day. Paid: 5 a second. Every answer says how many are left. At most 4 searches at a time per account |
+| Search | The fast search from migration 065, in a steady newest-first order. No promoted jobs and no companies taking turns |
+| Container | `ocelot-api`: the same image as the website with 512 MB of memory, which answers only `/v1` |
+| Personal details | Email addresses and phone numbers are taken out of the job text before it's sent |
+| Description switch | One setting leaves the job text out for everyone, in case the lawyer advises it. Title, place, pay, dates and link stay |
+| Pages | Keys, use and packs at `/data/account`. Docs with examples to copy at `/docs/api`, and an OpenAPI file, which lets tools set themselves up |
+
+## The parts, in order
+
+Each part is tested and can go live by itself.
+
+| # | Part | Why here |
+|---|---|---|
+| 1 | **Dates.** Save when a job closed (`closed_at`) and the date the employer posted it (`posted_at`) | Ocelot keeps neither today, and a date that isn't saved is gone. Every day of waiting is a day of history that can't be sold |
+| 2 | **Accounts, keys and credits**, with the tests that prove one account can't see or spend another's | Everything after it depends on it |
+| 3 | **The calls**, in their own container, open to a few invited people for free | Real use shows what's missing before anyone pays |
+| 4 | **Buying credits**, use by day, and an email when credits run low | |
+| 5 | **Docs, the pricing page, and an invitation** to everyone on the early access list | The launch |
+| 6 | Later, by demand: a company's tools and buying signals (3 credits), webhooks (Ocelot calls the customer when a new job fits), a connection for AI assistants (MCP), whole datasets, monthly plans | The early access list says which ones people want |
+
+About part 1:
+- Greenhouse, Ashby, Lever, SmartRecruiters and Teamtailor give a posting date. The other systems will be checked. Where there's none, `posted_at` is empty and `first_seen_at` is still there.
+- Jobs closed before part 1 ships get an empty closing date, because a guess would break the promise. Ocelot's records start on 20 November 2026.
+- A closing date is the day Ocelot noticed. Most boards are read once a day, so it can be about a day late.
+
+## Tests
+
+- `tests/db/boundaries.sql`: one account can't read or spend another's credits, keys or history. No browser can write credits. Each payment counts once. A repeat within 90 days is free. Two calls at once can't overspend. Old credits end.
+- Unit tests for reading a request, mistakes in it, and taking out emails and phone numbers.
+- A run against the real API container: search, page, run out of credits, buy with Stripe's test mode, carry on.
+- Speed with 1 million jobs: 20 searches at once, with the website still answering in under a second.
+
+## Before anyone pays
+
+| Needed | Who | Why |
+|---|---|---|
+| A lawyer's view on selling job text, and on personal details inside it | The owner | Employers own the words in their posts. Titles, places, dates and links are likely safer than full text. The description switch covers either answer |
+| API terms: what buyers may do, no reselling the raw list, refunds, tax | The owner and a lawyer, from a draft | The site's terms cover job seekers and employers only (`docs/legal.md`) |
+| The code and the app images made private | Both | The list of about 44,600 boards is public. The server's updater can already use a GitHub token, so this is a token and an image login on the server, tested before the switch |
+| `api.joinocelot.com` in the domain settings | The owner | One record that points at the server |
+| `hello@joinocelot.com` reaching a real inbox (check) | The owner | Customers will write there |
+
+## Running cost
+
+It runs on the server and database Ocelot already has. The only new cost is Stripe's fee on sales. Figured with 5 paying data customers at Beta and 50 at Growth. These are guesses, since nobody has bought yet.
+
+| | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
+|---|---:|---:|
+| New container, database space, emails | $0 | $0 |
+| Stripe fees: 2.9% + 30¢, plus 1.5% for cards from outside the US, half of them (check) | about $12 on $295 of sales (5 at $59) | about $269 on $6,950 of sales (50 at $139) |
+| **Milestone 16 adds** | **about $12** | **about $269** |
+| **Ocelot in total** | **about $42** | **about $594** |
+
+A lawyer's fee is a one-time cost and isn't in here. If searches outgrow the server, a second one would be the next cost (price to check).
