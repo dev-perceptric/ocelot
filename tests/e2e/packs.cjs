@@ -118,7 +118,7 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     r = await search({ limit: 1, next });
     await sleep(700);
     ok(r.body.credits.left === 49 && mails() === 1, "less than that: one email");
-    ok(sql(`select payload->>'subject' from jobs_queue where payload->>'to' = '${sol}' and payload->>'kind' = 'api_low_credits'`) === "You have 49 job credits left" && !/Add credits/.test(sql(`select payload->>'text' from jobs_queue where payload->>'to' = '${sol}' and payload->>'kind' = 'api_low_credits'`)), "it says how many are left, and doesn't sell what isn't on sale");
+    ok(sql(`select payload->>'subject' from jobs_queue where payload->>'to' = '${sol}' and payload->>'kind' = 'api_low_credits'`) === "You have 49 API credits left" && !/Add credits/.test(sql(`select payload->>'text' from jobs_queue where payload->>'to' = '${sol}' and payload->>'kind' = 'api_low_credits'`)), "it says how many are left, and doesn't sell what isn't on sale");
     const after = r.body.next;
     r = await search({ limit: 100, next: after });
     await sleep(700);
@@ -130,7 +130,7 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     await a.getByRole("button", { name: "Continue to payment" }).click();
     await a.waitForURL(/4243\/pay\//);
     const trial = sessions.at(-1);
-    ok(trial.amount === 1900 && trial.for === "jobs_api" && trial.name === "2,000 credits for the Ocelot jobs API" && trial.email === rita, "Stripe gets the pack, its price and the buyer's email");
+    ok(trial.amount === 1900 && trial.for === "jobs_api" && trial.name === "2,000 credits for the Ocelot API" && trial.email === rita, "Stripe gets the pack, its price and the buyer's email");
     ok((await webhook(paid(trial))).body.result === "credits added", "and the payment adds the credits");
     await v.goto(`${APP}/pricing`);
     ok(await v.getByText("Not on sale yet.").first().isVisible(), "the pricing page still says packs aren't on sale");
@@ -181,7 +181,7 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     ok(await s.getByRole("link", { name: "Add credits" }).isVisible(), "the account page links to buying");
     const chart = s.getByRole("slider", { name: "Day" });
     await chart.focus();
-    ok(/301 credits used, 302 jobs sent/.test(await chart.getAttribute("aria-valuetext")), "today's use is on the chart, and read out");
+    ok(/301 credits used, 302 jobs sent, 0 companies sent/.test(await chart.getAttribute("aria-valuetext")), "today's use is on the chart, and read out");
     await s.keyboard.press("ArrowLeft"); await s.keyboard.press("ArrowLeft");
     const box = await chart.boundingBox();
     await s.mouse.move(box.x + box.width * 0.5, box.y + 60);
@@ -192,7 +192,7 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
 
     // Settings: the email choice, what goes with the account, and the export.
     await s.goto(`${APP}/app/settings`);
-    await s.getByText("When my jobs API credits run low").click();
+    await s.getByText("When my API credits run low").click();
     await s.getByText("Saved", { exact: true }).waitFor();
     ok(sql(`select api_credits from notification_prefs where user_id = '${uid}'`) === "f", "low credit emails can be turned off");
     await s.getByRole("button", { name: "Delete account" }).click();
@@ -229,7 +229,7 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     await a.goto(`${APP}/data/account/credits`);
     ok(await a.getByText("250 left", { exact: true }).isVisible() && await a.getByRole("row", { name: /\$19 Refunded/ }).isVisible(), "the buyer sees it too");
     await a.goto(`${APP}/admin/billing`);
-    ok(await a.getByText("Jobs API packs paid this month: $19").isVisible(), "billing counts packs that stay paid");
+    ok(await a.getByText("API packs paid this month: $19").isVisible(), "billing counts packs that stay paid");
     ok(sql(`select string_agg(action, ',' order by created_at) from audit_events where actor_id = (select id from auth.users where email = '${rita}')`) === "data.sales_on,data.sales_off,data.sales_on,data.refund", "every change is in the audit log");
   } finally {
     sql("update app_settings set data_open = false, data_sales = false");

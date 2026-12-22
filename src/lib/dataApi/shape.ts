@@ -1,6 +1,7 @@
 // A job the way the jobs API sends it. Customers build on these names, so fields can be added here and never renamed.
 
 import { placeName } from "../places.ts";
+import { termsIn } from "../terms.ts";
 import { withoutContacts } from "./contacts.ts";
 
 export const JOB_COLUMNS = "id, title, description, status, posted_at, published_at, closed_at, workplace, office_places, office_regions, eligible_countries, " +
@@ -22,5 +23,7 @@ export const toJob = (j: JobRow, texts: boolean) => ({
   company: j.org, workplace: j.workplace, places: j.office_places.map(placeName), regions: j.office_regions, countries: j.eligible_countries,
   area: j.category, role: j.role, level: j.seniority, type: j.employment_type,
   pay: j.salary_min === null && j.salary_max === null ? null : { min: j.salary_min, max: j.salary_max, currency: j.salary_currency, period: j.salary_period },
+  // The tools and topics the job post names, by their ids in GET /v1/lists.
+  ...termsIn(j.description),
   description: texts ? withoutContacts(j.description) : null, url: j.source_url, apply_url: j.apply_url,
 });

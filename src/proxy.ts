@@ -9,7 +9,7 @@ const PRIVATE = ["/app", "/employer", "/admin", "/welcome", "/invite", "/data/ac
 export async function proxy(request: NextRequest) {
   // The jobs API has keys and no logins (src/lib/dataApi/server.ts). Its own container answers nothing else.
   if (/^\/v1(\/|$)/.test(request.nextUrl.pathname)) return NextResponse.next();
-  if (process.env.API_ONLY === "1") return NextResponse.json({ error: { code: "not_found", message: "The jobs API's calls start with /v1/." } }, { status: 404 });
+  if (process.env.API_ONLY === "1") return NextResponse.json({ error: { code: "not_found", message: "The API's calls start with /v1/." } }, { status: 404 });
 
   // One address for search engines: www.joinocelot.com goes to joinocelot.com.
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim();

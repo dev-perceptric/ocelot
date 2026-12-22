@@ -26,7 +26,7 @@ export default async function SettingsPage() {
   const { data: teammates } = ids.length ? await supabase.from("org_members").select("org_id").in("org_id", ids) : { data: [] };
   const size = new Map<string, number>();
   (teammates ?? []).forEach((t) => size.set(t.org_id, (size.get(t.org_id) ?? 0) + 1));
-  // A jobs API account goes with the login, along with any credits that were paid for. The dialog says how many.
+  // An API account goes with the login, along with any credits that were paid for. The dialog says how many.
   const { data: apiAccount } = await supabase.from("data_accounts").select("id").eq("owner_id", user.id).maybeSingle();
   const { data: bought } = apiAccount
     ? await supabase.from("data_credits").select("amount, used").eq("account_id", apiAccount.id).eq("kind", "bought").gt("expires_at", new Date().toISOString()) : { data: [] };

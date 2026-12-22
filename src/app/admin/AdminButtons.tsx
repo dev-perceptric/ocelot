@@ -89,7 +89,7 @@ export function DataSales({ on }: { on: boolean }) {
       (await askConfirm({ title: "Stop selling credits?", body: "Nobody can start a new purchase. Credits people already bought keep working.", confirm: "Stop selling", danger: true })) ? A.setDataSales(false) : null} />
   ) : (
     <Act label="Start selling" variant="secondary" okText="Packs are on sale" run={async () =>
-      (await askConfirm({ title: "Sell credits for the jobs API?", body: "Everyone with an account can buy a pack right away. Check first that the API terms are on the website and that you tried a purchase yourself.", confirm: "Start selling" })) ? A.setDataSales(true) : null} />
+      (await askConfirm({ title: "Sell credits for the API?", body: "Everyone with an account can buy a pack right away. Check first that the API terms are on the website and that you tried a purchase yourself.", confirm: "Start selling" })) ? A.setDataSales(true) : null} />
   );
 }
 

@@ -41,7 +41,7 @@ export function UseByDay({ days }: { days: Day[] }) {
             <div className="relative h-[180px]" onMouseLeave={() => setAt(null)}>
               {[0, 50, 100].map((y) => <span key={y} aria-hidden className={`absolute inset-x-0 border-t ${y === 100 ? "border-input-border" : "border-line"}`} style={{ top: `${y}%` }} />)}
               <div className="absolute inset-0 flex" role="slider" tabIndex={0} aria-label="Day" aria-valuemin={1} aria-valuemax={days.length} aria-valuenow={(at ?? last) + 1}
-                aria-valuetext={`${name(days[at ?? last].day)}: ${n(days[at ?? last].credits)} credits used, ${n(days[at ?? last].jobs)} jobs sent, ${n(days[at ?? last].calls)} calls`}
+                aria-valuetext={`${name(days[at ?? last].day)}: ${n(days[at ?? last].credits)} credits used, ${n(days[at ?? last].jobs)} jobs sent, ${n(days[at ?? last].companies)} companies sent, ${n(days[at ?? last].calls)} calls`}
                 onKeyDown={move} onFocus={() => setAt((x) => x ?? last)} onBlur={() => setAt(null)}>
                 {days.map((d, i) => (
                   <div key={d.day} className={`flex h-full flex-1 items-end justify-center px-px ${i === at ? "bg-canvas" : ""}`} onMouseEnter={() => setAt(i)} onClick={() => setAt(i)}>
@@ -55,6 +55,7 @@ export function UseByDay({ days }: { days: Day[] }) {
                   <p className="text-muted">{name(day.day)}</p>
                   <p><b>{n(day.credits)}</b> {day.credits === 1 ? "credit" : "credits"} used</p>
                   <p><b>{n(day.jobs)}</b> {day.jobs === 1 ? "job" : "jobs"} sent</p>
+                  <p><b>{n(day.companies)}</b> {day.companies === 1 ? "company" : "companies"} sent</p>
                   <p><b>{n(day.calls)}</b> {day.calls === 1 ? "call" : "calls"}</p>
                 </div>
               ) : null}
@@ -66,10 +67,10 @@ export function UseByDay({ days }: { days: Day[] }) {
           </div>
           <details className="mt-4">
             <summary className="cursor-pointer text-body underline">See the numbers</summary>
-            <p className="my-3 text-meta text-muted">Jobs you already had are sent again for free, so you may see more jobs than credits. Days are counted in UTC.</p>
+            <p className="my-3 text-meta text-muted">A job uses 1 credit and a company uses 3. The ones you already had are sent again for free, so the numbers may not add up to your credits. Days are counted in UTC.</p>
             <Table label="Your use by day">
-              <thead><tr><Th>Day</Th><Th>Credits used</Th><Th>Jobs sent</Th><Th>Calls</Th></tr></thead>
-              <tbody>{[...busy].reverse().map((d) => <tr key={d.day}><Td className="whitespace-nowrap">{name(d.day)}</Td><Td>{n(d.credits)}</Td><Td>{n(d.jobs)}</Td><Td>{n(d.calls)}</Td></tr>)}</tbody>
+              <thead><tr><Th>Day</Th><Th>Credits used</Th><Th>Jobs sent</Th><Th>Companies sent</Th><Th>Calls</Th></tr></thead>
+              <tbody>{[...busy].reverse().map((d) => <tr key={d.day}><Td className="whitespace-nowrap">{name(d.day)}</Td><Td>{n(d.credits)}</Td><Td>{n(d.jobs)}</Td><Td>{n(d.companies)}</Td><Td>{n(d.calls)}</Td></tr>)}</tbody>
             </Table>
           </details>
         </div>

@@ -99,12 +99,12 @@ test("emails about agency jobs name the agency and the company", () => {
 test("low credits: how many are left, what still works, and a way to get more only when there is one", () => {
   const base = { account: "Dana Data", free: "1 January", url: "https://joinocelot.com/data/account/credits", siteUrl: "https://joinocelot.com" };
   const low = lowCredits({ ...base, left: 1200, sales: true });
-  assert.equal(low.subject, "You have 1,200 job credits left");
+  assert.equal(low.subject, "You have 1,200 API credits left");
   assert.equal(low.pref, "api_credits");
   assert.ok(low.text.includes("Add credits: https://joinocelot.com/data/account/credits") && low.text.includes("1 January"));
   assert.ok(low.html.includes("{{unsubscribe}}"), "people can turn it off");
-  assert.equal(lowCredits({ ...base, left: 1, sales: true }).subject, "You have 1 job credit left");
+  assert.equal(lowCredits({ ...base, left: 1, sales: true }).subject, "You have 1 API credit left");
   const out = lowCredits({ ...base, left: 0, sales: false });
-  assert.equal(out.subject, "You're out of job credits");
+  assert.equal(out.subject, "You're out of API credits");
   assert.ok(!/add credits|buy|pack/i.test(out.text), "nothing to buy while packs aren't on sale");
 });

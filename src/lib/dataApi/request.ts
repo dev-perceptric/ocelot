@@ -4,12 +4,14 @@
 import { CITIES, COUNTRIES } from "../places.ts";
 import { REGIONS } from "../regions.ts";
 import { CATEGORIES, INDUSTRIES, ROLES } from "../taxonomy.ts";
+import { SIGNAL_TERMS, termId, TOOL_TERMS, TOPIC_TERMS, type Term } from "../terms.ts";
 
 export const WORKPLACE_WORDS = ["on_site", "hybrid", "remote"];
 export const LEVEL_WORDS = ["intern", "entry", "mid", "senior", "lead", "director", "executive"];
 export const TYPE_WORDS = ["full_time", "part_time", "contract", "temporary", "internship"];
 export const MAX_PAGE = 100;
 export const MAX_IDS = 1000;
+const MAX_TERMS = 50;
 
 // The names are api_search's in supabase/migrations/069_data_api.sql.
 export type ApiFilters = {
@@ -17,6 +19,12 @@ export type ApiFilters = {
   p_areas?: string[]; p_role?: string; p_industry?: string; p_levels?: string[]; p_types?: string[]; p_has_pay?: boolean;
   p_min_pay?: number; p_no_agencies?: boolean; p_seen_after?: string; p_seen_before?: string; p_posted_after?: string;
 };
+// The rest of api_company_search's, in 071_company_data.sql.
+export type CompanyFilters = Omit<ApiFilters, "p_company"> & {
+  p_tools?: string[]; p_all_tools?: string[]; p_without_tools?: string[]; p_topics?: string[]; p_signals?: string[]; p_named_after?: string;
+  p_min_open_jobs?: number; p_max_open_jobs?: number;
+};
+export type CompanySearch = { filters: CompanyFilters; limit: number; after: Search["after"] };
 export type Search = { filters: ApiFilters; limit: number; after: { at: string; id: string } | null };
 export type Read<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -30,10 +38,10 @@ const oneOf = (name: string, v: unknown, known: string[], many: string) => {
   if (!found) throw new Mistake(`"${v.slice(0, 60)}" isn't one of the ${many} Ocelot knows. GET /v1/lists shows them all.`);
   return found;
 };
-const listOf = (name: string, v: unknown, known: string[]) => {
+const listOf = (name: string, v: unknown, known: string[], many = name) => {
   if (!Array.isArray(v)) throw new Mistake(`${name} has to be a list, like ["${known[0]}"].`);
   if (!v.length) throw new Mistake(`${name} is empty. Leave it out to search all of them.`);
-  return [...new Set(v.map((x) => oneOf(`Everything in ${name}`, x, known, name)))];
+  return [...new Set(v.map((x) => oneOf(`Everything in ${name}`, x, known, many)))];
 };
 const yesNo = (name: string, v: unknown) => {
   if (typeof v !== "boolean") throw new Mistake(`${name} has to be true or false, without quotes.`);
@@ -89,6 +97,30 @@ const FILTERS: Record<string, (v: unknown) => ApiFilters> = {
 };
 export const FILTER_NAMES = Object.keys(FILTERS);
 
+// Tools, topics and signals, by id or by name: "Power BI" is the same as "power_bi".
+const termsOf = (name: string, v: unknown, known: Term[], many: string) => {
+  const ids = known.map((t) => t.id);
+  const list = listOf(name, Array.isArray(v) ? v.map((x) => (typeof x === "string" && known.some((t) => t.id === termId(x)) ? termId(x) : x)) : v, ids, many);
+  if (list.length > MAX_TERMS) throw new Mistake(`${name} can have up to ${MAX_TERMS}.`);
+  return list;
+};
+const jobCount = (name: string, v: unknown) => {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 1_000_000) throw new Mistake(`${name} has to be a whole number, 1 or more.`);
+  return v;
+};
+const COMPANY_FILTERS: Record<string, (v: unknown) => CompanyFilters> = {
+  tools: (v) => ({ p_tools: termsOf("tools", v, TOOL_TERMS, "tools") }),
+  all_tools: (v) => ({ p_all_tools: termsOf("all_tools", v, TOOL_TERMS, "tools") }),
+  without_tools: (v) => ({ p_without_tools: termsOf("without_tools", v, TOOL_TERMS, "tools") }),
+  topics: (v) => ({ p_topics: termsOf("topics", v, TOPIC_TERMS, "topics") }),
+  signals: (v) => ({ p_signals: termsOf("signals", v, SIGNAL_TERMS, "signals") }),
+  new_since: (v) => ({ p_named_after: moment("new_since", v) }),
+  min_open_jobs: (v) => ({ p_min_open_jobs: jobCount("min_open_jobs", v) }),
+  max_open_jobs: (v) => ({ p_max_open_jobs: jobCount("max_open_jobs", v) }),
+  ...Object.fromEntries(Object.entries(FILTERS).filter(([name]) => name !== "company")),
+};
+export const COMPANY_FILTER_NAMES = Object.keys(COMPANY_FILTERS);
+
 const object = (body: unknown): Record<string, unknown> => {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Mistake("Send a JSON object, like {\"words\": \"salesforce\"}.");
   return body as Record<string, unknown>;
@@ -107,22 +139,32 @@ function readNext(v: unknown): { at: string; id: string } {
     const [at, id] = JSON.parse(Buffer.from(String(v), "base64url").toString()) as unknown[];
     if (typeof at === "string" && /^2\d{3}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?\+00:00$/.test(at) && !Number.isNaN(Date.parse(at)) && isId(id)) return { at, id };
   } catch {}
-  throw new Mistake("next has to be the exact text from the last page. Leave it out to start from the newest job.");
+  throw new Mistake("next has to be the exact text from the last page. Leave it out to start from the newest.");
 }
 
-export const readSearch = (body: unknown): Read<Search> => read(() => {
+function readPage<F extends object>(body: unknown, known: Record<string, (v: unknown) => F>) {
   const { limit, next, ...rest } = object(body);
-  const filters: ApiFilters = {};
+  const filters = {} as F;
+  const names = Object.keys(known);
   for (const [name, v] of Object.entries(rest)) {
-    if (!Object.hasOwn(FILTERS, name)) {
-      const near = FILTER_NAMES.find((f) => f.startsWith(name.slice(0, 5).replace(/y$/, "")) && name.length > 2);
-      throw new Mistake(`"${name.slice(0, 60)}" isn't a filter. ${near ? `Did you mean ${near}? ` : ""}The filters are ${FILTER_NAMES.join(", ")}.`);
+    if (!Object.hasOwn(known, name)) {
+      const near = names.find((f) => f.startsWith(name.slice(0, 5).replace(/y$/, "")) && name.length > 2);
+      throw new Mistake(`"${name.slice(0, 60)}" isn't a filter. ${near ? `Did you mean ${near}? ` : ""}The filters are ${names.join(", ")}.`);
     }
     // null is the same as leaving it out.
-    if (v !== null) Object.assign(filters, FILTERS[name](v));
+    if (v !== null) Object.assign(filters, known[name](v));
   }
   if (limit != null && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE)) throw new Mistake(`limit has to be a whole number from 1 to ${MAX_PAGE}.`);
   return { filters, limit: (limit as number | null | undefined) ?? 25, after: next == null ? null : readNext(next) };
+}
+export const readSearch = (body: unknown): Read<Search> => read(() => readPage(body, FILTERS));
+export const readCompanySearch = (body: unknown): Read<CompanySearch> => read(() => {
+  const search = readPage(body, COMPANY_FILTERS), f = search.filters;
+  if (f.p_named_after && !f.p_tools && !f.p_all_tools && !f.p_topics && !f.p_signals) {
+    throw new Mistake("new_since goes with tools, all_tools, topics or signals, and finds companies where one of them is new. For companies with a new job, use first_seen_after.");
+  }
+  if (f.p_min_open_jobs && f.p_max_open_jobs && f.p_min_open_jobs > f.p_max_open_jobs) throw new Mistake("min_open_jobs is higher than max_open_jobs, so no company can fit.");
+  return search;
 });
 
 export const readIds = (body: unknown): Read<string[]> => read(() => {

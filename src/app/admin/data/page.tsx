@@ -21,7 +21,7 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
   const now = new Date().toISOString();
   const [{ data: settings }, { data, error }, { data: hidden }, { data: invites }, { data: orders, error: noOrders }] = await Promise.all([
     db.from("app_settings").select("data_open, data_texts, data_sales").single(),
-    db.from("data_accounts").select("id, name, owner_id, suspended_at, suspended_reason, created_at, data_keys(revoked_at), data_credits(amount, used, expires_at), data_usage(jobs, credits, calls)")
+    db.from("data_accounts").select("id, name, owner_id, suspended_at, suspended_reason, created_at, data_keys(revoked_at), data_credits(amount, used, expires_at), data_usage(jobs, companies, credits, calls)")
       .order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE),
     db.from("data_hidden_orgs").select("org_id, note, created_at, org:orgs(name)").order("created_at", { ascending: false }),
     db.from("data_invites").select("email, created_at").order("created_at", { ascending: false }),
@@ -37,12 +37,12 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h1 className="text-title font-bold">Jobs API</h1>
+        <h1 className="text-title font-bold">API</h1>
         <p className="mt-2 text-body text-muted">{settings?.data_open ? "Open. Anyone with a confirmed email can make an account." : "Not open yet. Only admins and invited people can make an account, at joinocelot.com/data/account."}</p>
         <div className="mt-6">
           {rows.length ? (
             <Table label="Accounts">
-              <thead><tr><Th>Account</Th><Th>Credits left</Th><Th>Used</Th><Th>Jobs sent</Th><Th>Calls</Th><Th>Keys</Th><Th>Joined</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
+              <thead><tr><Th>Account</Th><Th>Credits left</Th><Th>Used</Th><Th>Jobs sent</Th><Th>Companies sent</Th><Th>Calls</Th><Th>Keys</Th><Th>Joined</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
@@ -54,6 +54,7 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
                     <Td>{sum(r.data_credits.filter((c) => c.expires_at > now).map((c) => c.amount - c.used))}</Td>
                     <Td>{sum(r.data_usage.map((u) => u.credits))}</Td>
                     <Td>{sum(r.data_usage.map((u) => u.jobs))}</Td>
+                    <Td>{sum(r.data_usage.map((u) => u.companies))}</Td>
                     <Td>{sum(r.data_usage.map((u) => u.calls))}</Td>
                     <Td>{r.data_keys.filter((k) => !k.revoked_at).length}</Td>
                     <Td className="whitespace-nowrap text-meta">{day(r.created_at)}</Td>

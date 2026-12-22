@@ -405,16 +405,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"data_usage": {
+                },"data_taken_companies": {
                   Row: {
-                    "account_id": string,"calls": number,"credits": number,"day": string,"jobs": number
+                    "account_id": string,"org_id": string,"taken_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"calls"?: number,"credits"?: number,"day": string,"jobs"?: number
+                    "account_id": string,"org_id": string,"taken_at"?: string
                   }
                   Update: {
-                    "account_id"?: string,"calls"?: number,"credits"?: number,"day"?: string,"jobs"?: number
+                    "account_id"?: string,"org_id"?: string,"taken_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "data_taken_companies_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "data_accounts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"data_usage": {
+                  Row: {
+                    "account_id": string,"calls": number,"companies": number,"credits": number,"day": string,"jobs": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"calls"?: number,"companies"?: number,"credits"?: number,"day": string,"jobs"?: number
+                  }
+                  Update: {
+                    "account_id"?: string,"calls"?: number,"companies"?: number,"credits"?: number,"day"?: string,"jobs"?: number
                   }
                   Relationships: [
                     {
@@ -1264,6 +1284,19 @@ isOneToOne: false
               "id": string,"industry": string,"name": string,"open_jobs": number,"website": string
             }[]
                            },
+"api_company_count":
+{ Args: { "p_all_tools"?: (string)[],"p_areas"?: (string)[],"p_city"?: string,"p_countries"?: (string)[],"p_has_pay"?: boolean,"p_industry"?: string,"p_levels"?: (string)[],"p_max_open_jobs"?: number,"p_min_open_jobs"?: number,"p_min_pay"?: number,"p_named_after"?: string,"p_no_agencies"?: boolean,"p_posted_after"?: string,"p_region"?: string,"p_role"?: string,"p_seen_after"?: string,"p_seen_before"?: string,"p_signals"?: (string)[],"p_tools"?: (string)[],"p_topics"?: (string)[],"p_types"?: (string)[],"p_without_tools"?: (string)[],"p_words"?: string,"p_workplaces"?: (string)[] }; Returns: number
+                           },
+"api_company_facts":
+{ Args: { "p_orgs": (string)[] }; Returns: {
+              "areas": Json,"countries": Json,"id": string,"industry": string,"levels": Json,"name": string,"open_jobs": number,"slug": string,"terms": Json,"website": string
+            }[]
+                           },
+"api_company_search":
+{ Args: { "p_all_tools"?: (string)[],"p_areas"?: (string)[],"p_at"?: string,"p_city"?: string,"p_countries"?: (string)[],"p_has_pay"?: boolean,"p_id"?: string,"p_industry"?: string,"p_levels"?: (string)[],"p_limit"?: number,"p_max_open_jobs"?: number,"p_min_open_jobs"?: number,"p_min_pay"?: number,"p_named_after"?: string,"p_no_agencies"?: boolean,"p_posted_after"?: string,"p_region"?: string,"p_role"?: string,"p_seen_after"?: string,"p_seen_before"?: string,"p_signals"?: (string)[],"p_tools"?: (string)[],"p_topics"?: (string)[],"p_types"?: (string)[],"p_without_tools"?: (string)[],"p_words"?: string,"p_workplaces"?: (string)[] }; Returns: {
+              "id": string,"matching_jobs": number,"newest": string
+            }[]
+                           },
 "api_count":
 { Args: { "p_areas"?: (string)[],"p_city"?: string,"p_company"?: string,"p_countries"?: (string)[],"p_has_pay"?: boolean,"p_industry"?: string,"p_levels"?: (string)[],"p_min_pay"?: number,"p_no_agencies"?: boolean,"p_posted_after"?: string,"p_region"?: string,"p_role"?: string,"p_seen_after"?: string,"p_seen_before"?: string,"p_types"?: (string)[],"p_words"?: string,"p_workplaces"?: (string)[] }; Returns: number
                            },
@@ -1285,6 +1318,11 @@ isOneToOne: false
 "api_take":
 { Args: { "p_account": string,"p_jobs": (string)[] }; Returns: {
               "charged": number,"fresh": number,"jobs": (string)[],"left_now": number,"low": boolean,"ok": boolean,"reason": string
+            }[]
+                           },
+"api_take_companies":
+{ Args: { "p_account": string,"p_orgs": (string)[] }; Returns: {
+              "charged": number,"companies": (string)[],"fresh": number,"left_now": number,"low": boolean,"ok": boolean,"reason": string
             }[]
                            },
 "apply_to_job":
@@ -1374,6 +1412,9 @@ isOneToOne: false
                            },
 "delete_agency_client":
 { Args: { "p_org": string }; Returns: undefined
+                           },
+"drop_company_terms":
+{ Args: { "p_keep": (string)[] }; Returns: undefined
                            },
 "due_alerts":
 { Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
@@ -1550,6 +1591,9 @@ isOneToOne: false
 "record_payment":
 { Args: { "p_amount": number,"p_currency": string,"p_event": string,"p_order": string,"p_payment_intent": string,"p_session": string,"p_type": string }; Returns: string
                            },
+"refresh_company_term":
+{ Args: { "p_kind": string,"p_not"?: (string)[],"p_term": string,"p_words": (string)[] }; Returns: number
+                           },
 "refresh_email_verified":
 { Args: { "p_org": string }; Returns: undefined
                            },
@@ -1695,6 +1739,11 @@ isOneToOne: false
 "team_members":
 { Args: { "p_org": string }; Returns: {
               "email": string,"full_name": string,"joined_at": string,"role": string,"user_id": string
+            }[]
+                           },
+"term_runs":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "done_at": string,"kind": string,"term": string,"words": (string)[]
             }[]
                            },
 "unsuspend_agency":

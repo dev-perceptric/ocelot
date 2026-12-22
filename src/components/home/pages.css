@@ -386,11 +386,16 @@
   .uc { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1fr); gap: 20px; }
   .uc>div { border-radius: 20px; padding: clamp(22px,3vw,40px); background: var(--color-canvas); }
   .uc>.one { background: var(--color-brand); }
-  .uc .big { font-weight: 900; font-size: clamp(36px,4.4vw,56px); line-height: 1.15; letter-spacing: -.02em; margin: 14px 0 10px; }
+  .uc dl { margin: 14px 0 18px; }
+  .uc dl div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 20px; padding: 8px 0; }
+  .uc dl div+div { border-top: 1.5px solid var(--color-ink); }
+  .uc dt { font-weight: 900; font-size: clamp(26px,3vw,38px); line-height: 1.2; letter-spacing: -.02em; }
+  .uc dd { margin: 0; font-size: 20px; font-weight: 700; }
   .uc p { font-size: 18px; line-height: 1.55; }
   .uc .ck { margin-top: 10px; }
   #posting, #credits { scroll-margin-top: 20px; }
   .pj article p:not(.pp) { margin-top: 10px; }
+  .pj article .co { margin-bottom: 0; font-size: 15px; color: var(--color-ink); }
 
   @media (max-width:1080px) {
     .pln { grid-template-columns: repeat(2,minmax(0,1fr)); }

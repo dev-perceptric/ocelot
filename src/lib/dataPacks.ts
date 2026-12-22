@@ -1,6 +1,8 @@
-// What the jobs API costs (docs/m16-jobs-api.md), in US dollars. Safe to use on any screen. 1 credit is 1 job.
+// What the API costs (docs/m16-jobs-api.md), in US dollars. Safe to use on any screen. A job is 1 credit, and a company
+// with its tools, topics and signals is 3 (api_take_companies in 071_company_data.sql).
 import { dollars } from "./packages.ts";
 
+export const COMPANY_CREDITS = 3;
 export const FREE_JOBS = 250; // every month, the same number as in 068_data_accounts.sql
 export const REPEAT_DAYS = 90; // the same job is free again for this long
 export const PACK_MONTHS = 12;

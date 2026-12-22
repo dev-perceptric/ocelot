@@ -41,7 +41,7 @@ export default async function AdminBilling() {
       <section>
         <h2 className="text-card font-bold">Orders</h2>
         <p className="mt-1 text-body text-muted">Paid this month: {dollars(month)}</p>
-        <p className="mt-1 text-body text-muted">Jobs API packs paid this month: {dollars((packs ?? []).reduce((n, o) => n + o.amount_cents, 0))}. <Link href="/admin/data#selling" className="underline">See those orders</Link></p>
+        <p className="mt-1 text-body text-muted">API packs paid this month: {dollars((packs ?? []).reduce((n, o) => n + o.amount_cents, 0))}. <Link href="/admin/data#selling" className="underline">See those orders</Link></p>
         <div className="mt-3">
           <Table label="Orders">
             <thead><tr><Th>Date</Th><Th>Company</Th><Th>Listing</Th><Th>Amount</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>

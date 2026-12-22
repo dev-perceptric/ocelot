@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { DATA_PACKS, FREE_JOBS, perThousand, REPEAT_DAYS } from "../src/lib/dataPacks.ts";
+import { COMPANY_CREDITS, DATA_PACKS, FREE_JOBS, perThousand, REPEAT_DAYS } from "../src/lib/dataPacks.ts";
 
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
@@ -20,6 +20,13 @@ test("the free jobs and the free repeats match the database", () => {
   const sql = read("supabase/migrations/068_data_accounts.sql");
   assert.ok(sql.includes(`select p_account, 'free', m, ${FREE_JOBS}, (m + interval '1 month')`));
   assert.ok(sql.includes(`d.taken_at > now() - interval '${REPEAT_DAYS} days'`));
+});
+
+test("a company costs the same on the pricing page, in the plan and in the database", () => {
+  const sql = read("supabase/migrations/071_company_data.sql");
+  assert.ok(sql.includes(`v_need := ${COMPANY_CREDITS} * cardinality(v_new)`));
+  assert.ok(sql.includes(`interval '${REPEAT_DAYS} days'`));
+  assert.ok(read("docs/m16-jobs-api.md").includes(`| ${COMPANY_CREDITS} per company |`));
 });
 
 test("prices are on /pricing, and posting a job has its own page", () => {

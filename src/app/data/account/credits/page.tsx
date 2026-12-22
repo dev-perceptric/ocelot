@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { PaymentWait } from "@/components/PaymentWait";
 import { Table, Tag, Td, Th } from "@/components/ui";
 import { buying, myDataAccount, utcDay } from "@/lib/dataAccount";
-import { DATA_PACKS, packOf, REPEAT_DAYS } from "@/lib/dataPacks";
+import { COMPANY_CREDITS, DATA_PACKS, packOf, REPEAT_DAYS } from "@/lib/dataPacks";
 import { dollars } from "@/lib/packages";
 import { BuyPack } from "./BuyPack";
 
@@ -46,7 +46,7 @@ export default async function Credits({ searchParams }: { searchParams: Promise<
         {back?.status === "paid" ? <p className={`mt-4 ${NOTE}`} role="status">Your {n(back.credits)} new credits are ready to use. Thank you for buying them.</p> : null}
         {back?.status === "failed" ? <p className={`mt-4 ${NOTE}`} role="status">Something went wrong with that payment, so no credits were added. Write to hello@joinocelot.com and we&apos;ll sort it out with you.</p> : null}
         <p className="mt-4 text-title font-bold">{n(balance.left_now)} left</p>
-        <p className="mt-1 max-w-[640px] text-body text-muted">One credit is one job, with its company. A job you already have is free for {REPEAT_DAYS} days. The credits that end first are used first.</p>
+        <p className="mt-1 max-w-[640px] text-body text-muted">A job uses 1 credit, and a company with its tools and signals uses {COMPANY_CREDITS}. Anything you already have is free again for {REPEAT_DAYS} days. The credits that end first are used first.</p>
         <ul className="mt-4 max-w-[640px] divide-y divide-border border border-border bg-surface rounded-[var(--radius-card)]">
           {open.map((l) => (
             <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4">
@@ -63,7 +63,7 @@ export default async function Credits({ searchParams }: { searchParams: Promise<
         {account.suspended_at ? <p className="mt-2 max-w-[640px] text-body">This account is suspended, so it can&apos;t buy credits. Write to hello@joinocelot.com and we&apos;ll sort it out together.</p>
           : sale === "off" ? <p className="mt-2 max-w-[640px] text-body text-muted">Packs aren&apos;t on sale yet. If you run out while you&apos;re testing, write to hello@joinocelot.com and we&apos;ll add some for you.</p>
             : <>
-              {sale === "admins" ? <p className={`mt-4 ${NOTE}`}>Only Ocelot&apos;s admins see this for now. Turn sales on in Admin, Jobs API.</p> : null}
+              {sale === "admins" ? <p className={`mt-4 ${NOTE}`}>Only Ocelot&apos;s admins see this for now. Turn sales on in Admin, API.</p> : null}
               <BuyPack picked={(packOf(q.pack) ?? DATA_PACKS[0]).credits} />
             </>}
       </section>

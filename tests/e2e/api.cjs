@@ -96,11 +96,50 @@ const ask = async (key, method, path, body, headers = {}) => {
   ok(r.body.jobs[0].status === "removed", "removed, once the company asks to be left out");
   sql(`delete from data_hidden_orgs where org_id = '${org}'`);
 
+  // Companies: found by what their jobs say, 3 credits each, from the same balance.
+  ok(job.tools.join() === "salesforce" && job.topics.length === 0, "a job lists the tools in its text");
+  const org2 = sql(`insert into orgs (name, slug) values ('Okapi ${stamp}', 'okapi-${stamp}') returning id`);
+  sql(`insert into jobs (org_id, slug, title, description, status, source, external_id, apply_method, apply_url, source_url, published_at, eligible_countries, category, seniority)
+    values ('${org2}', 'o-${stamp}', 'Okapi keeper', 'Salesforce and HubSpot, every day. Ask at 215-686-4670.', 'published', 'ats', 'o', 'external', 'https://okapi.test/a', 'https://okapi.test/', now() + interval '1 minute', '{US}', 'marketing', 'director')`);
+  sql(`select refresh_company_term('tool', 'salesforce', '{Salesforce}'), refresh_company_term('tool', 'hubspot', '{HubSpot}'), refresh_company_term('signal', 'new_leader', '{}'), refresh_company_term('signal', 'growing_team', '{}')`);
+  r = await a("POST", "companies/count", { tools: ["Salesforce"], words: "keeper" });
+  ok(r.status === 200 && r.body.count === 2, "companies: counting is free, and a tool's name works as well as its id");
+  r = await a("POST", "companies/search", { tools: ["salesforce"], words: "keeper", limit: 1 });
+  ok(r.status === 402 && r.body.error.code === "not_enough_credits" && /1 new company at 3 credits each, and you have no credits left/.test(r.body.error.message), "no credits, no company");
+  sql(`insert into data_credits (account_id, kind, amount, expires_at) values ('${ann.acc}', 'gift', 5, now() + interval '1 year')`);
+  r = await a("POST", "companies/search", { tools: ["salesforce"], words: "keeper", limit: 2 });
+  ok(r.status === 402 && /2 new companies at 3 credits each, and you have 5 credits\. Ask for 1 or fewer/.test(r.body.error.message), "5 credits are enough for one, and the message says so");
+  r = await a("POST", "companies/search", { tools: ["salesforce"], words: "keeper", limit: 1 });
+  const okapi = r.body.companies[0];
+  ok(r.status === 200 && r.body.credits.used === 3 && r.body.credits.left === 2 && r.body.next && okapi.id === org2 && okapi.matching_jobs === 1, "one company, 3 credits, newest first");
+  ok(okapi.tools.map((t) => t.id).sort().join() === "hubspot,salesforce" && okapi.tools.find((t) => t.id === "salesforce").quote === "Salesforce and HubSpot, every day." && okapi.tools.find((t) => t.id === "hubspot").quote === null
+    && okapi.signals[0].id === "new_leader" && okapi.tools[0].job.url === "https://okapi.test/" && okapi.countries[0].id === "US", "with all its tools and signals, a job as proof, and the sentence for the one asked about");
+  r = await a("GET", `companies/${org2}`);
+  ok(r.status === 200 && r.body.credits.used === 0 && r.body.company.tools.every((t) => t.quote), "the same company by its id is free, and shows every sentence");
+  r = await a("GET", `companies/${org}`);
+  ok(r.status === 402, "another one isn't");
+  sql(`insert into data_credits (account_id, kind, amount, expires_at) values ('${ann.acc}', 'gift', 10, now() + interval '1 year')`);
+  const first = await a("POST", "companies/search", { tools: ["salesforce"], words: "keeper", limit: 1 });
+  r = await a("POST", "companies/search", { tools: ["salesforce"], words: "keeper", limit: 1, next: first.body.next });
+  ok(r.body.companies[0].id === org && r.body.next === null && r.body.companies[0].signals.some((s) => s.id === "growing_team"), "the next page has the other one, and then it ends");
+  for (const [what, body, who] of [["all_tools", { all_tools: ["salesforce", "hubspot"] }, org2], ["without_tools", { tools: ["salesforce"], without_tools: ["hubspot"] }, org], ["signals", { signals: ["growing_team"] }, org], ["a job filter", { tools: ["salesforce"], countries: ["US"] }, org2]]) {
+    r = await a("POST", "companies/search", { words: "keeper", ...body });
+    ok(r.body.companies?.length === 1 && r.body.companies[0].id === who && r.body.credits.used === 0, `companies by ${what}`);
+  }
+  r = await a("GET", "lists");
+  ok(r.body.tools.some((t) => t.id === "salesforce" && t.group) && r.body.topics.some((t) => t.id === "soc_2") && r.body.signals.every((s) => s.means), "lists have the tools, topics and signals");
+  r = await a("GET", "credits");
+  ok(r.body.days[0].companies >= 4, "use by day counts companies");
+  sql(`update app_settings set data_texts = false`);
+  r = await a("GET", `companies/${org2}`);
+  ok(r.body.company.tools.length === 2 && r.body.company.tools.every((t) => t.quote === null), "no sentences when job text is off");
+  sql(`update app_settings set data_texts = true`);
+
   // Mistakes.
   for (const [what, method, path, body, status, code] of [
     ["a misspelled filter", "POST", "jobs/search", { country: "CA" }, 400, "bad_request"], ["broken JSON", "POST", "jobs/search", "{oops", 400, "bad_request"],
     ["a wrong method", "GET", "jobs/search", undefined, 405, "wrong_method"], ["a call that isn't there", "GET", "nothing", undefined, 404, "not_found"],
-    ["a wrong id", "GET", "jobs/12", undefined, 400, "bad_request"], ["too much text", "POST", "jobs/count", "x".repeat(100_001), 413, "too_big"], ["a short name", "GET", "companies?q=a", undefined, 400, "bad_request"],
+    ["a wrong id", "GET", "jobs/12", undefined, 400, "bad_request"], ["a wrong company id", "GET", "companies/12", undefined, 400, "bad_request"], ["a company that isn't there", "GET", "companies/00000000-0000-4000-8000-000000000000", undefined, 404, "not_found"], ["a tool nobody knows", "POST", "companies/search", { tools: ["salesfarce"] }, 400, "bad_request"], ["too much text", "POST", "jobs/count", "x".repeat(100_001), 413, "too_big"], ["a short name", "GET", "companies?q=a", undefined, 400, "bad_request"],
   ]) { r = await a(method, path, body); ok(r.status === status && r.body.error.code === code && r.body.error.message.length > 20, `${what}: ${r.status} ${r.body.error?.code}`); }
   await sleep(210);
   ok((await fetch(`${API}/v1/jobs/${job.id}`, { method: "HEAD", headers: { Authorization: `Bearer ${ann.key}` } })).status === 405, "HEAD never takes a job");
@@ -109,10 +148,14 @@ const ask = async (key, method, path, body, headers = {}) => {
 
   // The guide's examples, word for word.
   const guide = readFileSync(`${__dirname}/../../src/app/data/account/start/page.tsx`, "utf8");
-  const values = Object.fromEntries([...guide.matchAll(/^ {2}\["(\w+)", (?:'(.+?)'|"(.+?)"), "/gm)].map((m) => [m[1], JSON.parse((m[2] ?? m[3]).replace("0019c568-...", org))]));
+  const list = (part) => Object.fromEntries([...part.matchAll(/^ {2}\["(\w+)", (?:'(.+?)'|"(.+?)"), "/gm)].map((m) => [m[1], JSON.parse((m[2] ?? m[3]).replace("0019c568-...", org))]));
+  const [jobPart, companyPart] = guide.split("const COMPANY_FILTERS");
+  const values = list(jobPart), forCompanies = list(companyPart);
+  for (const [name, v] of Object.entries(forCompanies)) { r = await a("POST", "companies/count", { ...(name === "new_since" ? { tools: ["salesforce"] } : {}), [name]: v }); ok(r.status === 200, `the guide's ${name} works${r.status === 200 ? "" : `: ${r.body.error.message}`}`); }
+  ok(Object.keys(forCompanies).length === 8, "all 8 company filters are in the guide");
   for (const [name, v] of Object.entries(values)) { r = await a("POST", "jobs/count", { [name]: v }); ok(r.status === 200, `the guide's ${name} works${r.status === 200 ? "" : `: ${r.body.error.message}`}`); }
   ok(Object.keys(values).length === 17, "all 17 filters are in the guide");
-  for (const m of guide.matchAll(/call\("(jobs\/(?:count|search))", '(.+?)'\)/g)) { r = await a("POST", m[1], JSON.parse(m[2])); ok([200, 402].includes(r.status), `the guide's ${m[1]} example works`); }
+  for (const m of guide.matchAll(/call\("((?:jobs|companies)\/(?:count|search))", '(.+?)'\)/g)) { r = await a("POST", m[1], JSON.parse(m[2])); ok([200, 402].includes(r.status), `the guide's ${m[1]} example works`); }
 
   // Limits.
   await sleep(1000);
@@ -132,6 +175,6 @@ const ask = async (key, method, path, body, headers = {}) => {
   sql(`update data_accounts set suspended_at = null where id = '${ann.acc}'; update data_keys set revoked_at = now() where account_id = '${ann.acc}'`);
   r = await a("GET", "credits");
   ok(r.status === 401 && r.body.error.code === "unknown_key", "a key that's switched off stops at once");
-  sql(`delete from auth.users where id in ('${ann.user}', '${bo.user}'); delete from orgs where id = '${org}'; delete from data_invites where email like '%${stamp}@api.test'`);
+  sql(`delete from auth.users where id in ('${ann.user}', '${bo.user}'); delete from orgs where id in ('${org}', '${org2}'); delete from data_invites where email like '%${stamp}@api.test'`);
   console.log(bad ? `${bad} failed` : "All API checks passed.");
 })().catch((e) => { console.error(e); process.exit(1); });

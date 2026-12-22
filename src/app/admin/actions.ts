@@ -360,7 +360,7 @@ export async function inviteToApi(typed: string): Promise<Result> {
   const { error } = await createAdmin().from("data_invites").upsert({ email, created_by: user.id }, { onConflict: "email" });
   if (error) return { ok: false, message: error.message };
   await queueEmail({ to: email, kind: "data_invite", email: dataInvite({ url: `${SITE_URL}/data/account` }) });
-  await audit(user.id, "data.invite", { table: "data_invites", id: email });
+  await audit(user.id, "data.invite", { table: "data_invites", id: null }, { email });
   return done(["/admin/data"]);
 }
 
@@ -368,7 +368,7 @@ export async function uninviteFromApi(email: string): Promise<Result> {
   const { user } = await requireAdmin();
   const { error } = await createAdmin().from("data_invites").delete().eq("email", email);
   if (error) return { ok: false, message: error.message };
-  await audit(user.id, "data.uninvite", { table: "data_invites", id: email });
+  await audit(user.id, "data.uninvite", { table: "data_invites", id: null }, { email });
   return done(["/admin/data"]);
 }
 
@@ -377,7 +377,7 @@ export async function setApiTexts(on: boolean): Promise<Result> {
   const { user } = await requireAdmin();
   const { error } = await createAdmin().from("app_settings").update({ data_texts: on }).eq("id", true);
   if (error) return { ok: false, message: error.message };
-  await audit(user.id, on ? "data.texts_on" : "data.texts_off", { table: "app_settings", id: "true" });
+  await audit(user.id, on ? "data.texts_on" : "data.texts_off", { table: "app_settings", id: null });
   return done(["/admin/data"]);
 }
 

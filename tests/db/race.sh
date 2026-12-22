@@ -42,4 +42,8 @@ O=$(order r2); sql "$(paid "$O" r2 r2)" >/dev/null
 sql "delete from data_credits where account_id = '$ACCOUNT' and kind = 'free'; insert into data_credits (account_id, kind, month, amount, used, expires_at) values ('$ACCOUNT', 'free', date_trunc('month', now() at time zone 'utc')::date, 250, 250, now() + interval '30 days')" >/dev/null
 check "a search that starts first keeps its credits" "$(overlap "$(take 191 290)" "select begin_data_refund('$O')" | grep -c "Some of these credits were used")" "1"
 check "and the order stays paid" "$(sql "select status from data_orders where id = '$O'")" "paid"
+
+# Jobs and companies spend the same credits.
+sql "update data_credits set used = 0 where account_id = '$ACCOUNT' and kind = 'free'; update data_credits set used = amount where account_id = '$ACCOUNT' and kind <> 'free'; delete from data_taken where account_id = '$ACCOUNT'" >/dev/null
+check "a job search and a company search can't spend the same credits" "$(overlap "$(take 1 249)" "select ok, charged, left_now from api_take_companies('$ACCOUNT', array['00000000-0000-0000-0000-0000000005a1']::uuid[])")" "f|0|1"
 echo "Race tests passed."

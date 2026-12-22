@@ -83,11 +83,11 @@ export function createCheckout(env: Env, o: Buy & { pkg: PaidPackage; jobTitle?:
   return checkout(env, o, { name: p.name, description: o.jobTitle ? `${o.jobTitle}. ${p.line}` : p.line, cents: p.cents });
 }
 
-// A pack of credits for the jobs API (docs/m16-jobs-api.md).
+// A pack of credits for the API (docs/m16-jobs-api.md).
 export function createPackCheckout(env: Env, o: Buy & { pack: DataPack }) {
   return checkout(env, o, {
-    name: `${o.pack.credits.toLocaleString("en-US")} credits for the Ocelot jobs API`,
-    description: `One credit is one job. They last ${PACK_MONTHS} months, and nothing renews by itself.`, cents: o.pack.cents,
+    name: `${o.pack.credits.toLocaleString("en-US")} credits for the Ocelot API`,
+    description: `A job uses 1 credit, and a company with its tools and signals uses 3. They last ${PACK_MONTHS} months, and nothing renews by itself.`, cents: o.pack.cents,
   }, { for: FOR_JOBS_API });
 }
 

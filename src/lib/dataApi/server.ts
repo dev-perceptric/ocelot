@@ -6,8 +6,11 @@ import { CITIES, COUNTRIES } from "@/lib/places";
 import { REGIONS } from "@/lib/regions";
 import { CATEGORIES, INDUSTRIES, ROLES } from "@/lib/taxonomy";
 import { Gate, Rate } from "./limits";
+import { COMPANY_CREDITS } from "@/lib/dataPacks";
+import { SIGNAL_TERMS, TOOL_TERMS, TOPIC_TERMS, type Term } from "@/lib/terms";
+import { toCompany, type Facts, type FactTerm } from "./company";
 import { tellLow } from "./low";
-import { isId, LEVEL_WORDS, readIds, readSearch, TYPE_WORDS, WORKPLACE_WORDS, writeNext, type Read } from "./request";
+import { isId, LEVEL_WORDS, readCompanySearch, readIds, readSearch, TYPE_WORDS, WORKPLACE_WORDS, writeNext, type Read } from "./request";
 import { JOB_COLUMNS, seconds, toJob, type JobRow } from "./shape";
 
 // The jobs API at api.joinocelot.com (docs/m16-jobs-api.md). It runs in its own container (API_ONLY=1); the key is
@@ -61,6 +64,13 @@ async function heavy<T>(who: Caller, work: () => Promise<T>): Promise<T> {
   }
 }
 
+// fits: how many jobs or companies the credits left would pay for.
+async function tooFew(db: Db, what: string, left: number, fits: number) {
+  const { data: settings } = await db.from("app_settings").select("data_sales").maybeSingle();
+  const have = left ? `${n(left)} ${left === 1 ? "credit" : "credits"}` : "no credits left";
+  return new Refusal(402, "not_enough_credits", `This page has ${what} you have ${have}. ${fits ? `Ask for ${n(fits)} or fewer.` : "250 free ones arrive on the 1st of each month."}${
+    settings?.data_sales ? " You can add credits at https://joinocelot.com/data/account/credits." : ""}`);
+}
 // Reads the jobs first and pays for them last, so a hiccup in between never costs anyone a credit.
 async function sell(db: Db, who: Caller, ids: string[]) {
   const rows = ids.length ? must(await db.from("jobs").select(JOB_COLUMNS).in("id", ids)) as unknown as JobRow[] : [];
@@ -69,14 +79,7 @@ async function sell(db: Db, who: Caller, ids: string[]) {
   if (paid.reason === "suspended") throw suspended();
   // Written after the answer has gone, so the customer never waits for it.
   if (paid.low) after(() => tellLow(who.account, paid.left_now));
-  if (!paid.ok) {
-    const page = `This page has ${n(paid.fresh)} new ${paid.fresh === 1 ? "job" : "jobs"} and you have`;
-    const { data: settings } = await db.from("app_settings").select("data_sales").maybeSingle();
-    const more = settings?.data_sales ? " You can add credits at https://joinocelot.com/data/account/credits." : "";
-    throw new Refusal(402, "not_enough_credits", (paid.left_now
-      ? `${page} ${n(paid.left_now)} ${paid.left_now === 1 ? "credit" : "credits"}. Ask for ${n(paid.left_now)} or fewer.`
-      : `${page} no credits left. 250 free ones arrive on the 1st of each month.`) + more);
-  }
+  if (!paid.ok) throw await tooFew(db, `${n(paid.fresh)} new ${paid.fresh === 1 ? "job" : "jobs"} and`, paid.left_now, paid.left_now);
   const sent = new Set(paid.jobs);
   return { jobs: ids.flatMap((id) => (sent.has(id) ? [toJob(byId.get(id)!, who.texts)] : [])), credits: { used: paid.charged, left: paid.left_now } };
 }
@@ -112,6 +115,48 @@ const status: Call = async (db, who, req) => {
   return { jobs: rows.map((r) => ({ id: r.id, status: r.status, closed_at: seconds(r.closed_at) })), unknown: ids.filter((id) => !had.has(id)) };
 };
 
+// Companies, the same way: read first, pay last. asked: the tools, topics and signals to show the sentence for.
+const QUOTES = 5;
+async function sellCompanies(db: Db, who: Caller, ids: string[], asked: (t: FactTerm) => boolean, most = QUOTES) {
+  const rows = ids.length ? must(await db.rpc("api_company_facts", { p_orgs: ids })) as unknown as Facts[] : [];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const quoted = who.texts ? [...new Set(rows.flatMap((r) => r.terms.filter((t) => t.job && asked(t)).slice(0, most).map((t) => t.job!.id)))] : [];
+  const texts = new Map<string, string>();
+  for (let i = 0; i < quoted.length; i += 100) for (const j of must(await db.from("jobs").select("id, description").in("id", quoted.slice(i, i + 100)))) texts.set(j.id, j.description);
+  const paid = must(await db.rpc("api_take_companies", { p_account: who.account, p_orgs: ids.filter((id) => byId.has(id)) }).single());
+  if (paid.reason === "suspended") throw suspended();
+  if (paid.low) after(() => tellLow(who.account, paid.left_now));
+  if (!paid.ok) throw await tooFew(db, `${n(paid.fresh)} new ${paid.fresh === 1 ? "company" : "companies"} at ${COMPANY_CREDITS} credits each, and`, paid.left_now, Math.floor(paid.left_now / COMPANY_CREDITS));
+  const sent = new Set(paid.companies);
+  return { companies: ids.flatMap((id) => (sent.has(id) ? [toCompany(byId.get(id)!, texts, asked)] : [])), credits: { used: paid.charged, left: paid.left_now } };
+}
+
+const companySearch: Call = async (db, who, req) => {
+  const { filters: f, limit, after } = valid(readCompanySearch(await readBody(req)));
+  const wanted = new Set([...[...(f.p_tools ?? []), ...(f.p_all_tools ?? [])].map((t) => `tool ${t}`), ...(f.p_topics ?? []).map((t) => `topic ${t}`), ...(f.p_signals ?? []).map((t) => `signal ${t}`)]);
+  return heavy(who, async () => {
+    const found = must(await db.rpc("api_company_search", { ...f, p_limit: limit + 1, ...(after ? { p_at: after.at, p_id: after.id } : {}) }));
+    const page = found.slice(0, limit), last = page.at(-1);
+    const { companies, credits } = await sellCompanies(db, who, page.map((c) => c.id), (t) => wanted.has(`${t.kind} ${t.term}`));
+    const matching = new Map(page.map((c) => [c.id, c.matching_jobs]));
+    return { companies: companies.map((c) => ({ ...c, matching_jobs: matching.get(c.id) ?? 0 })), next: found.length > limit && last ? writeNext(last.newest, last.id) : null, credits };
+  });
+};
+
+const companyCount: Call = async (db, who, req) => {
+  const { filters } = valid(readCompanySearch(await readBody(req)));
+  return heavy(who, async () => ({ count: Number(must(await db.rpc("api_company_count", filters))) }));
+};
+
+const oneCompany: Call = async (db, who, _req, id) => {
+  if (!isId(id)) throw new Refusal(400, "bad_request", "That isn't a company id. GET /v1/companies?q=name finds it.");
+  return heavy(who, async () => {
+    const { companies, credits } = await sellCompanies(db, who, [id.toLowerCase()], () => true, Infinity);
+    if (!companies.length) throw new Refusal(404, "not_found", "Ocelot doesn't have that company, or can't share it.");
+    return { company: companies[0], credits };
+  });
+};
+
 const companies: Call = async (db, who, req) => {
   const q = (new URL(req.url).searchParams.get("q") ?? "").replaceAll("\u0000", "").trim();
   if (q.length < 2 || q.length > 100) throw new Refusal(400, "bad_request", "Add q with 2 to 100 letters of the company's name, like /v1/companies?q=acme.");
@@ -119,12 +164,14 @@ const companies: Call = async (db, who, req) => {
 };
 
 const named = (list: readonly { slug: string; name: string }[]) => list.map(({ slug, name }) => ({ id: slug, name }));
+const grouped = (list: Term[]) => list.map(({ id, name, group }) => ({ id, name, group }));
 const LISTS = {
   countries: COUNTRIES.map((c) => ({ id: c.country_code, name: c.name })),
   cities: CITIES.map((c) => ({ id: c.slug, name: c.name, country: c.country_code })),
   regions: REGIONS.map((r) => ({ id: r.code, name: r.name })),
   areas: named(CATEGORIES), roles: ROLES.map((r) => ({ id: r.slug, name: r.name, area: r.category })), industries: named(INDUSTRIES),
   workplaces: WORKPLACE_WORDS, levels: LEVEL_WORDS, types: TYPE_WORDS,
+  tools: grouped(TOOL_TERMS), topics: grouped(TOPIC_TERMS), signals: SIGNAL_TERMS.map(({ id, name, line }) => ({ id, name, means: line })),
 };
 const lists: Call = async () => LISTS;
 
@@ -133,7 +180,7 @@ const credits: Call = async (db, who) => {
   const balance = must(await db.rpc("api_balance", { p_account: who.account }).single());
   const [lots, days] = await Promise.all([
     db.from("data_credits").select("kind, amount, used, expires_at").eq("account_id", who.account).gt("expires_at", new Date().toISOString()).order("expires_at"),
-    db.from("data_usage").select("day, calls, jobs, credits").eq("account_id", who.account).order("day", { ascending: false }).limit(31),
+    db.from("data_usage").select("day, calls, jobs, companies, credits").eq("account_id", who.account).order("day", { ascending: false }).limit(31),
   ]);
   return {
     left: balance.left_now,
@@ -142,19 +189,19 @@ const credits: Call = async (db, who) => {
   };
 };
 
-// The address after /v1/, then the method. "jobs/*" is one job by its id.
+// The address after /v1/, then the method. "jobs/*" is one job by its id, and "companies/*" one company.
 const CALLS: Record<string, Partial<Record<string, Call>>> = {
   "jobs/search": { POST: search }, "jobs/count": { POST: count }, "jobs/status": { POST: status }, "jobs/*": { GET: oneJob },
-  companies: { GET: companies }, lists: { GET: lists }, credits: { GET: credits },
+  companies: { GET: companies }, "companies/search": { POST: companySearch }, "companies/count": { POST: companyCount }, "companies/*": { GET: oneCompany }, lists: { GET: lists }, credits: { GET: credits },
 };
 
 export async function answer(req: Request, path: string[]): Promise<Response> {
   // Every other copy of the app (the website, the hourly run) leaves these addresses alone.
-  if (process.env.API_ONLY !== "1") return reply(404, { error: { code: "wrong_address", message: "The jobs API is at https://api.joinocelot.com/v1." } });
+  if (process.env.API_ONLY !== "1") return reply(404, { error: { code: "wrong_address", message: "Ocelot's API is at https://api.joinocelot.com/v1." } });
   const limits: Record<string, string> = {};
   try {
-    const call = CALLS[path.join("/")] ?? (path.length === 2 && path[0] === "jobs" ? CALLS["jobs/*"] : undefined);
-    if (!call) throw new Refusal(404, "not_found", `There's no call at /v1/${path.join("/").slice(0, 80)}. The calls are jobs/search, jobs/count, jobs/{id}, jobs/status, companies, lists and credits.`);
+    const call = CALLS[path.join("/")] ?? (path.length === 2 && ["jobs", "companies"].includes(path[0]) ? CALLS[`${path[0]}/*`] : undefined);
+    if (!call) throw new Refusal(404, "not_found", `There's no call at /v1/${path.join("/").slice(0, 80)}. The calls are jobs/search, jobs/count, jobs/{id}, jobs/status, companies, companies/search, companies/count, companies/{id}, lists and credits.`);
     const run = call[req.method];
     if (!run) throw new Refusal(405, "wrong_method", `Use ${Object.keys(call)[0]} for this call.`, { Allow: Object.keys(call).join(", ") });
 
@@ -191,6 +238,6 @@ export async function answer(req: Request, path: string[]): Promise<Response> {
   } catch (e) {
     if (e instanceof Refusal) return reply(e.status, { error: { code: e.code, message: e.message } }, { ...limits, ...e.headers });
     console.error("jobs api", path[0], e);
-    return reply(503, { error: { code: "try_again", message: "Something went wrong on our side. Try again in a moment. You never pay twice for the same job." } }, { ...limits, "Retry-After": "5" });
+    return reply(503, { error: { code: "try_again", message: "Something went wrong on our side. Try again in a moment. You never pay twice for the same job or company." } }, { ...limits, "Retry-After": "5" });
   }
 }

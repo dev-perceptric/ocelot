@@ -14,7 +14,7 @@ export const More = ({ href, children }: { href: string; children: ReactNode }) 
 
 const WAYS: { figure: string; name: string; line: string; use: string; note: string }[] = [
   { figure: "faders", name: "App", line: "Search and filter companies by tool, topic or team, then copy your list into a spreadsheet.", use: "app", note: "Filter by tool, topic, team or first hire" },
-  { figure: "bricks", name: "API", line: "Search live jobs from your own code, and show them in your own product.", use: "api", note: "With testers now, and 250 free jobs a month" },
+  { figure: "bricks", name: "API", line: "Search live jobs and companies from your own code, with the tools and signals behind each company.", use: "api", note: "With testers now, and 250 free credits a month" },
   { figure: "drums", name: "Datasets", line: "Download everything as files, for when you'd like to study the whole market.", use: "datasets", note: "Updated as companies open and close jobs" },
   { figure: "domino", name: "Your CRM", line: "Send each new match to your CRM, which is the place you keep track of customers.", use: "crm", note: "So your team sees it where they already work" },
   { figure: "bell", name: "Alerts to your system", line: "Get a message sent to your own system when a company changes, so you don't have to check.", use: "webhooks", note: "New job, new tool or closed job" },

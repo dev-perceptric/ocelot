@@ -1,5 +1,5 @@
-// Use by day for the jobs API's account page. Plain functions, so tests can load them. Days are counted in UTC.
-export type Day = { day: string; credits: number; jobs: number; calls: number };
+// Use by day for the API's account page. Plain functions, so tests can load them. Days are counted in UTC.
+export type Day = { day: string; credits: number; jobs: number; companies: number; calls: number };
 
 // The last n days up to today, oldest first. Days without a call aren't saved, so they're filled in with zeros.
 export function lastDays(rows: Day[], n: number, now = new Date()): Day[] {
@@ -7,7 +7,7 @@ export function lastDays(rows: Day[], n: number, now = new Date()): Day[] {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   return Array.from({ length: n }, (_, i) => {
     const day = new Date(today - (n - 1 - i) * 86_400_000).toISOString().slice(0, 10);
-    return by.get(day) ?? { day, credits: 0, jobs: 0, calls: 0 };
+    return by.get(day) ?? { day, credits: 0, jobs: 0, companies: 0, calls: 0 };
   });
 }
 

@@ -39,7 +39,7 @@ const FAQ: Question[] = [
   ["Which tools can I look up?", `There are ${TOOLS.length} well-known tools with their own counts today. You can type any other name too, and it opens as a search across every job post. We leave out names that are also everyday words, like Notion or Excel, because the counts would be wrong.`],
   ["Why can't I find a company?", "It may not have any open jobs on Ocelot right now, or its career page may run on a system we don't read yet. The lookup covers the 5,000 companies with the most open jobs."],
   ["What if a company uses a tool but never mentions it?", "Then we won't see it. Job posts only show part of the picture, so an empty result doesn't prove a company goes without."],
-  ["Can I download the list?", "Files and an API are planned. You can ask for early access and tell us which one you'd use."],
+  ["Can I get this for a whole list of companies?", "Yes, through our API, which a few testers are using now. It finds companies by the tools their job posts name, and each tool comes with the post it was in. Files are still a plan, so please tell us which one you'd use when you ask for early access."],
 ];
 
 export default async function TechStack({ searchParams }: { searchParams: Promise<{ pick?: string | string[] }> }) {

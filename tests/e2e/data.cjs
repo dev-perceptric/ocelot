@@ -60,7 +60,7 @@ const dialog = async (page, open, text, confirm) => {
   sql(`insert into platform_admins select id from auth.users where email = '${vi}'`);
 
   await d.goto(`${APP}/data/account`);
-  ok(await d.getByText("The jobs API isn't open yet").isVisible(), "closed: Dana is told it isn't open");
+  ok(await d.getByText("The API isn't open yet").isVisible(), "closed: Dana is told it isn't open");
   await snap(d, "closed");
   await a.goto(`${APP}/data/account`);
   ok(await a.getByRole("button", { name: "Create account" }).isVisible(), "closed: an admin can already make an account");
@@ -152,6 +152,8 @@ const dialog = async (page, open, text, confirm) => {
   await a.locator("dialog[open]").getByRole("button", { name: "Remove invite" }).click();
   await a.getByRole("listitem").filter({ hasText: dana }).waitFor({ state: "detached" });
   ok(true, "and take an invite back");
+  ok(sql(`select count(*) from audit_events where action in ('data.invite', 'data.uninvite') and detail->>'email' = '${dana}'`) === "2"
+    && Number(sql("select count(*) from audit_events where action in ('data.texts_off', 'data.texts_on') and created_at > now() - interval '5 minutes'")) >= 2, "each of those is in the audit log");
 
   const org = sql(`with o as (insert into orgs (name, slug) values ('Quiet Co', 'quiet-${stamp}') returning id) select id from o`).split("\n")[0];
   await a.goto(`${APP}/admin/companies/${org}`);

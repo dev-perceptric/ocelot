@@ -4,6 +4,7 @@ import { checkCronToken } from "@/lib/cronToken";
 import { roomLeft, runSources } from "@/lib/ats/sync";
 import { runDiscovery } from "@/lib/ats/discover";
 import { runLogos } from "@/lib/ats/logo";
+import { runTerms } from "@/lib/ats/terms";
 import { createAdmin } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 let boardsBusy = false;
 
 // The worker calls this every hour with its key. Emails are queued before answering. Job boards (sync,
-// discovery, then logos) run after the answer, for up to about 50 minutes, so the worker's call stays short.
+// discovery, then logos) and what posts say about companies run after the answer, for up to about 50 minutes, so the worker's call stays short.
 export async function POST(req: NextRequest) {
   // The public web app on the VPS sets CRON_DISABLED=1: the hourly run happens on ocelot-jobs instead (deploy/ocelot-jobs).
   if (process.env.CRON_DISABLED === "1") return NextResponse.json({ error: "not here" }, { status: 404 });
@@ -36,6 +37,8 @@ export async function POST(req: NextRequest) {
     out.boards = "started";
     after(async () => {
       try {
+        // First, because a long board run would leave no time for it (up to 4 minutes, less once each word had its turn today).
+        const terms = await runTerms().catch((e) => { console.error("cron terms failed", e); return -1; });
         // Sync and discovery share the space left under the cap. If it can't be read, nothing new comes in this hour.
         const room = await roomLeft().catch((e) => { console.error("cron cap failed", e); return { left: 0 }; });
         const synced = await runSources(room).catch((e) => { console.error("cron sources failed", e); return -1; });
@@ -48,7 +51,7 @@ export async function POST(req: NextRequest) {
         // Role and place pages read their job counts from a table; count once an hour.
         const { error: countError } = await db.rpc("refresh_seo_counts");
         if (countError) console.error("cron page counts failed", countError);
-        const done = `boards: ${synced} synced, ${found} found, ${logos} logos`;
+        const done = `boards: ${synced} synced, ${found} found, ${logos} logos, ${terms} words`;
         console.log(done);
         await db.from("app_settings").update({ last_cron_result: `${JSON.stringify(out)}; ${done}` }).eq("id", true);
       } finally {

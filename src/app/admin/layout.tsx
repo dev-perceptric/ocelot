@@ -19,7 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         { href: "/admin/agencies", label: "Agencies", icon: "agency", section: "Accounts" },
         { href: "/admin/people", label: "People", icon: "people", section: "Accounts" },
         { href: "/admin/early-access", label: "Early access", icon: "early", section: "Accounts" },
-        { href: "/admin/data", label: "Jobs API", icon: "key", section: "Accounts" },
+        { href: "/admin/data", label: "API", icon: "key", section: "Accounts" },
         { href: "/admin/billing", label: "Billing", icon: "billing", section: "Accounts" },
         { href: "/admin/sources", label: "Job boards", icon: "sources", section: "System" },
         { href: "/admin/queue", label: "Queue", icon: "queue", section: "System" },

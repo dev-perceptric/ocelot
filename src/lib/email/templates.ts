@@ -36,17 +36,17 @@ export function inviteAccepted(o: { company: string; member: string; teamUrl: st
   };
 }
 
-// To someone an admin invited to try the jobs API before it opens (docs/m16-jobs-api.md).
+// To someone an admin invited to try the API before it opens (docs/m16-jobs-api.md).
 export function dataInvite(o: { url: string }): Email {
   return {
-    subject: "You're invited to try the Ocelot jobs API",
+    subject: "You're invited to try the Ocelot API",
     pref: null,
     ...layout({
-      title: "Try the Ocelot jobs API",
-      preview: "Live jobs from company career pages, in your own app.",
+      title: "Try the Ocelot API",
+      preview: "Live jobs and company data, in your own app.",
       blocks: [
-        { p: "You're one of the first people to try it. The API lets your own app or spreadsheet ask Ocelot for live jobs, read from companies' career pages." },
-        { p: "Log in with this email address and name your account. You'll get 250 free credits every month, and one credit is one job. A short guide shows you how to get your first jobs." },
+        { p: "You're one of the first people to try it. The API lets your own app or spreadsheet ask Ocelot for live jobs from companies' career pages. You can also ask which companies use a tool, what they're working on and who they're hiring." },
+        { p: "Log in with this email address and name your account. You'll get 250 free credits every month. A job uses 1 credit, and a company with its tools and signals uses 3. A short guide shows you how to get your first ones." },
         { button: { label: "Set up your account", url: o.url } },
         { small: "Got a question, or something isn't working? Reply to this email. What you tell us now helps shape it for everyone." },
       ],
@@ -54,14 +54,14 @@ export function dataInvite(o: { url: string }): Email {
   };
 }
 
-// To the owner of a jobs API account, once each time credits run low (070_data_orders.sql decides when).
+// To the owner of an API account, once each time credits run low (070_data_orders.sql decides when).
 // sales: whether packs can be bought. free: the day the next free credits arrive.
 export function lowCredits(o: { account: string; left: number; sales: boolean; free: string; url: string; siteUrl: string }): Email {
   const left = o.left.toLocaleString("en-US");
-  const title = o.left ? `You have ${left} job ${o.left === 1 ? "credit" : "credits"} left` : "You're out of job credits";
+  const title = o.left ? `You have ${left} API ${o.left === 1 ? "credit" : "credits"} left` : "You're out of API credits";
   const what = o.left
-    ? `${o.account} has ${left} ${o.left === 1 ? "credit" : "credits"} left for the Ocelot jobs API. If a search finds more new jobs than that, you'll get an error in place of the jobs, and nothing is charged.`
-    : `${o.account} has used all of its credits for the Ocelot jobs API. Until more arrive, a search that finds new jobs gives you an error, and nothing is charged.`;
+    ? `${o.account} has ${left} ${o.left === 1 ? "credit" : "credits"} left for the Ocelot API. If a search costs more than that, you'll get an error in place of the results, and nothing is charged.`
+    : `${o.account} has used all of its credits for the Ocelot API. Until more arrive, a search that finds anything new gives you an error, and nothing is charged.`;
   return {
     subject: title,
     pref: "api_credits",
@@ -70,8 +70,8 @@ export function lowCredits(o: { account: string; left: number; sales: boolean; f
       preview: what,
       blocks: [
         { p: what },
-        { p: "Counting matches and checking on jobs you already have stay free, so those keep working." },
-        { p: `Your next 250 free credits arrive on ${o.free}. ${o.sales ? "If you need more jobs before then, you can add a pack. You pay once, and it lasts 12 months." : "If you need more before then to keep testing, reply to this email and we'll help."}` },
+        { p: "Counting matches stays free, and so do the jobs and companies you got in the last 90 days, so those keep working." },
+        { p: `Your next 250 free credits arrive on ${o.free}. ${o.sales ? "If you need more before then, you can add a pack. You pay once, and it lasts 12 months." : "If you need more before then to keep testing, reply to this email and we'll help."}` },
         { button: { label: o.sales ? "Add credits" : "See your credits", url: o.url } },
       ],
       footer: optionalFooter(o.siteUrl),

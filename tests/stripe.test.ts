@@ -34,7 +34,7 @@ test("checkout sends the order id, the price and the return addresses", async ()
   await assert.rejects(createCheckout({}, { orderId: "o1", pkg: "standard", successUrl: "a", cancelUrl: "b" }), /aren't set up/);
 });
 
-test("a pack for the jobs API says what it is, so the webhook can tell it from a listing", async () => {
+test("a pack for the API says what it is, so the webhook can tell it from a listing", async () => {
   let sent = "";
   const fetchImpl = (async (_url: string, init: { body: string }) => { sent = init.body; return new Response(JSON.stringify({ id: "cs_2", url: "https://checkout.test/cs_2" })); }) as unknown as typeof fetch;
   await createPackCheckout({ secretKey: "sk_test", fetchImpl }, { orderId: "o2", pack: DATA_PACKS[1], email: "dana@data.test", successUrl: "https://x/ok", cancelUrl: "https://x/no" });
@@ -43,7 +43,7 @@ test("a pack for the jobs API says what it is, so the webhook can tell it from a
   assert.equal(p.get("metadata[for]"), "jobs_api");
   assert.equal(p.get("mode"), "payment", "once, never a subscription");
   assert.equal(p.get("line_items[0][price_data][unit_amount]"), "5900");
-  assert.equal(p.get("line_items[0][price_data][product_data][name]"), "10,000 credits for the Ocelot jobs API");
+  assert.equal(p.get("line_items[0][price_data][product_data][name]"), "10,000 credits for the Ocelot API");
   await assert.rejects(createPackCheckout({}, { orderId: "o2", pack: DATA_PACKS[0], successUrl: "a", cancelUrl: "b" }), /aren't set up/);
 });
 

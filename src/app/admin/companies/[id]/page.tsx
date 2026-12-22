@@ -62,7 +62,7 @@ export default async function Company({ params }: { params: Promise<{ id: string
       </section>
 
       <section>
-        <h2 className="text-card font-bold">Jobs API</h2>
+        <h2 className="text-card font-bold">API</h2>
         <p className="mt-2 text-body">{hidden ? `Left out since ${day(hidden.created_at)}: ${hidden.note}` : "Jobs read from its job board are sent through the API."}</p>
         <div className="mt-3"><LeaveOut id={org.id} name={org.name} hidden={Boolean(hidden)} /></div>
       </section>

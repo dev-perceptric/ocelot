@@ -1,8 +1,8 @@
-# Milestone 16: The jobs API (plan)
+# Milestone 16: The API (plan)
 
-Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
+Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and the companies behind them, and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
 
-**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is live. Part 4 (buying credits by card) is built, with sales switched off until the list under "Before anyone pays" is done. The pricing page went up before part 5, and changes by itself when the API and sales are switched on.**
+**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is live. Part 4 (buying credits by card) is built, with sales switched off until the list under "Before anyone pays" is done. Part 5 (company data: tools, topics and buying signals) is built. The pricing page went up before part 6, and changes by itself when the API and sales are switched on.**
 
 ## Who it's for
 
@@ -35,8 +35,11 @@ The second way can grow into the third later without customers noticing, because
 | `POST /v1/jobs/count` | How many jobs a search finds, so people know the cost first | Free |
 | `GET /v1/jobs/{id}` | One job, open or closed | 1 |
 | `POST /v1/jobs/status` | Open, closed (with the date) or removed, for up to 1,000 jobs the customer already has | Free |
+| `POST /v1/companies/search` | Companies by tool, topic, signal and what they're hiring for, up to 100 at a time | 3 per company |
+| `POST /v1/companies/count` | How many companies a search finds | Free |
+| `GET /v1/companies/{id}` | One company, with the sentence behind every tool and topic | 3 per company |
 | `GET /v1/companies?q=` | Find a company and its id | Free |
-| `GET /v1/lists` | The words filters accept: countries, job areas, roles | Free |
+| `GET /v1/lists` | The words filters accept: tools, topics, signals, countries, job areas, roles | Free |
 | `GET /v1/credits` | Credits left, when they end, and use by day | Free |
 
 A search looks like this:
@@ -69,15 +72,39 @@ Authorization: Bearer ocelot_live_...
 - Search and count cover open jobs. A filter Ocelot doesn't know is an error, because ignoring a typo would send, and charge for, the wrong jobs.
 - Mistakes get a plain sentence and a fixed code, for example `not_enough_credits: This page has 25 new jobs and you have 13 credits. Ask for 13 or fewer, or add credits.`
 
+A company search looks like this, and "About part 5" says how it works:
+
+```
+POST https://api.joinocelot.com/v1/companies/search
+{ "tools": ["salesforce"], "countries": ["US"], "areas": ["sales"], "limit": 25 }
+```
+
+```
+{
+  "companies": [{
+    "id": "...", "name": "...", "website": "...", "industry": null, "ocelot_url": "https://joinocelot.com/companies/...",
+    "open_jobs": 42, "areas": [{ "id": "sales", "open_jobs": 12 }], "levels": [...], "countries": [...],
+    "tools": [{
+      "id": "salesforce", "name": "Salesforce", "group": "CRM", "open_jobs": 9, "areas": ["sales"],
+      "first_seen_at": "2026-12-02T09:12:00Z", "last_seen_at": "2026-12-22T10:00:00Z",
+      "job": { "id": "...", "title": "...", "url": "https://..." }, "quote": "You'll keep Salesforce tidy."
+    }],
+    "topics": [...], "signals": [...], "matching_jobs": 7
+  }],
+  "next": "...", "credits": { "used": 75, "left": 1925 }
+}
+```
+
 ## Credits
 
-- 1 credit is 1 job, with its company included.
-- A job the customer already got is free for 90 days, on every key they have. Only jobs that are new to them count.
+- 1 credit is 1 job, with its company's name and website included. 3 credits is 1 company with its tools, topics, signals and hiring.
+- A job or company the customer already got is free for 90 days, on every key they have. Only what's new to them counts.
+- Jobs and companies use the same balance. A company doesn't include its jobs, and a job doesn't include its company's tools.
 - When a page costs more than what's left, nothing is charged and nothing is sent.
 - Every new account gets 250 credits a month. They don't carry over.
 - Bought credits are one-time packs that last 12 months. The ones that end soonest are used first.
 
-| Pack | Price | Per 1,000 jobs | TheirStack, nearest pack |
+| Pack | Price | Per 1,000 credits | TheirStack, nearest pack |
 |---|---:|---:|---:|
 | 2,000 | $19 | $9.50 | 1,500 for $19 ($12.67) |
 | 10,000 | $59 | $5.90 | $69 ($6.90) |
@@ -116,8 +143,9 @@ Each part is tested and can go live by itself.
 | 2 | **Accounts, keys and credits**, with the tests that prove one account can't see or spend another's | Everything after it depends on it |
 | 3 | **The calls**, in their own container, open to a few invited people for free | Real use shows what's missing before anyone pays |
 | 4 | **Buying credits**, use by day, and an email when credits run low | |
-| 5 | **Docs, and an invitation** to everyone on the early access list. The pricing page is built already and follows the switches in Admin | The launch |
-| 6 | Later, by demand: a company's tools and buying signals (3 credits), webhooks (Ocelot calls the customer when a new job fits), a connection for AI assistants (MCP), whole datasets, monthly plans | The early access list says which ones people want |
+| 5 | **Company data**: search companies by tool, topic and buying signal | The website already shows this data, and the API only sold jobs. TheirStack sells both from one balance |
+| 6 | **Docs, and an invitation** to everyone on the early access list. The pricing page is built already and follows the switches in Admin | The launch |
+| 7 | Later, by demand: webhooks (Ocelot calls the customer when a new job fits), a connection for AI assistants (MCP), whole datasets, monthly plans | The early access list says which ones people want |
 
 About part 1:
 - 15 of the 16 systems give a posting date (all but Pinpoint). Lever, Personio and Rippling give the day the post was made, which is usually the same day. Where there's none, `posted_at` is empty and `first_seen_at` is still there.
@@ -136,13 +164,13 @@ About part 2 (`supabase/migrations/068_data_accounts.sql`):
 - Free credits are added the first time they're looked for each month (in UTC), so nothing has to run on the 1st.
 - `api_take` pays for a page of jobs in one step, all or nothing. It only accepts jobs read from employers' boards, and leaves out suspended companies and those that asked to be left out.
 - A company that asks can be left out of the API on its page in Admin. Its jobs stay on the website.
-- Admin → Jobs API lists the accounts, with a button to give credits and one to suspend.
+- Admin → API lists the accounts, with a button to give credits and one to suspend.
 - Deleting a login deletes its data account, with any credits left. Settings says how many bought credits would be lost before someone does that.
 - `tests/db/race.sh` holds one call open while a second one arrives, to prove the same credit can't be spent twice.
 
 About part 3 (`supabase/migrations/069_data_api.sql`, `src/lib/dataApi/`, `src/app/v1/`):
 - The container is `ocelot-api` (`deploy/ocelot-api/`). `deploy/add-api.sh` sets it up with one command, and gives it only the three database settings. Every other copy of the app answers `/v1` with a 404.
-- Admin → Jobs API invites people by email, turns job text on or off for everyone, and shows calls per account. Invited people can make an account while `data_open` is off. Taking an invite back doesn't close an account.
+- Admin → API invites people by email, turns job text on or off for everyone, and shows calls per account. Invited people can make an account while `data_open` is off. Taking an invite back doesn't close an account.
 - Testers read `/data/account/start`, a short guide. `tests/e2e/api.cjs` runs every example and filter in it.
 - Search is `api_search`: the website's own search, newest first, with companies' own posts and left-out companies never found. `api_count` is written from the same text, so the two can't disagree.
 - The jobs are read first and paid for last, so a hiccup in between costs nobody a credit.
@@ -153,12 +181,25 @@ About part 3 (`supabase/migrations/069_data_api.sql`, `src/lib/dataApi/`, `src/a
 
 About part 4 (`supabase/migrations/070_data_orders.sql`):
 - Credits are bought at `/data/account/credits`, on Stripe's own payment page. `start_data_order` saves the order with today's price first, and `record_data_payment` adds the credits when Stripe says it was paid. A different amount adds nothing and is written to the log for someone to look at.
-- Two switches decide who can buy. `app_settings.data_sales` (Admin → Jobs API → Selling credits) opens it to everyone with an account. While it's off, only Ocelot's admins can buy, so a first real purchase can be tried before customers see it. The pricing page offers packs once both `data_open` and `data_sales` are on.
-- Refund from Admin → Jobs API and never from Stripe's own page, because the button takes the unused credits back first. If Stripe doesn't answer, the order waits on "refunding" and the same button tries again.
+- Two switches decide who can buy. `app_settings.data_sales` (Admin → API → Selling credits) opens it to everyone with an account. While it's off, only Ocelot's admins can buy, so a first real purchase can be tried before customers see it. The pricing page offers packs once both `data_open` and `data_sales` are on.
+- Refund from Admin → API and never from Stripe's own page, because the button takes the unused credits back first. If Stripe doesn't answer, the order waits on "refunding" and the same button tries again.
 - An order stays when its account is deleted, with the account's name, because payments have to be kept for the books.
 - The account page shows 30 days of use by day.
 - An email goes out when under a fifth of the credits are left, and again only after new ones arrive. People can turn it off in Settings.
 - `tests/e2e/packs.cjs` buys, uses and refunds packs against a stand-in for Stripe.
+
+About part 5 (`supabase/migrations/071_company_data.sql`, `src/lib/terms.ts`, `src/lib/dataApi/company.ts`):
+- `src/lib/terms.ts` is the one list of what Ocelot looks for: 301 tools, 71 topics and 6 signals. Customers use the ids, so an id never changes. To add one, add a line there. The next hourly run looks for it, and it's in `/v1/lists` right away.
+- The hourly run looks for each term in every live job about once a day (`src/lib/ats/terms.ts`), and saves per company: how many open jobs name it, in which areas, since when, and the newest one as proof. It goes first in the run and stops after 4 minutes, so the job boards keep their time.
+- When no live job names a tool any more, the row stays with the last day it was seen. Searches for the tool stop finding the company, and `without_tools` still counts it.
+- The job filters in a company search describe one open job. Newest matching job first, with the same `next` as jobs.
+- A tool doesn't count for the company that makes it: every Datadog post says Datadog.
+- Jobs whose company couldn't be read are filed under the job board's own name ("Greenhouse"). Those are never found or sold as a company.
+- `api_take_companies` charges 3 credits a company, in one step with the same lock as `api_take`.
+- Each job answer has the tools and topics in its own text too, at no extra cost.
+- `quote` is the sentence that names the tool, with emails and phone numbers taken out. It follows the same switch as the job text. A company search shows it for the first 5 terms asked for, and `GET /v1/companies/{id}` shows it for all of them.
+- What it can't do: a post that says "HubSpot or similar" counts as naming HubSpot, which is why the sentence is there. Recruiting agencies name their clients' tools. Two tools joined by a slash ("Salesforce/HubSpot") are missed by the word search. "Without" means nobody saw it, which isn't proof. History starts on the day this goes live, going back to the oldest live job (20 November 2026).
+- Left out on purpose: how many new jobs a company opened in the last month. Ocelot added most boards in one go, so the numbers would look like growth that didn't happen.
 
 Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a page, without the time to send them):
 
@@ -170,6 +211,10 @@ Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a 
 | A word in most jobs ("experience") | 0.48 s |
 | Counting: a country, a tool, a word in most jobs | 0.24 s, 0.07 s, 0.44 s |
 | The website's first page while 3 of the slowest API searches run non-stop | 0.15 s (0.04 s when quiet) |
+| Companies: any filter, 100 a page | 0.13 to 0.87 s |
+| Counting companies | 0.40 to 0.64 s |
+| Everything about 100 companies, with about 45 terms each | 0.63 s |
+| The daily look for all 378 tools, topics and signals | 136 s in total, 7.5 s for the slowest |
 
 ## Tests
 
@@ -199,6 +244,7 @@ It runs on the server and database Ocelot already has. The only new cost is Stri
 |---|---:|---:|
 | New container, database space, emails | $0 | $0 |
 | Stripe fees: 2.9% + 30¢, plus 1.5% for cards from outside the US, half of them (check) | about $12 on $295 of sales (5 at $59) | about $269 on $6,950 of sales (50 at $139) |
+| Company data: space in the same database, a few minutes of its time each day | $0 | $0 |
 | **Milestone 16 adds** | **about $12** | **about $269** |
 | **Ocelot in total** | **about $42** | **about $594** |
 

@@ -28,10 +28,10 @@ Where it stands (1 December 2026): the account's details are in, and the live we
 5. To do: Settings → Customer emails → turn on receipts for successful payments.
 6. To do: turn payments on in Admin → Billing. Buy one Standard listing ($49) with a real card, check the job goes to review and the receipt arrives, then refund it from Admin → Billing.
 
-The same webhook and secrets also take payments for jobs API credits, so there's nothing more to set up at Stripe for those. Once steps 1 to 5 are done:
+The same webhook and secrets also take payments for API credits, so there's nothing more to set up at Stripe for those. Once steps 1 to 5 are done:
 
-7. To do: buy a 2,000 credit pack yourself at `/data/account/credits` (admins can buy before anyone else), check the credits and the receipt arrive, then refund it from Admin → Jobs API.
-8. To do: when the API terms are ready, turn on Admin → Jobs API → Selling credits.
+7. To do: buy a 2,000 credit pack yourself at `/data/account/credits` (admins can buy before anyone else), check the credits and the receipt arrive, then refund it from Admin → API.
+8. To do: when the API terms are ready, turn on Admin → API → Selling credits.
 
 To try it first without real money, use test mode: its own API key and its own webhook (step 3), then card 4242 4242 4242 4242.
 

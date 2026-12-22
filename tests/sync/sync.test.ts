@@ -274,3 +274,16 @@ test("a job that moved out of Ocelot's countries closes without a closing date",
   assert.equal(count("status = 'closed'"), 1);
   assert.equal(dates(), "1 - -, 2 - -", "the employer is still hiring for it");
 });
+
+test("the hourly run finds the tools and signals in a board's jobs, once a day", async () => {
+  const { runTerms } = await import("../../src/lib/ats/terms.ts");
+  const { TERMS } = await import("../../src/lib/terms.ts");
+  use("greenhouse", "acme");
+  items = [job(1, { title: "Salesforce Administrator" }), job(2, { title: "Sales Director" })];
+  await run();
+  sql("insert into private.term_runs (kind, term, words, companies, done_at) values ('tool', 'not_on_the_list', '{x}', 0, now())");
+  assert.equal(await runTerms(), TERMS.length, "every term has its turn");
+  assert.equal(sql("select string_agg(t.kind || ' ' || t.term || ' ' || t.open_jobs, ', ' order by t.kind, t.term) from private.company_terms t join orgs o on o.id = t.org_id where o.slug = 'acme'"), "signal new_leader 1, tool salesforce 1");
+  assert.equal(sql("select count(*) from private.term_runs where term = 'not_on_the_list'"), "0", "a term that left the list is forgotten");
+  assert.equal(await runTerms(), 0, "an hour later there's nothing to do");
+});

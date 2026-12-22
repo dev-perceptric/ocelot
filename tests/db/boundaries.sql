@@ -2145,5 +2145,111 @@ select pg_temp.expect((select status = 'paid' from data_orders where id = :'o7')
 select pg_temp.expect(begin_data_refund(:'o7') = 'pi_d7', 'and can be refunded');
 update app_settings set data_sales = false;
 
+-- ---------- The API, part 5: company data (071_company_data.sql) ----------
+-- Four companies. Kiwi names Salesforce and HubSpot, Lark names Salesforce, Moss makes a tool and names it, Nest names none.
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-000000000093', 'kay@data.test', now());
+\set kay_id '00000000-0000-0000-0000-000000000093'
+insert into data_invites (email) values ('kay@data.test');
+select pg_temp.act(:'kay_id');
+select create_data_account('Kay Data') as kay \gset
+select pg_temp.fails($$select * from term_runs()$$, 'signed-in people can''t see when words were looked for');
+select pg_temp.fails($$select refresh_company_term('tool', 'x', '{x}')$$, 'or look for new ones');
+select pg_temp.fails($$select drop_company_terms('{}')$$, 'or clear them');
+select pg_temp.fails($$select * from api_company_search()$$, 'or search companies past the API');
+select pg_temp.fails($$select api_company_count()$$, 'or count them');
+select pg_temp.fails($$select * from api_company_facts('{}')$$, 'or read what was found');
+select pg_temp.fails(format($$select * from api_take_companies(%L, '{}')$$, :'kay'), 'or take companies');
+select pg_temp.fails($$select * from data_taken_companies$$, 'which companies were taken stays on the server');
+select pg_temp.fails($$select * from private.company_terms$$, 'and so does what was found');
+select pg_temp.act(null);
+select pg_temp.fails($$select * from api_company_facts('{}')$$, 'visitors can''t read it either');
+reset role;
+
+insert into orgs (id, name, slug, website) values
+  ('00000000-0000-0000-0000-0000000005a1', 'Kiwi Foods', 'kiwi-foods', 'https://kiwi.test'), ('00000000-0000-0000-0000-0000000005a2', 'Lark Homes', 'lark-homes', null),
+  ('00000000-0000-0000-0000-0000000005a3', 'Zorbix Inc', 'zorbix', null), ('00000000-0000-0000-0000-0000000005a4', 'Nest Farm', 'nest-farm', null),
+  ('00000000-0000-0000-0000-0000000005a5', 'Greenhouse', 'greenhouse-board', null);
+\set kiwi '00000000-0000-0000-0000-0000000005a1'
+\set lark '00000000-0000-0000-0000-0000000005a2'
+\set zorb '00000000-0000-0000-0000-0000000005a3'
+\set nest '00000000-0000-0000-0000-0000000005a4'
+\set green '00000000-0000-0000-0000-0000000005a5'
+create or replace function pg_temp.post(p_org uuid, p_slug text, p_text text, p_area text, p_level text, p_country text, p_days int, p_source text default 'ats') returns void language sql as $$
+  insert into jobs (org_id, slug, title, description, status, source, external_id, apply_method, apply_url, source_url, published_at, eligible_countries, category, seniority, workplace)
+  values (p_org, p_slug, 'Quokka ' || p_slug, p_text, 'published', p_source, case when p_source = 'ats' then p_slug end, 'external', 'https://x.test', 'https://x.test/' || p_slug, now() - make_interval(days => p_days), array[p_country], p_area, p_level, 'remote')
+$$;
+select pg_temp.post(:'kiwi', 'ki-1', 'You run Zorbix and Plimsol One every day.', 'sales', 'director', 'CA', 5);
+select pg_temp.post(:'kiwi', 'ki-2', 'Zorbix reports for the whole team.', 'marketing', 'mid', 'US', 9);
+select pg_temp.post(:'lark', 'la-1', 'Zorbix experience is nice to have.', 'sales', 'mid', 'US', 2);
+select pg_temp.post(:'zorb', 'zo-1', 'Join Zorbix and build Zorbix.', 'engineering', 'mid', 'CA', 1);
+select pg_temp.post(:'nest', 'ne-1', 'No tools here. Zorbix de bord is French for a dashboard.', 'operations', 'mid', 'CA', 3);
+select pg_temp.post(:'green', 'gr-1', 'Zorbix again.', 'sales', 'mid', 'CA', 1);
+select pg_temp.post(:'nest', 'ne-own', 'Plimsol One, on a post made on Ocelot.', 'sales', 'mid', 'CA', 1, 'employer');
+
+select pg_temp.expect(refresh_company_term('tool', 'zorbix', '{Zorbix}', '{zorbix de}') = 3, 'a tool is found in every company that names it, but not in its maker''s own posts or a post with the other meaning');
+select pg_temp.expect(refresh_company_term('tool', 'plimsol', '{"Plimsol One", "Plimsol 1"}') = 1, 'two words count only next to each other, and never from a post made on Ocelot');
+select pg_temp.expect((select open_jobs = 2 and areas = '{marketing,sales}' and first_seen::date = (now() - interval '9 days')::date and last_seen > now() - interval '1 minute' and job_id = (select id from jobs where slug = 'ki-1')
+  from private.company_terms where term = 'zorbix' and org_id = :'kiwi'), 'with how many posts, which teams, since when, and the newest one as proof');
+select pg_temp.fails($$select refresh_company_term('tool', 'nothing', '{}')$$, 'a tool needs words');
+select pg_temp.fails($$select refresh_company_term('tool', 'nothing', '{"!!"}')$$, 'real ones');
+select refresh_company_term('signal', 'new_leader', '{}'), refresh_company_term('signal', 'growing_team', '{}');
+select pg_temp.expect((select areas = '{sales}' and open_jobs = 1 from private.company_terms where term = 'new_leader' and org_id = :'kiwi'), 'a director''s job is a new leader');
+select pg_temp.expect(not exists (select 1 from private.company_terms where term = 'growing_team' and org_id in (:'kiwi', :'lark')), 'two jobs aren''t a growing team');
+select pg_temp.post(:'lark', 'la-g' || g, 'Come and help.', 'sales', 'mid', 'US', 4) from generate_series(1, 9) g;
+select refresh_company_term('signal', 'growing_team', '{}');
+select pg_temp.expect((select areas = '{sales}' and open_jobs = 10 from private.company_terms where term = 'growing_team' and org_id = :'lark'), 'ten in one area are');
+
+-- Finding them.
+create or replace function pg_temp.names(p uuid[]) returns text language sql as $$ select string_agg(left(o.name, 4), ' ' order by x.n) from unnest(p) with ordinality x(id, n) join orgs o on o.id = x.id $$;
+select pg_temp.expect((select pg_temp.names(array_agg(id order by newest desc)) = 'Lark Kiwi' from api_company_search(p_tools => '{zorbix}')), 'companies that name a tool, newest job first');
+select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Kiwi' from api_company_search(p_all_tools => '{zorbix,plimsol}')), 'or every one of several');
+select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Lark' from api_company_search(p_tools => '{zorbix}', p_without_tools => '{plimsol}')), 'or one without another');
+select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Kiwi' and min(matching_jobs) = 1 from api_company_search(p_tools => '{zorbix}', p_countries => '{CA}', p_levels => '{director}')), 'the job filters describe one open job');
+select pg_temp.expect((select count(*) = 0 from api_company_search(p_tools => '{zorbix}', p_countries => '{US}', p_levels => '{director}')), 'so a US job and a director''s job in Canada don''t add up to one');
+select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Lark' from api_company_search(p_signals => '{growing_team}', p_words => 'quokka')), 'by signal, with words');
+select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Lark' from api_company_search(p_tools => '{zorbix}', p_named_after => now() - interval '7 days')), 'or only when the tool is new to the company');
+select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Lark' from api_company_search(p_tools => '{zorbix}', p_min_open_jobs => 5)) and (select pg_temp.names(array_agg(id)) = 'Kiwi' from api_company_search(p_tools => '{zorbix}', p_max_open_jobs => 5)), 'by how many jobs are open');
+select pg_temp.expect((select count(*) from api_company_search(p_words => 'quokka')) = 4 and not exists (select 1 from api_company_search(p_words => 'quokka') where id = :'green'), 'jobs filed under a job board''s own name never sell a company');
+select pg_temp.expect(api_company_count(p_words => 'quokka') = 4 and api_company_count(p_tools => '{zorbix}') = 2 and api_company_count(p_tools => '{zorbix}', p_countries => '{CA}') = 1, 'counting gives the same numbers');
+select newest as at1, id as id1 from api_company_search(p_words => 'quokka', p_limit => 2) order by newest limit 1 \gset
+select pg_temp.expect((select count(distinct id) = 4 from (select id from api_company_search(p_words => 'quokka', p_limit => 2) union all select id from api_company_search(p_words => 'quokka', p_limit => 2, p_at => :'at1', p_id => :'id1')) t), 'pages don''t repeat or skip anyone');
+
+-- What's sent about one.
+select pg_temp.expect((select open_jobs = 2 and areas @> '[{"id":"sales","open_jobs":1}]' and countries @> '[{"id":"US","open_jobs":1}]' and jsonb_array_length(terms) = 3
+  and terms @> '[{"kind":"tool","term":"zorbix","open_jobs":2,"job":{"title":"Quokka ki-1"}}]' from api_company_facts(array[:'kiwi'::uuid])), 'a company has its jobs by area and country, and everything found with proof');
+select pg_temp.expect((select open_jobs = 1 from api_company_facts(array[:'nest'::uuid])), 'a post made on Ocelot isn''t counted');
+
+-- Paying: 3 credits a company, once in 90 days, from the same balance as jobs.
+select pg_temp.expect((select ok and fresh = 2 and charged = 6 and left_now = 244 and cardinality(companies) = 2 from api_take_companies(:'kay', array[:'kiwi', :'lark']::uuid[])), 'two companies cost 6 credits');
+select pg_temp.expect((select ok and charged = 3 and left_now = 241 and cardinality(companies) = 2 from api_take_companies(:'kay', array[:'kiwi', :'nest']::uuid[])), 'only the new one counts after that');
+select pg_temp.expect((select ok and charged = 0 and cardinality(companies) = 1 from api_take_companies(:'kay', array[:'kiwi', :'kiwi']::uuid[])), 'the same one again is free');
+select pg_temp.expect((select ok and companies = '{}' and charged = 0 from api_take_companies(:'kay', array[:'green']::uuid[])), 'a job board''s own name isn''t for sale');
+select pg_temp.expect((select companies = 5 and credits = 9 and jobs = 0 from data_usage where account_id = :'kay'), 'the use by day counts them');
+select pg_temp.expect((select ok and charged = 1 and left_now = 240 from api_take(:'kay', array[(select id from jobs where slug = 'ki-1')])), 'a company doesn''t include its jobs, which cost a credit each');
+update data_taken_companies set taken_at = now() - interval '91 days' where org_id = :'kiwi';
+select pg_temp.expect((select charged = 3 from api_take_companies(:'kay', array[:'kiwi']::uuid[])), 'after 90 days it counts again');
+update data_credits set used = amount - 2 where account_id = :'kay';
+select pg_temp.expect((select not ok and reason = 'not_enough_credits' and fresh = 1 and charged = 0 and left_now = 2 and companies = '{}' from api_take_companies(:'kay', array[:'kiwi', :'zorb']::uuid[])), '2 credits don''t buy a company, and nothing is sent');
+select pg_temp.expect((select ok and charged = 0 and cardinality(companies) = 1 from api_take_companies(:'kay', array[:'kiwi']::uuid[])), 'the ones Kay has still come');
+insert into data_hidden_orgs (org_id, note) values (:'kiwi', 'asked');
+select pg_temp.expect((select companies = '{}' from api_take_companies(:'kay', array[:'kiwi']::uuid[])) and (select count(*) = 1 from api_company_search(p_tools => '{zorbix}')), 'a company that asked to be left out is neither found nor sent');
+delete from data_hidden_orgs where org_id = :'kiwi';
+update orgs set suspended_at = now() where id = :'lark';
+select pg_temp.expect((select companies = '{}' from api_take_companies(:'kay', array[:'lark']::uuid[])) and (select pg_temp.names(array_agg(id)) = 'Kiwi' from api_company_search(p_tools => '{zorbix}')), 'nor a suspended one');
+update orgs set suspended_at = null where id = :'lark';
+update data_accounts set suspended_at = now() where id = :'kay';
+select pg_temp.expect((select not ok and reason = 'suspended' from api_take_companies(:'kay', array[:'kiwi']::uuid[])), 'a suspended account gets no companies');
+
+-- When the posts are gone, what they said stays with its last date, and nobody finds the company by it any more.
+update jobs set status = 'closed', closed_at = now() where slug = 'la-1';
+update private.company_terms set last_seen = now() - interval '1 day' where org_id = :'lark' and term = 'zorbix';
+select refresh_company_term('tool', 'zorbix', '{Zorbix}', '{zorbix de}');
+select pg_temp.expect((select open_jobs = 0 and last_seen < now() - interval '23 hours' from private.company_terms where org_id = :'lark' and term = 'zorbix'), 'a tool no live post names keeps the day it was last named');
+select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Kiwi' from api_company_search(p_tools => '{zorbix}')) and not exists (select 1 from api_company_search(p_words => 'quokka', p_without_tools => '{zorbix}') where id = :'lark'), 'search needs a live one, and "without" remembers it');
+select pg_temp.expect((select terms @> '[{"term":"zorbix","open_jobs":0,"job":{"title":"Quokka la-1"}}]' from api_company_facts(array[:'lark'::uuid])), 'the company still shows it');
+select drop_company_terms('{"tool zorbix","signal new_leader","signal growing_team"}');
+select pg_temp.expect(not exists (select 1 from private.company_terms where term = 'plimsol') and exists (select 1 from private.company_terms where term = 'zorbix') and (select count(*) = 3 from term_runs()), 'a tool taken off the list is forgotten');
+delete from auth.users where id = :'kay_id';
+
 select set_payments(false);
 \echo 'All boundary tests passed.'

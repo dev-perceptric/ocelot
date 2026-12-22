@@ -73,10 +73,10 @@ export const SOLUTIONS: Solution[] = [
   },
   {
     slug: "build-into-your-product", group: "use", name: "Build it into your product", line: "Hiring data under your brand",
-    title: ["Put live hiring data", "inside your product"], about: "Show live jobs inside your own software with the Ocelot API, which is open to a few testers. Tools and buying signals are planned.",
-    lede: "Your customers want to know what other companies are doing. Our API lets your software ask Ocelot for live jobs and show them as part of your app. A few testers are using it now, and we plan to add tools and topics later.",
+    title: ["Put live hiring data", "inside your product"], about: "Show live jobs, company tech stacks and buying signals inside your own software with the Ocelot API, which is open to a few testers.",
+    lede: "Your customers want to know what other companies are doing. Our API lets your software ask Ocelot for live jobs, and for companies by the tools and topics in their job posts, so you can show both as part of your app. A few testers are using it now.",
     photo: "engineering", alt: "A woman writing code at a desk with two screens", panel: "api",
-    panelTitle: "From a job post to your screen", panelText: "This is how a real post from DataGrail could look inside another product. The code uses the API's own field names, so you can see what your software would work with. Tools and topics are planned for later.",
+    panelTitle: "From a job post to your screen", panelText: "This is how a real post from DataGrail could look inside another product. The code uses the API's own field names, so you can see what your software would work with. Tools and topics come from the company search.",
     steps: [
       ["Tell us what you're building", "The more we know about your product, the better we can shape the API around it."],
       ["Try the data on this site", "The lookups here show the kind of data the API would return, so you can check the quality before you write any code."],
@@ -140,7 +140,7 @@ export const SOLUTIONS: Solution[] = [
       ["sustainability", "People who care about climate work look for boards that gather it."],
     ],
     faq: [
-      ["Can I get a feed of jobs today?", "Not yet. A feed is planned as part of the API and datasets. If you'd use it, please ask for early access and tell us your topic."],
+      ["Can I get a feed of jobs today?", "A few testers can, through our API: their website asks for new jobs on a topic each day. If you'd use it, please ask for early access and tell us your topic."],
       ["What happens when a job closes?", "Ocelot removes it once the company takes it down. Any feed we build would pass that on, so your readers don't apply to closed jobs."],
       ["Isn't Ocelot a job board too?", "Yes, and it will stay one. Small boards with a clear focus reach people that a big general board can miss, so there's room for both."],
     ],
@@ -151,7 +151,7 @@ export const SOLUTIONS: Solution[] = [
     title: ["Give your users a", "reason to reach out"], about: "Add hiring and tool data to sales software, so users see which companies to contact and why, with a source for each fact.",
     lede: "Most sales tools can tell people who a company is. Hiring data adds what the company is doing this week, which helps your users pick the right moment.",
     photo: "software", alt: "A woman smiling at her desk in front of two screens", panel: "api",
-    panelTitle: "What your users could see", panelText: "One real job post, turned into details that a salesperson can use. The API is still planned, so this is a preview.",
+    panelTitle: "What your users could see", panelText: "One real job post, turned into details that a salesperson can use. A few testers are using the API now, and this shows how your software could use it.",
     steps: [
       ["Pick one moment that matters", "A new sales leader or a new tool is easy for users to understand. Starting with one keeps your first version simple."],
       ["Show the proof next to it", "Add the sentence from the job post, so your users know what to say when they write."],
