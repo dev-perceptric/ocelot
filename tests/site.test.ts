@@ -103,7 +103,7 @@ test("every job board system is known as one, so its address is never taken for 
     const host = new URL(boardHome(p, board)!).hostname;
     assert.ok(isAtsHost(host), `${p}: ${host}`);
   }
-  for (const h of ["ats.rippling.com", "www.jobvite.com", "acme.jobs.personio.com", "dashboard.careerpuck.com", "app.jazz.co", "acme.bamboohr.com"]) assert.ok(isAtsHost(h), h);
+  for (const h of ["ats.rippling.com", "www.jobvite.com", "acme.jobs.personio.com", "dashboard.careerpuck.com", "app.jazz.co", "acme.bamboohr.com", "www.greenhouse.com"]) assert.ok(isAtsHost(h), h);
   assert.deepEqual(siteFromLinks(["https://ats.rippling.com/acme/jobs/1", "https://careers.acme.com/1"]), ["https://acme.com"]);
 });
 
