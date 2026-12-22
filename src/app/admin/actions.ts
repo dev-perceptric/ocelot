@@ -296,3 +296,45 @@ export async function lookForCompany(name: string): Promise<Result> {
   await audit(user.id, "board.look_for", { table: "board_candidates", id: null }, { name: clean, slug });
   return done(["/admin/sources"]);
 }
+
+// ---------- Jobs API (docs/m16-jobs-api.md) ----------
+
+export async function giveDataCredits(accountId: string, typed: string): Promise<Result> {
+  const { user } = await requireAdmin();
+  const amount = Number(typed.replace(/[,\s]/g, ""));
+  if (!Number.isInteger(amount) || amount < 1 || amount > 200_000) return { ok: false, message: "Give between 1 and 200,000 credits." };
+  const { error } = await createAdmin().rpc("grant_data_credits", { p_account: accountId, p_amount: amount, p_months: 12, p_admin: user.id });
+  if (error) return { ok: false, message: error.message };
+  await audit(user.id, "data.credits", { table: "data_accounts", id: accountId }, { amount });
+  return done(["/admin/data"]);
+}
+
+// With a reason: suspends. Without: lifts it.
+export async function suspendDataAccount(accountId: string, reason: string | null): Promise<Result> {
+  const { user } = await requireAdmin();
+  if (reason !== null && !reason.trim()) return { ok: false, message: "Give a reason." };
+  const { error } = await createAdmin().from("data_accounts")
+    .update({ suspended_at: reason ? new Date().toISOString() : null, suspended_reason: reason?.trim() ?? null }).eq("id", accountId);
+  if (error) return { ok: false, message: error.message };
+  await audit(user.id, reason ? "data.suspend" : "data.unsuspend", { table: "data_accounts", id: accountId }, reason ? { reason: reason.trim() } : {});
+  return done(["/admin/data"]);
+}
+
+// A company asked for its jobs to be left out of the API. They stay on the website.
+export async function hideFromApi(orgId: string, note: string): Promise<Result> {
+  const { user } = await requireAdmin();
+  const clean = note.trim().slice(0, 500);
+  if (!clean) return { ok: false, message: "Say who asked." };
+  const { error } = await createAdmin().from("data_hidden_orgs").upsert({ org_id: orgId, note: clean, created_by: user.id });
+  if (error) return { ok: false, message: error.message };
+  await audit(user.id, "company.api_hide", { table: "orgs", id: orgId }, { note: clean });
+  return done([`/admin/companies/${orgId}`, "/admin/data"]);
+}
+
+export async function showInApi(orgId: string): Promise<Result> {
+  const { user } = await requireAdmin();
+  const { error } = await createAdmin().from("data_hidden_orgs").delete().eq("org_id", orgId);
+  if (error) return { ok: false, message: error.message };
+  await audit(user.id, "company.api_show", { table: "orgs", id: orgId });
+  return done([`/admin/companies/${orgId}`, "/admin/data"]);
+}

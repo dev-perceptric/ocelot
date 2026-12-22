@@ -6,7 +6,7 @@ import { SIZE_LABEL } from "@/lib/company";
 import { placeName } from "@/lib/places";
 import { createAdmin } from "@/lib/supabase/server";
 import { CompanyLogo, Table, Tag, Td, Th } from "@/components/ui";
-import { CompanyActions, GrantCredits } from "../../AdminButtons";
+import { CompanyActions, GrantCredits, LeaveOut } from "../../AdminButtons";
 import { PACKAGE_LABEL } from "@/lib/packages";
 import { day, when } from "../../format";
 
@@ -19,11 +19,12 @@ export default async function Company({ params }: { params: Promise<{ id: string
   const db = createAdmin();
   const { data: org } = await db.from("orgs").select("*, agency:agencies(id, name)").eq("id", id).maybeSingle();
   if (!org) notFound();
-  const [{ data: members }, { data: jobs }, { data: log }, { data: credits }] = await Promise.all([
+  const [{ data: members }, { data: jobs }, { data: log }, { data: credits }, { data: hidden }] = await Promise.all([
     db.from("org_members").select("role, created_at, user_id, profile:profiles(full_name, email)").eq("org_id", id).order("created_at"),
     db.from("jobs").select("id, title, status, published_at").eq("org_id", id).order("created_at", { ascending: false }),
     db.from("audit_events").select("*").eq("target_table", "orgs").eq("target_id", id).order("created_at", { ascending: false }).limit(20),
     db.from("entitlements").select("package").eq("org_id", id).is("job_id", null),
+    db.from("data_hidden_orgs").select("note, created_at").eq("org_id", id).maybeSingle(),
   ]);
   const free = new Map<string, number>();
   for (const c of credits ?? []) free.set(c.package, (free.get(c.package) ?? 0) + 1);
@@ -58,6 +59,12 @@ export default async function Company({ params }: { params: Promise<{ id: string
         <h2 className="text-card font-bold">Listing credits</h2>
         <p className="mt-2 text-body">{free.size ? [...free].map(([k, n]) => `${n} ${PACKAGE_LABEL[k] ?? k}`).join(", ") : "None left"}</p>
         <div className="mt-3"><GrantCredits orgId={org.id} name={org.name} /></div>
+      </section>
+
+      <section>
+        <h2 className="text-card font-bold">Jobs API</h2>
+        <p className="mt-2 text-body">{hidden ? `Left out since ${day(hidden.created_at)}: ${hidden.note}` : "Jobs read from its job board are sent through the API."}</p>
+        <div className="mt-3"><LeaveOut id={org.id} name={org.name} hidden={Boolean(hidden)} /></div>
       </section>
 
       <section>

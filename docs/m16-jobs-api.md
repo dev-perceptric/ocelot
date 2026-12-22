@@ -2,7 +2,7 @@
 
 Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
 
-**Status: approved on 22 December 2026. Part 1 (dates) is built; the rest is still a plan.**
+**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is built. The API itself doesn't answer calls yet.**
 
 ## Who it's for
 
@@ -119,12 +119,23 @@ Each part is tested and can go live by itself.
 About part 1:
 - 15 of the 16 systems give a posting date (all but Pinpoint). Lever, Personio and Rippling give the day the post was made, which is usually the same day. Where there's none, `posted_at` is empty and `first_seen_at` is still there.
 - The first date Ocelot saves stays, because some boards move the date to make an old job look new. A job that closed and came back gets its new date.
+- A job Ocelot already had never gets a date later than the day it was first seen. The first live run showed this happens: a job seen on 2 December said it was posted on 15 December (`067_posted_by.sql`).
 - Jobs already saved get their posting date the next time they're read: about a day for boards that come as one feed, and up to two weeks for boards where each job has its own page, since those pages are only reopened every two weeks.
 - Jobs closed before part 1 went live have an empty closing date, because a guess would break the promise. Ocelot's records start on 20 November 2026.
 - A closing date is when Ocelot noticed. Most boards are read once a day, so it can be about a day late, or later when a board couldn't be read for a while.
 - The closing date stays empty when the employer didn't close the job: its board was removed from Ocelot, it moved to a country Ocelot doesn't cover, or its board couldn't be read for 30 days.
 - A job that opens again loses its closing date.
 - Dates live in `jobs.posted_at` and `jobs.closed_at` (`supabase/migrations/066_job_dates.sql`). Nothing on the site shows them yet.
+
+About part 2 (`supabase/migrations/068_data_accounts.sql`):
+- `/data/account` is where a customer names their account, makes and switches off keys, and sees their credits. It isn't linked from the site yet, and until the API opens (`app_settings.data_open`) only Ocelot's admins can make an account there.
+- The database makes each key and returns it once. A key that's switched off stays off.
+- Free credits are added the first time they're looked for each month (in UTC), so nothing has to run on the 1st.
+- `api_take` pays for a page of jobs in one step, all or nothing. It only accepts jobs read from employers' boards, and leaves out suspended companies and those that asked to be left out.
+- A company that asks can be left out of the API on its page in Admin. Its jobs stay on the website.
+- Admin → Jobs API lists the accounts, with a button to give credits and one to suspend.
+- Deleting a login deletes its data account, with any credits left. Part 4 has to say so before someone with bought credits does that.
+- `tests/db/race.sh` holds one call open while a second one arrives, to prove the same credit can't be spent twice.
 
 ## Tests
 
@@ -137,11 +148,12 @@ About part 1:
 
 | Needed | Who | Why |
 |---|---|---|
-| A lawyer's view on selling job text, and on personal details inside it | The owner | Employers own the words in their posts. Titles, places, dates and links are likely safer than full text. The description switch covers either answer |
-| API terms: what buyers may do, no reselling the raw list, refunds, tax | The owner and a lawyer, from a draft | The site's terms cover job seekers and employers only (`docs/legal.md`) |
+| API terms: what buyers may do, no reselling the raw list, refunds, tax | The owner, from a draft | The site's terms cover job seekers and employers only (`docs/legal.md`) |
 | The code and the app images made private | Both | The list of about 44,600 boards is public. The server's updater can already use a GitHub token, so this is a token and an image login on the server, tested before the switch |
 | `api.joinocelot.com` in the domain settings | The owner | One record that points at the server |
 | `hello@joinocelot.com` reaching a real inbox (check) | The owner | Customers will write there |
+
+Later, once real money comes in, before a big contract, or right away if a company sends a legal letter: a short call with a lawyer about selling job text and personal details inside it. Employers own the words in their posts, so full text carries more risk than titles, places, dates and links. Until then, these keep the risk down: emails and phone numbers taken out of the text, a link back to every original post, a way for companies to be left out, and the description switch.
 
 ## Running cost
 

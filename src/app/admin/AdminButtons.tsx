@@ -44,6 +44,39 @@ export function CompanyActions({ id, name, verified, trusted, suspended }: { id:
   );
 }
 
+// Leaves a company out of the jobs API when it asks, and puts it back.
+export function LeaveOut({ id, name, hidden }: { id: string; name: string; hidden: boolean }) {
+  return hidden ? (
+    <Act label="Put back in the API" okText="Back in the API" run={async () =>
+      (await askConfirm({ title: `Send ${name}'s jobs through the API again?`, confirm: "Put back" })) ? A.showInApi(id) : null} />
+  ) : (
+    <Act label="Leave out of the API" okText="Left out of the API" run={async () => {
+      const note = await askText({ title: `Leave ${name} out of the API`, label: "Who asked, and how?", confirm: "Leave out" });
+      return note ? A.hideFromApi(id, note) : null;
+    }} />
+  );
+}
+
+export function DataAccountActions({ id, name, suspended }: { id: string; name: string; suspended: boolean }) {
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      <Act label="Give credits" okText="Credits added" run={async () => {
+        const n = await askText({ title: `Give credits to ${name}`, label: "How many? They last 12 months.", initial: "1000", confirm: "Give credits" });
+        return n ? A.giveDataCredits(id, n) : null;
+      }} />
+      {suspended ? (
+        <Act label="Lift suspension" okText="Suspension lifted" run={async () =>
+          (await askConfirm({ title: `Lift the suspension on ${name}?`, body: "Its keys work again.", confirm: "Lift suspension" })) ? A.suspendDataAccount(id, null) : null} />
+      ) : (
+        <Act label="Suspend" variant="danger" okText="Account suspended" run={async () => {
+          const reason = await askText({ title: `Suspend ${name}`, label: "Reason (kept in the audit log)", confirm: "Suspend account" });
+          return reason ? A.suspendDataAccount(id, reason) : null;
+        }} />
+      )}
+    </div>
+  );
+}
+
 export function PersonActions({ id, email, banned }: { id: string; email: string; banned: boolean }) {
   return banned ? (
     <Act label="Lift suspension" okText="They can sign in again" run={async () =>

@@ -14,3 +14,4 @@ for f in supabase/migrations/*.sql; do
   psql "$URL" -qX -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "FAILED: $f"; exit 1; }
 done
 psql "$URL" -qX -v ON_ERROR_STOP=1 -o /dev/null -f tests/db/boundaries.sql
+bash tests/db/race.sh "$URL"

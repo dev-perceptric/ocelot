@@ -93,14 +93,14 @@ isOneToOne: false
                   ]
                 },"app_settings": {
                   Row: {
-                    "id": boolean,"last_cron_at": string | null,"last_cron_result": string | null,"max_imported_jobs": number,"payments_on": boolean,"resume_check_daily_limit": number,"resume_check_monthly_usd": number,"shown_checked_at": string | null,"updated_at": string
+                    "data_open": boolean,"id": boolean,"last_cron_at": string | null,"last_cron_result": string | null,"max_imported_jobs": number,"payments_on": boolean,"resume_check_daily_limit": number,"resume_check_monthly_usd": number,"shown_checked_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
+                    "data_open"?: boolean,"id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
+                    "data_open"?: boolean,"id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -270,6 +270,120 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"data_accounts": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"owner_id": string,"suspended_at": string | null,"suspended_reason": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"owner_id": string,"suspended_at"?: string | null,"suspended_reason"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"owner_id"?: string,"suspended_at"?: string | null,"suspended_reason"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"data_credits": {
+                  Row: {
+                    "account_id": string,"amount": number,"created_at": string,"expires_at": string,"granted_by": string | null,"id": string,"kind": string,"month": string | null,"used": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"amount": number,"created_at"?: string,"expires_at": string,"granted_by"?: string | null,"id"?: string,"kind": string,"month"?: string | null,"used"?: number
+                  }
+                  Update: {
+                    "account_id"?: string,"amount"?: number,"created_at"?: string,"expires_at"?: string,"granted_by"?: string | null,"id"?: string,"kind"?: string,"month"?: string | null,"used"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "data_credits_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "data_accounts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"data_hidden_orgs": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"note": string,"org_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"note": string,"org_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"note"?: string,"org_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "data_hidden_orgs_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: true
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"data_keys": {
+                  Row: {
+                    "account_id": string,"created_at": string,"hash": string,"hint": string,"id": string,"last_used_at": string | null,"name": string,"revoked_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"created_at"?: string,"hash": string,"hint": string,"id"?: string,"last_used_at"?: string | null,"name": string,"revoked_at"?: string | null
+                  }
+                  Update: {
+                    "account_id"?: string,"created_at"?: string,"hash"?: string,"hint"?: string,"id"?: string,"last_used_at"?: string | null,"name"?: string,"revoked_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "data_keys_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "data_accounts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"data_taken": {
+                  Row: {
+                    "account_id": string,"job_id": string,"taken_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"job_id": string,"taken_at"?: string
+                  }
+                  Update: {
+                    "account_id"?: string,"job_id"?: string,"taken_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "data_taken_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "data_accounts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"data_usage": {
+                  Row: {
+                    "account_id": string,"credits": number,"day": string,"jobs": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"credits"?: number,"day": string,"jobs"?: number
+                  }
+                  Update: {
+                    "account_id"?: string,"credits"?: number,"day"?: string,"jobs"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "data_usage_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "data_accounts"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"documents": {
                   Row: {
@@ -1095,6 +1209,21 @@ isOneToOne: false
 "answer_agency_client_request":
 { Args: { "p_accept": boolean,"p_id": string }; Returns: undefined
                            },
+"api_balance":
+{ Args: { "p_account": string }; Returns: {
+              "free_left": number,"left_now": number,"next_end": string
+            }[]
+                           },
+"api_key_account":
+{ Args: { "p_hash": string }; Returns: {
+              "account_id": string,"key_id": string,"suspended": boolean
+            }[]
+                           },
+"api_take":
+{ Args: { "p_account": string,"p_jobs": (string)[] }; Returns: {
+              "charged": number,"fresh": number,"jobs": (string)[],"left_now": number,"ok": boolean,"reason": string
+            }[]
+                           },
 "apply_to_job":
 { Args: { "p_answers"?: Json,"p_job": string,"p_note"?: string,"p_resume": string }; Returns: string
                            },
@@ -1154,11 +1283,22 @@ isOneToOne: false
 "create_agency_invite":
 { Args: { "p_agency": string,"p_email": string,"p_role"?: string }; Returns: string
                            },
+"create_data_account":
+{ Args: { "p_name": string }; Returns: string
+                           },
+"create_data_key":
+{ Args: { "p_name": string }; Returns: string
+                           },
 "create_invite":
 { Args: { "p_email": string,"p_org": string,"p_role"?: string }; Returns: string
                            },
 "create_org":
 { Args: { "p_name": string,"p_slug": string }; Returns: string
+                           },
+"data_balance":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "free_left": number,"left_now": number,"next_end": string
+            }[]
                            },
 "dearmor":
 { Args: { "": string }; Returns: string
@@ -1247,6 +1387,9 @@ isOneToOne: false
 "grant_credits":
 { Args: { "p_admin": string,"p_count": number,"p_org": string }; Returns: undefined
                            },
+"grant_data_credits":
+{ Args: { "p_account": string,"p_admin": string,"p_amount": number,"p_months": number }; Returns: undefined
+                           },
 "hiring_agencies":
 { Args: Record<PropertyKey, never>; Returns: {
               "jobs": number,"name": string,"slug": string
@@ -1317,6 +1460,9 @@ isOneToOne: false
 "org_trusted":
 { Args: { "p_org": string }; Returns: boolean
                            },
+"owns_data_account":
+{ Args: { "p_account": string }; Returns: boolean
+                           },
 "payments_on":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1355,6 +1501,9 @@ isOneToOne: false
                            },
 "revoke_agency_invite":
 { Args: { "p_id": string }; Returns: undefined
+                           },
+"revoke_data_key":
+{ Args: { "p_key": string }; Returns: undefined
                            },
 "revoke_invite":
 { Args: { "p_id": string }; Returns: undefined

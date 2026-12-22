@@ -4,7 +4,7 @@ import { readFilters } from "@/lib/search";
 import { seoPath } from "@/lib/seo";
 
 // Keeps the login fresh on every page, and sends signed-out people from private areas to /login.
-const PRIVATE = ["/app", "/employer", "/admin", "/welcome", "/invite"];
+const PRIVATE = ["/app", "/employer", "/admin", "/welcome", "/invite", "/data/account"];
 
 export async function proxy(request: NextRequest) {
   // One address for search engines: www.joinocelot.com goes to joinocelot.com.

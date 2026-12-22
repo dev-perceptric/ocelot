@@ -134,7 +134,8 @@ export function RadioCards({ name, legend, options, defaultValue, required }: {
 // Plain tables for member lists, admin lists and later the applicant list.
 export function Table({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto border border-border bg-surface rounded-[var(--radius-card)]">
+    // relative: hidden labels for screen readers stay inside it, so a wide table never widens the page on a phone.
+    <div className="relative overflow-x-auto border border-border bg-surface rounded-[var(--radius-card)]">
       <table className="w-full border-collapse text-left text-body" aria-label={label}>{children}</table>
     </div>
   );

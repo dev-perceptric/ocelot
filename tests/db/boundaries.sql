@@ -835,6 +835,8 @@ select save_posted_dates(array[:'d1', :'d2']::uuid[], array['2026-12-01', '2026-
 select pg_temp.expect((select array_agg(posted_at order by slug) = '{2026-12-01,2026-12-02}' from jobs where id in (:'d1', :'d2')), 'posting dates are saved together');
 select save_posted_dates(array[:'d1']::uuid[], array['2026-12-09']::date[]);
 select pg_temp.expect((select posted_at = '2026-12-01' from jobs where id = :'d1'), 'the first one stays');
+select save_posted_dates(array[:'d3']::uuid[], array[current_date + 1]::date[]);
+select pg_temp.expect((select posted_at = (published_at at time zone 'utc')::date from jobs where id = :'d3'), 'a job seen before its board says it was posted keeps the day it was seen');
 select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
 select pg_temp.fails(format($$select save_posted_dates(array[%L]::uuid[], array['2020-01-01']::date[])$$, :'d2'), 'companies cannot save posting dates');
 insert into jobs (org_id, slug, title, created_by, posted_at, closed_at) values (:'gamma', 'dates-own', 'Our own job', '00000000-0000-0000-0000-0000000000a2', '2020-01-01', '2020-01-02') returning id as own \gset
@@ -1818,6 +1820,123 @@ select pg_temp.fails($$update early_access set email = 'z@data.test'$$, 'or chan
 select pg_temp.fails($$delete from early_access$$, 'or delete it');
 reset role;
 select pg_temp.expect((select count(*) from early_access) = 1, 'early access rows are untouched');
+
+-- ---------- Milestone 16, part 2: data accounts, keys and credits ----------
+-- Dana and Eli buy job data. Dana's keys, credits and history are hers alone, and only the server spends credits.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-000000000071', 'dana@data.test', now()),
+  ('00000000-0000-0000-0000-000000000072', 'eli@data.test', now()),
+  ('00000000-0000-0000-0000-000000000073', 'finn@data.test', null);
+select pg_temp.act('00000000-0000-0000-0000-000000000071');
+select pg_temp.fails($$select create_data_account('Dana Data')$$, 'no data accounts until the API opens');
+reset role;
+update app_settings set data_open = true;
+select pg_temp.act(null);
+select pg_temp.fails($$select create_data_account('Nobody')$$, 'a data account needs a login');
+select pg_temp.act('00000000-0000-0000-0000-000000000073');
+select pg_temp.fails($$select create_data_account('Finn Data')$$, 'and a confirmed email, so free credits go to real people');
+select pg_temp.act('00000000-0000-0000-0000-000000000071');
+select pg_temp.fails($$select create_data_account('  ')$$, 'and a name');
+select create_data_account(' Dana Data ') as dana \gset
+select pg_temp.fails($$select create_data_account('Dana Two')$$, 'one data account per person');
+select pg_temp.expect((select name = 'Dana Data' from data_accounts where id = :'dana'), 'Dana sees her account');
+select create_data_key('Website') as dana_key \gset
+select pg_temp.expect(:'dana_key' ~ '^ocelot_live_[0-9a-f]{64}$', 'a new key is shown once');
+select id as dana_key_id from data_keys \gset
+select pg_temp.expect((select name = 'Website' and hint = right(:'dana_key', 4) and revoked_at is null from data_keys), 'after that Dana sees its name and last 4 characters');
+select pg_temp.fails($$select hash from data_keys$$, 'the stored fingerprint stays on the server');
+select pg_temp.expect((select left_now = 250 and free_left = 250 from data_balance()), 'every account starts with 250 free credits');
+select pg_temp.expect((select count(*) = 1 from data_balance(), data_credits), 'given once');
+select data_balance();
+select pg_temp.expect((select sum(amount) = 250 from data_credits), 'however often she looks');
+select pg_temp.act('00000000-0000-0000-0000-000000000072');
+select create_data_account('Eli Data') as eli \gset
+select create_data_key('Eli key') as eli_key \gset
+select left_now from data_balance();
+select pg_temp.expect((select count(*) from data_accounts) = 1 and (select count(*) from data_keys) = 1 and (select count(*) from data_credits) = 1, 'Eli sees only his own account, keys and credits');
+select pg_temp.fails(format($$select revoke_data_key(%L)$$, :'dana_key_id'), 'and cannot switch off Dana''s key');
+update data_accounts set name = 'Taken over' where id = :'dana';
+select pg_temp.fails($$update data_accounts set suspended_at = null$$, 'nobody lifts their own suspension');
+select pg_temp.fails($$update data_accounts set owner_id = '00000000-0000-0000-0000-000000000071'$$, 'or moves an account');
+select pg_temp.fails($$insert into data_accounts (name, owner_id) values ('X', auth.uid())$$, 'or adds one past the checks');
+select pg_temp.fails(format($$insert into data_credits (account_id, kind, amount, expires_at) values (%L, 'bought', 1000, now() + interval '1 year')$$, :'eli'), 'nobody writes their own credits');
+select pg_temp.fails($$update data_credits set used = 0$$, 'or resets what they used');
+select pg_temp.fails($$delete from data_credits$$, 'or deletes them');
+select pg_temp.fails(format($$insert into data_keys (account_id, name, hash, hint) values (%L, 'x', repeat('a', 64), 'aaaa')$$, :'eli'), 'or adds a key by hand');
+select pg_temp.fails($$update data_keys set revoked_at = null$$, 'or turns a key back on');
+select pg_temp.fails($$select * from data_taken$$, 'which jobs were taken stays on the server');
+select pg_temp.fails($$select * from data_hidden_orgs$$, 'and so do the companies that asked to be left out');
+select pg_temp.fails($$insert into data_usage (account_id, day, jobs, credits) select id, current_date, 0, 0 from data_accounts$$, 'nobody writes their own use');
+select pg_temp.fails(format($$select * from api_take(%L, '{}')$$, :'eli'), 'signed-in people cannot take jobs past the API');
+select pg_temp.fails($$select * from api_key_account(repeat('a', 64))$$, 'or look keys up');
+select pg_temp.fails(format($$select grant_data_credits(%L, 100, 12, null)$$, :'eli'), 'or give credits');
+select pg_temp.act(null);
+select pg_temp.expect((select count(*) from data_accounts) = 0, 'visitors see no accounts');
+select pg_temp.fails($$select * from data_balance()$$, 'or credits');
+reset role;
+select pg_temp.expect((select name = 'Dana Data' from data_accounts where id = :'dana'), 'Dana''s account kept its name');
+
+-- Keys: up to 5 at a time, found by their fingerprint, dead once switched off.
+select encode(sha256(convert_to(:'dana_key', 'UTF8')), 'hex') as dana_hash \gset
+select pg_temp.expect((select account_id = :'dana' and key_id = :'dana_key_id' and not suspended from api_key_account(:'dana_hash')), 'a key finds its account');
+select pg_temp.expect((select last_used_at is not null from data_keys where id = :'dana_key_id'), 'and remembers when it was last used');
+select pg_temp.act('00000000-0000-0000-0000-000000000071');
+select create_data_key('k' || g) from generate_series(2, 5) g;
+select pg_temp.fails($$select create_data_key('k6')$$, 'five keys at a time');
+select revoke_data_key(:'dana_key_id');
+select create_data_key('k6');
+reset role;
+select pg_temp.expect(not exists (select 1 from api_key_account(:'dana_hash')), 'a key that was switched off finds nothing');
+
+-- Taking jobs. 300 on a board, one company's own post, and a company that asked to be left out.
+insert into orgs (name, slug) values ('Data Co', 'data-co') returning id as dco \gset
+insert into orgs (name, slug) values ('Leave Us Out', 'leave-us-out') returning id as out_co \gset
+insert into data_hidden_orgs (org_id, note) values (:'out_co', 'Asked by email');
+insert into jobs (org_id, slug, title, description, status, source, external_id, apply_method, apply_url, published_at)
+  select :'dco', 'data-' || g, 'Data job ' || g, 'x', 'published', 'ats', 'd' || g, 'external', 'https://example.com/' || g, now() from generate_series(1, 300) g;
+insert into jobs (org_id, slug, title, description, status, source, external_id, apply_method, apply_url, published_at)
+  values (:'out_co', 'data-out', 'Hidden job', 'x', 'published', 'ats', 'o1', 'external', 'https://example.com/o', now()) returning id as j_out \gset
+insert into jobs (org_id, slug, title, description, status, source, apply_method, apply_url, published_at)
+  values (:'dco', 'data-own', 'Own post', 'x', 'published', 'employer', 'external', 'https://example.com/own', now()) returning id as j_own \gset
+create temp table dj as select id, substring(slug from 6)::int as n from jobs where slug ~ '^data-[0-9]+$';
+create or replace function pg_temp.dj(a int, b int) returns uuid[] language sql as $$ select array_agg(id order by n) from dj where n between a and b $$;
+
+select pg_temp.expect((select ok and charged = 100 and left_now = 150 and cardinality(jobs) = 100 from api_take(:'dana', pg_temp.dj(1, 100))), '100 jobs cost 100 credits');
+select pg_temp.expect((select ok and charged = 0 and left_now = 150 and cardinality(jobs) = 100 from api_take(:'dana', pg_temp.dj(1, 100))), 'the same jobs again are free');
+select pg_temp.expect((select ok and charged = 10 and left_now = 140 from api_take(:'dana', pg_temp.dj(91, 110))), 'only the new ones on a page count');
+select pg_temp.expect((select charged = 1 and cardinality(jobs) = 1 from api_take(:'dana', pg_temp.dj(111, 111) || pg_temp.dj(111, 111))), 'a job named twice counts once');
+select pg_temp.expect((select ok and charged = 0 and jobs = '{}' from api_take(:'dana', array[:'j_own', :'j_out', gen_random_uuid()]::uuid[])), 'companies'' own posts, companies left out and unknown jobs are never sold');
+select pg_temp.expect((select not ok and reason = 'not_enough_credits' and fresh = 140 and charged = 0 and left_now = 139 and jobs = '{}' from api_take(:'dana', pg_temp.dj(112, 251))), 'too few credits: nothing is sent');
+select pg_temp.expect((select left_now = 139 from api_balance(:'dana')) and (select count(*) = 111 from data_taken where account_id = :'dana'), 'and nothing is charged');
+select pg_temp.expect((select left_now = 250 from api_balance(:'eli')) and not exists (select 1 from data_taken where account_id = :'eli'), 'none of it touched Eli');
+select pg_temp.expect((select jobs = 221 and credits = 111 from data_usage where account_id = :'dana'), 'use is added up by day: jobs sent, and credits spent');
+update data_taken set taken_at = now() - interval '91 days' where account_id = :'dana' and job_id = any (pg_temp.dj(1, 5));
+select pg_temp.expect((select charged = 5 from api_take(:'dana', pg_temp.dj(1, 10))), 'after 90 days a job counts again');
+select pg_temp.expect((select charged = 0 from api_take(:'dana', pg_temp.dj(1, 10))), 'once');
+
+-- The credits that end soonest go first, and ended ones are gone.
+select grant_data_credits(:'dana', 1000, 12, null);
+select pg_temp.expect((select left_now = 1134 and free_left = 134 from api_balance(:'dana')), 'given credits add up with the free ones');
+select charged from api_take(:'dana', pg_temp.dj(112, 121));
+select pg_temp.expect((select used = 126 from data_credits where account_id = :'dana' and kind = 'free') and (select used = 0 from data_credits where account_id = :'dana' and kind = 'gift'), 'free credits go first, since they end first');
+select charged from api_take(:'dana', pg_temp.dj(122, 251));
+select pg_temp.expect((select used = 250 from data_credits where account_id = :'dana' and kind = 'free') and (select used = 6 from data_credits where account_id = :'dana' and kind = 'gift'), 'one page can use both');
+update data_credits set expires_at = now() - interval '1 second' where account_id = :'dana' and kind = 'gift';
+select pg_temp.expect((select left_now = 0 from api_balance(:'dana')), 'credits past their end date are gone');
+select pg_temp.fails(format($$update data_credits set used = amount + 1 where account_id = %L$$, :'dana'), 'the table itself refuses to go below zero');
+update data_credits set month = month - interval '1 month', expires_at = now() - interval '1 second' where account_id = :'dana' and kind = 'free';
+select pg_temp.expect((select left_now = 250 and free_left = 250 from api_balance(:'dana')), 'a new month brings 250 new free credits, and last month''s don''t carry over');
+
+-- A suspended account keeps its data and gets nothing.
+update data_accounts set suspended_at = now(), suspended_reason = 'Resold the list' where id = :'dana';
+select pg_temp.expect((select not ok and reason = 'suspended' and charged = 0 from api_take(:'dana', pg_temp.dj(260, 261))), 'a suspended account gets no jobs');
+select pg_temp.act('00000000-0000-0000-0000-000000000071');
+select pg_temp.fails($$select create_data_key('again')$$, 'or new keys');
+reset role;
+select pg_temp.fails(format($$select * from api_take(%L, (select array_agg(gen_random_uuid()) from generate_series(1, 1001)))$$, :'eli'), 'at most 1,000 jobs in one go');
+delete from auth.users where id = '00000000-0000-0000-0000-000000000071';
+select pg_temp.expect(not exists (select 1 from data_accounts where id = :'dana') and not exists (select 1 from data_taken where account_id = :'dana'), 'deleting a login deletes its data account');
+-- Eli's account and these jobs stay for tests/db/race.sh.
 
 select set_payments(false);
 \echo 'All boundary tests passed.'
