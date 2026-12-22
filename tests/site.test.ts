@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { iconsFromHome, imageKind, isAtsHost, looksLikeCompany, privateAddress, safeUrl, siteHost, websiteFromBoardPage } from "../src/lib/ats/site.ts";
+import { forSale, iconsFromHome, imageKind, isAtsHost, isHostingSite, looksLikeCompany, privateAddress, safeUrl, siteFits, siteFromLinks, siteFromText, siteHost, websiteFromBoardPage } from "../src/lib/ats/site.ts";
 
 test("only public https addresses are fetched", () => {
   assert.ok(safeUrl("https://stripe.com/x"));
@@ -18,6 +18,7 @@ test("website hosts and company names", () => {
   assert.ok(looksLikeCompany("careers.toasttab.com", "Toast"));
   assert.ok(looksLikeCompany("www.palantir.com", "Palantir Technologies"));
   assert.ok(looksLikeCompany("ramp.com", "Ramp"));
+  assert.ok(looksLikeCompany("tryotter.com", "Otter") && !looksLikeCompany("getaway.com", "Otter"));
   assert.ok(!looksLikeCompany("twitter.com", "Ramp"));
   assert.ok(!looksLikeCompany("glassdoor.com", "Toast"));
 });
@@ -93,4 +94,71 @@ test("an .ico file gives its largest PNG", async () => {
   const ico = new Uint8Array([...head, ...small, ...big]);
   assert.deepEqual(pngFromIco(ico), big);
   assert.equal(pngFromIco(new Uint8Array([1, 2, 3, 4, 5, 6])), null);
+});
+
+test("every job board system is known as one, so its address is never taken for a company's website", async () => {
+  const { boardHome, MORE_PROVIDERS } = await import("../src/lib/ats/readers.ts");
+  for (const p of MORE_PROVIDERS) {
+    const board = p === "workday" ? "acme.wd5.Careers" : p === "icims" ? "careers-acme.icims.com" : "acme";
+    const host = new URL(boardHome(p, board)!).hostname;
+    assert.ok(isAtsHost(host), `${p}: ${host}`);
+  }
+  for (const h of ["ats.rippling.com", "www.jobvite.com", "acme.jobs.personio.com", "dashboard.careerpuck.com", "app.jazz.co", "acme.bamboohr.com"]) assert.ok(isAtsHost(h), h);
+  assert.deepEqual(siteFromLinks(["https://ats.rippling.com/acme/jobs/1", "https://careers.acme.com/1"]), ["https://acme.com"]);
+});
+
+test("the company's website is read from links inside page data too", () => {
+  assert.equal(websiteFromBoardPage(String.raw`{"content":"<a href=\"https://www.harrys.com/en/us\">Harry's</a>"}`, "Harry's"), "https://harrys.com");
+  assert.equal(websiteFromBoardPage(String.raw`{"content":"\u003ca href=\"https:\/\/www.harrys.com\"\u003eus\u003c/a\u003e"}`, "Harry's"), "https://harrys.com");
+  assert.equal(websiteFromBoardPage(`&lt;a href=&quot;http://www.harrys.com/about&quot;&gt;`, "Harry's"), "https://harrys.com");
+  assert.equal(websiteFromBoardPage(`<a href="https://thespruce.com/x">x</a>`, "The Usual"), null, "\"the\" says nothing");
+});
+
+test("the website a company names in its own job posts", () => {
+  assert.equal(siteFromText("Write to jobs@nimble.ai or see www.nimble.ai/careers.", "Nimble Robotics"), "https://nimble.ai");
+  assert.equal(siteFromText("Apply at https://ats.rippling.com/nimble or read nimble on linkedin.com", "Nimble Robotics"), null);
+  assert.equal(siteFromText("We build with node.js and next.js", "Next Insurance"), null, "a tool's name is no website");
+  assert.equal(siteFromText("No address here.", "Nimble Robotics"), null);
+});
+
+test("parked, for-sale and hosting addresses are no company website", () => {
+  for (const h of ["stunning-faun-b9a91f.netlify.app", "forsale.godaddy.com", "domains.atom.com", "atom.com", "mediaoptions.com", "www.hugedomains.com", "acme.wixsite.com", "forsale.dynadot.com", "acme.notion.site"]) assert.ok(isHostingSite(h), h);
+  assert.ok(!isHostingSite("harrys.com") && !isHostingSite("acme.com"));
+  assert.ok(forSale("<title>openeye.ai for sale | Spaceship.com</title>", "openeye.ai"));
+  assert.ok(forSale("<title>Acme.com is for sale</title>", "www.acme.com"));
+  assert.ok(forSale("<title>DoctorFlix.com &mdash; Make an Offer</title>", "doctorflix.com"));
+  assert.ok(!forSale("<title>Homes for sale in Austin | Acme</title>", "acme.com"));
+});
+
+const filler = `<p>${"alder birch cedar maple hazel willow aspen linden rowan spruce juniper laurel myrtle poplar sorrel thistle bramble clover fennel heather iris jasmine lavender marigold nettle orchid peony quince rosemary saffron tansy verbena yarrow zinnia acorn beech chestnut damson elder foxglove gorse hawthorn ivy larch mulberry nutmeg olive primrose rhubarb sage teasel vetch walnut".replace(/ /g, ", ")}</p>`;
+
+test("a guessed website has to match the company's own job posts", () => {
+  const job = "Nimble builds autonomous warehouse robots that pick, pack and ship ecommerce orders. You will calibrate grippers, conveyors and cameras in our fulfillment centers, and write firmware for robotic arms. "
+    + "Bring experience with torque sensors, kinematics, perception, grasp planning, machine vision, inventory slotting, parcel sorting, pallets, totes, barcode scanners, safety interlocks, soldering, oscilloscopes, wiring harnesses, pneumatics, actuators, encoders and lidar.";
+  const right = `<title>Nimble | Autonomous fulfillment</title><p>Robots with grippers and machine vision pick, pack and sort ecommerce parcels in robotic warehouses. Perception and grasp planning handle inventory, totes and pallets.</p>${filler}`;
+  const other = `<title>Nimble Robotics</title><p>Corsi di programmazione educativa per ragazzi, laboratori creativi nelle scuole elementari e medie.</p>${filler}`;
+  assert.ok(siteFits(right, job, "Nimble Robotics", "nimble.ai", false));
+  assert.ok(!siteFits(other, job, "Nimble Robotics", "nimblerobotics.com", true), "another company with the same name");
+  // Nothing to compare: only <the whole name>.com is taken.
+  assert.ok(siteFits("<title>Mattel</title>", "", "Mattel", "mattel.com", true));
+  assert.ok(!siteFits("<title>Duet</title>", "", "Duet", "duet.app", false));
+});
+
+test("a website that links to the company's own job board is the company's", async () => {
+  const { linksToBoard } = await import("../src/lib/ats/boards.ts");
+  assert.ok(linksToBoard('<a href="https://ats.rippling.com/nimble/jobs">Careers</a>', "rippling", "nimble"));
+  assert.ok(linksToBoard('<script src="https://boards.greenhouse.io/embed/job_board/js?for=Nimble"></script>', "greenhouse", "nimble"));
+  assert.ok(!linksToBoard('<a href="https://ats.rippling.com/other/jobs">Careers</a>', "rippling", "nimble"));
+});
+
+test("logos companies uploaded to JazzHR, Personio, Breezy and Pinpoint boards", async () => {
+  const { logosFromBoardPage } = await import("../src/lib/ats/site.ts");
+  const jazz = `<img src="//s3.amazonaws.com/resumator/customer_1/logos/2023_Infinx.png" alt="brand logo"/><img alt="JazzHr" src="/img/v1.1/logos/jazzhr-logo.png" />`;
+  assert.deepEqual(logosFromBoardPage(jazz, "https://infinx.applytojob.com/apply", "Infinx"), ["https://s3.amazonaws.com/resumator/customer_1/logos/2023_Infinx.png"]);
+  const personio = `<img src="https://assets.cdn.personio.de/logos/103253/social/69.png" alt="" class="Header_logoImage__YyeGM"/><img class="footer-logo-img" width="30" src="https://assets.cdn.personio.de/build/client/img/brandmark.png" alt="Powered by Personio"/>`;
+  assert.deepEqual(logosFromBoardPage(personio, "https://nanotemper.jobs.personio.de/", "Nanotemper"), ["https://assets.cdn.personio.de/logos/103253/social/69.png"]);
+  const breezy = `<a class="brand" href="/"><img src="https://breezy-gallery.b-cdn.net/1/A.S. Black.png" alt="Astro Shapes LLC"/></a><img src="https://breezy-gallery.b-cdn.net/1/team.png" alt="Our team">`;
+  assert.deepEqual(logosFromBoardPage(breezy, "https://astro-shapes-llc.breezy.hr/", "Astro Shapes LLC"), ["https://breezy-gallery.b-cdn.net/1/A.S.%20Black.png"]);
+  const pinpoint = `<img alt="American Excelsior Company - Home" src="https://app.pinpointhq.com/rails/a.png?x=1&amp;y=2"><img alt="American Excelsior Company instagram" src="https://x.cloudfront.net/instagram_logo.svg" />`;
+  assert.deepEqual(logosFromBoardPage(pinpoint, "https://americanexcelsior.pinpointhq.com/", "American Excelsior Company"), ["https://app.pinpointhq.com/rails/a.png?x=1&y=2"]);
 });

@@ -3,20 +3,23 @@ import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { slugify } from "@/lib/jobs";
 import { createAdmin } from "@/lib/supabase/server";
-import { isClassic, type Provider } from "./boards";
+import { isClassic, linksToBoard, type Provider } from "./boards";
 import { boardHome } from "./readers";
 import {
-  guessLabels, iconsFromHome, imageKind, isAtsHost, LOGO_TYPES, logosFromBoardPage, looksLikeCompany, pngFromIco, privateAddress, safeUrl,
-  siteFromLinks, siteHost, siteInName, websiteFromBoardPage,
+  forSale, guessLabels, iconsFromHome, imageKind, isAtsHost, isHostingSite, LOGO_TYPES, logosFromBoardPage, looksLikeCompany, pngFromIco,
+  privateAddress, safeUrl, siteFits, siteFromLinks, siteFromText, siteHost, siteInName, websiteFromBoardPage,
 } from "./site";
 
 // Logos for imported companies, tried in this order until one is found:
 // 1. The company's website, known from where its jobs link to, where its board sends people, the site its board
-//    links to, or a website in its name. The logo is the site's icon (phone icon, drawn icon, largest icon,
+//    links to, the site its job posts name, or a website in its name. The logo is the site's icon (phone icon, drawn icon, largest icon,
 //    then the icon search engines keep for it).
 // 2. The logo the company uploaded to its job board.
-// 3. A guess at its website (<name>.com, .io and others) whose page title names the company, and that site's icon.
+// 3. A guess at its website (<name>.com, .io and others) whose page title names the company, and that links to the
+//    company's job board or talks about the same things as its job posts (siteFits). Then that site's icon.
 // 4. <name>.com when that site turns robots away: the icon search engines keep for it.
+// A wrong logo is worse than none (the company's initials show instead), so an address that's parked, for sale or on a
+// website host is skipped, and so are the pictures website builders give every new site.
 // Saved in our own storage. A company that set its own logo is never touched.
 
 const TEST_BASE = process.env.ATS_TEST_URL;
@@ -33,9 +36,25 @@ const BOARD_PAGES: Partial<Record<Provider, (b: string) => string[]>> = {
   recruitee: (b) => [`https://${b}.recruitee.com/`],
   workable: (b) => [`https://apply.workable.com/${b}/`],
 };
-// Placeholder pictures some companies left on their job board ("Your logo here").
-const PLACEHOLDERS = new Set(["691877f4c8be49bbd6620a643ac977c04ad95951cf0a4bf7a011bddf0bdfefca"]);
-const GUESS_TLDS = ["com", "io", "ai", "co", "app", "ca"];
+// Pictures that are nobody's logo, by the SHA-256 of the file.
+const PLACEHOLDERS = new Set([
+  "691877f4c8be49bbd6620a643ac977c04ad95951cf0a4bf7a011bddf0bdfefca", // "Your logo here" on a job board
+  // WordPress's own logo, which every new WordPress site shows
+  "c965a500f698483526faf92ac286047cecd825608cd1d83276de392b30a13a83",
+  "7ebbf3f7075aa008a892b1ac497a2d847fcfbc7e760ecb2ee915d6e6e914bcd3",
+  "e32a781621b00bff8f3a6841982f2ebde2245a9e225e82953c4c5821ba14aa27",
+  "6bdb369337ac2496761c6f063bffea0aa6a91d4662279c399071a468251f51f0",
+  "2c5afe10de3355423ed2a1eefb0d80e58feb862e980487890c869bafa544cc07",
+  // Pictures of domain name shops and website builders, found on unrelated companies
+  "d990cc3727f7db6f0b80c2eb7c53450f770151a52d7ac852f639fa7cd0341c3d",
+  "0e1be88b1473008d3b9a5bd66ce676cedabdd578712a149100b37c9cc64ded16",
+  "7b2b7138bd7587710fd79d4a16ff0158a84620f5af90d4e5ac3976faa1791b54",
+  "856db649143d98dfbd37913101ef519e46d5f022049f943a1afb05f2ce8d3187",
+  "5ad221193c6c1a704d836a7810924d46212a1a87439c10973b389faffc1a8f20",
+  "ca5b0149f67daf8126ad2063c4e733519f91cd77f7e86d69c350adf49812effb",
+  "cfe7012e619cad3303d88676776006bef3fcb7ec68e3b99b53eabce8b47fb38e",
+]);
+const GUESS_TLDS = ["com", "io", "ai", "co", "app", "ca", "org"];
 
 async function publicHost(host: string): Promise<boolean> {
   if (TEST_BASE) return true;
@@ -106,10 +125,12 @@ async function get(raw: string, max: number, fetchImpl: typeof fetch, cut = fals
 
 const text = (b: Uint8Array) => new TextDecoder().decode(b);
 
+// The site's home page, null when it doesn't open, or "parked" when the address leads to nobody's website.
 async function homePage(site: string, company: string, fetchImpl: typeof fetch, needTitle: boolean, blocked?: (url: URL) => void) {
   const page = await get(site, MAX_PAGE, fetchImpl, true, blocked);
-  if (!page || !page.type.includes("html") || (isAtsHost(page.url.hostname) && !looksLikeCompany(page.url.hostname, company))) return null;
+  if (!page || !page.type.includes("html")) return null;
   const html = text(page.body);
+  if (((isAtsHost(page.url.hostname) || isHostingSite(page.url.hostname)) && !looksLikeCompany(page.url.hostname, company)) || forSale(html, new URL(site).hostname)) return "parked" as const;
   if (needTitle) {
     const title = slugify(html.match(/<title[^>]*>([^<]{1,300})/i)?.[1] ?? "").replace(/-/g, "");
     const names = guessLabels(company).slice(0, 2).map((l) => l.replace(/-/g, "")).filter((n) => n.length >= 4);
@@ -150,7 +171,7 @@ async function siteIcon(site: { url: URL; html: string }, fetchImpl: typeof fetc
 export type FoundLogo = { website: string | null; type: string; ext: string; body: Uint8Array };
 const found = (b: Best, site: URL | null): FoundLogo => ({ website: site ? `https://${siteHost(site.hostname)}` : null, type: b.type, ext: LOGO_TYPES[b.type], body: b.body });
 
-export async function findLogo(name: string, provider: Provider, board: string, fetchImpl: typeof fetch = fetch, links: string[] = []): Promise<FoundLogo | null> {
+export async function findLogo(name: string, provider: Provider, board: string, fetchImpl: typeof fetch = fetch, links: string[] = [], jobText = ""): Promise<FoundLogo | null> {
   // The board page: where it sends people, the site it links to and the logo it shows.
   let page: { url: URL; html: string } | null = null;
   const pages = isClassic(provider) ? BOARD_PAGES[provider]?.(board) ?? [] : [boardHome(provider, board)].filter((u): u is string => !!u);
@@ -162,6 +183,8 @@ export async function findLogo(name: string, provider: Provider, board: string, 
   if (page && !isAtsHost(page.url.hostname) && looksLikeCompany(page.url.hostname, name)) known.push(`https://${siteHost(page.url.hostname)}`);
   const linked = page && websiteFromBoardPage(page.html, name);
   if (linked) known.push(linked);
+  const named = siteFromText(jobText, name);
+  if (named) known.push(named);
   // A website in the company's name, or in the name its board gives its logo ("Ribbon.ai logo").
   const alts = page ? [...page.html.matchAll(/<img\b[^>]*\balt="([^"]{2,80}) logo"/gi)].map((m) => m[1]) : [];
   for (const n of [name, ...alts]) {
@@ -171,16 +194,18 @@ export async function findLogo(name: string, provider: Provider, board: string, 
 
   // 1. A known website. One that won't show us its home page still gets the icon search engines keep for it.
   for (const site of [...new Set(known)].slice(0, 3)) {
-    const home = (await homePage(`${site}/`, name, fetchImpl, false)) ?? { url: new URL(`${site}/`), html: "" };
+    const page = await homePage(`${site}/`, name, fetchImpl, false);
+    if (page === "parked") continue;
+    const home = page ?? { url: new URL(`${site}/`), html: "" };
     const icon = await siteIcon(home, fetchImpl);
     if (icon) return found(icon, home.url);
   }
   // 2. The logo on the job board.
   if (page) {
-    const logo = await pickImage(logosFromBoardPage(page.html, page.url.toString()).slice(0, 4), fetchImpl);
+    const logo = await pickImage(logosFromBoardPage(page.html, page.url.toString(), name).slice(0, 4), fetchImpl);
     if (logo) return found(logo, null);
   }
-  // 3. A guessed website whose title names the company (for up to a minute).
+  // 3. A guessed website whose title names the company, and that fits its job posts (for up to a minute).
   const stopAt = Date.now() + 60_000;
   const full = guessLabels(name)[0];
   let closed: URL | null = null; // <name>.com that turns robots away
@@ -189,7 +214,7 @@ export async function findLogo(name: string, provider: Provider, board: string, 
       if (Date.now() > stopAt) return null;
       const exact = tld === "com" && label === full && full.length >= 5;
       const home = await homePage(`https://${label}.${tld}/`, name, fetchImpl, true, exact ? (u) => { closed = u; } : undefined);
-      if (!home) continue;
+      if (!home || home === "parked" || !(linksToBoard(home.html, provider, board) || siteFits(home.html, jobText, name, home.url.hostname, exact))) continue;
       const icon = await siteIcon(home, fetchImpl);
       if (icon) return found(icon, home.url);
     }
@@ -207,9 +232,12 @@ export async function saveLogo(org: { org_id: string; name: string; provider: st
   const db = createAdmin();
   let found: FoundLogo | null = null;
   try {
-    const { data: jobs } = await db.from("jobs").select("apply_url, source_url").eq("org_id", org.org_id).limit(50);
+    const [{ data: jobs }, { data: posts }] = await Promise.all([
+      db.from("jobs").select("apply_url, source_url").eq("org_id", org.org_id).limit(50),
+      db.from("jobs").select("description").eq("org_id", org.org_id).eq("status", "published").limit(3),
+    ]);
     const links = (jobs ?? []).flatMap((j) => [j.apply_url, j.source_url]).filter((u): u is string => !!u);
-    found = await findLogo(org.name, org.provider as Provider, org.board, fetchImpl, links);
+    found = await findLogo(org.name, org.provider as Provider, org.board, fetchImpl, links, (posts ?? []).map((p) => p.description).join("\n"));
   } catch (e) { console.error(`logo ${org.name} failed`, e); }
   await db.from("orgs").update({ logo_checked_at: new Date().toISOString() }).eq("id", org.org_id);
   if (!found) return false;

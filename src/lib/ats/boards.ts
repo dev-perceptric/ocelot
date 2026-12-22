@@ -67,6 +67,15 @@ export function parseBoardLink(input: string): { provider: Provider; board: stri
   return more && BOARD.test(more.board) ? more : null;
 }
 
+// Does this page link to (or load) the company's own job board? Then the page is the company's.
+export function linksToBoard(html: string, provider: Provider, board: string): boolean {
+  for (const [url] of html.matchAll(/https?:\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s"'<>\\)&]*/gi)) {
+    const b = parseBoardLink(url);
+    if (b && b.provider === provider && b.board.toLowerCase() === board.toLowerCase()) return true;
+  }
+  return false;
+}
+
 // Where each board's feed is. ATS_TEST_URL points every board at a local stand-in for tests.
 export function feedUrl(p: ClassicProvider, board: string, testBase?: string): string {
   if (testBase) return `${testBase.replace(/\/$/, "")}/${p}/${board}`;

@@ -56,10 +56,12 @@ Boards read through several calls (`src/lib/ats/readers.ts`) only open jobs whos
 
 - Each hourly run, after sync and discovery, looks for logos for every company that has a job board and no logo (up to 1,000, for at most 8 minutes) (`due_logos`, migration 024). A company is looked at again after 30 days if nothing was found.
 - Logos are tried in this order until one is found:
-  1. The company's website, known from where its jobs link to (a careers page on its own site), where its board sends people, the site its board links to, or a website in its name ("Honeycomb.io"). The logo is the site's phone icon, drawn (SVG) icon or largest icon, then the icons Google and DuckDuckGo keep for it. A site that turns robots away still gets those.
-  2. The logo the company uploaded to its job board (Greenhouse, Lever, Ashby). "Your logo here" placeholders are skipped.
-  3. A guess at its website (<name>.com, .io, .ai, .co, .app, .ca, also without words like "Labs" or "AI") whose page title names the company.
+  1. The company's website, known from where its jobs link to (a careers page on its own site), where its board sends people, the site its board links to, the site its own job posts name (a link or an email address), or a website in its name ("Honeycomb.io"). The logo is the site's phone icon, drawn (SVG) icon or largest icon, then the icons Google and DuckDuckGo keep for it. A site that turns robots away still gets those.
+  2. The logo the company uploaded to its job board (Greenhouse, Lever, Ashby, JazzHR, Personio, Breezy, Pinpoint). "Your logo here" placeholders are skipped.
+  3. A guess at its website (<name>.com, .io, .ai, .co, .app, .ca, .org, also without words like "Labs" or "AI") whose page title names the company. Many companies share a name, so the site also has to link to the company's job board or share telling words with its job posts: 1 for <the whole name>.com, 4 for any other guess (`siteFits`; words any company uses are in `commonWords.ts`). With too little text to compare, only <the whole name>.com is taken.
   4. <name>.com when that site turns robots away: the icon Google keeps for it.
+- A wrong logo is worse than none, because the company's initials show instead. These are never taken for a company's website: the job board systems themselves (`ATS_HOSTS` in `site.ts`; a test checks that every system Ocelot reads is on it), addresses that are parked or for sale, and website hosts' own addresses. The default pictures of WordPress and domain name shops are refused (`PLACEHOLDERS` in `logo.ts`).
+- Until 22 December 2026 the newer job board systems weren't on that list, so about 2,700 companies had a system's address as their website and mostly its logo. Migration 061 clears those, and the hourly run looks again.
 - Pictures are PNG, JPEG, WebP or SVG. An SVG is kept only when it has no scripts, events, embedded pages or outside links. An .ico gives its largest PNG.
 - Logos show in their own shape (as tall as the spot, as wide as they are), with no frame. Tracker cards show the logo when the company is on Ocelot.
 - Only https addresses with real public names are opened, each redirect is checked, and pages are cut at 2 MB and images refused over 1 MB.
@@ -71,6 +73,7 @@ Boards read through several calls (`src/lib/ats/readers.ts`) only open jobs whos
 |---|---:|---:|
 | Feeds: public, free | $0 | $0 |
 | Sync and discovery: the hourly run on `ocelot-jobs` (VPS, already paid), up to about 12 minutes an hour | $0 | $0 |
+| Logos: public pages and icons, looked up by the same hourly run | $0 | $0 |
 | `ocelot-jobs` memory, up to 1 GB on the VPS | $0 | $0 |
 | Database: up to 300,000 imported jobs (about 1.2 GB) in Ocelot's own Postgres on the VPS (2 GB memory limit, already paid) | $0 | $0 |
 | Logos: about 10 KB each in Supabase Storage (under 20 MB for 2,000 companies, inside the plan's 100 GB) | $0 | $0 |
