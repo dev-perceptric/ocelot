@@ -104,6 +104,7 @@ Each milestone ends with tests on its access rules.
 | 11 | Résumé builder (`docs/m11-resume-builder.md`) | A form with a live preview that makes a clean PDF résumé and adds it to the person's résumés | A person with no résumé makes one in Ocelot and applies with it |
 | 12 | Résumé check (`docs/m12-resume-check.md`) | "Optimize my résumé for this job": match score, missing keywords and honest rewrites from Claude Haiku 5.5, saved for the candidate, with daily and monthly limits | A candidate checks a résumé against a job and can open the result again later |
 | 13 | Data home page (`docs/m13-data-homepage.md`) | A home page about hiring and tech data with live numbers, the job board in its own tab, and an early access form | A visitor looks up a tool on the home page, sees the jobs behind it and can ask for early access |
+| 14 | Data and solutions pages (`docs/m14-data-pages.md`) | A page each for jobs, tech stacks and buying signals with live lookups, 14 solutions pages, and menus that lead to them | A visitor looks up any tool, topic or company, reads the sentence behind a match, and finds the page for their kind of business |
 
 Planning estimate for one full-time developer: 10–14 weeks to public beta.
 
@@ -123,6 +124,7 @@ Monthly totals. Anything not confirmed on the vendor's own page is marked "check
 | Domain joinocelot.com (about $12 a year) | $1 | $1 |
 | Claude tokens: résumé check, Claude Haiku 5.5 at about $0.0017 a check, 2,400 checks at Beta and 48,000 at Growth (`docs/m12-resume-check.md`; capped by `resume_check_monthly_usd`) | about $4 (check) | about $82 (check) |
 | Data home page and early access (`docs/m13-data-homepage.md`): the same server and database | $0 | $0 |
+| Data and solutions pages (`docs/m14-data-pages.md`): the same server and database | $0 | $0 |
 | **Total** | **about $30** | **about $325** |
 
 The résumé check is the only AI so far, and it is off until `ANTHROPIC_API_KEY` is set. When URL extraction for outside jobs is added (Milestone 7 or later), add its token cost here.

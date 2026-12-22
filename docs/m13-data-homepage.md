@@ -13,7 +13,7 @@ Rules that hold across every part:
 | Item | Detail |
 |---|---|
 | Home page | `src/app/(site)/page.tsx`, with its parts in `src/components/home/` and styles in `home.css` (all under `.hm`) |
-| Tools, topics and signals | `src/lib/home/signals.ts`: 56 tools, 13 topics and 7 kinds of signals. Words with an everyday meaning (Go, React, Notion, Excel) are left out, because a word search can't tell them apart |
+| Tools, topics and signals | `src/lib/home/signals.ts`: 56 tools, 57 topics in 13 groups and 7 kinds of signals. Words with an everyday meaning (Go, React, Notion, Excel) are left out, because a word search can't tell them apart |
 | Live data | `src/lib/home/data.ts`. Counts per tool, topic and job area are kept for a day, examples for an hour. `/api/home/signals?pick=` answers only for picks on the list, so visitors can't use it to run searches |
 | Company count | `hiring_company_count` (063). `hiring_companies` stops at 5,000, so it can't give the total. `/companies` and the sitemap still list the 5,000 with the most jobs |
 | Drawings | `src/components/home/figures/` (Hairline engine, MIT). They load when they come into view |

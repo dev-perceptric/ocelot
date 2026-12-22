@@ -40,8 +40,24 @@ export const TOOL_GROUPS: { name: string; tools: Tool[] }[] = [
 export const TOOLS = TOOL_GROUPS.flatMap((g) => g.tools);
 export const toolLogo = (name: string) => TOOLS.find((t) => t.name === name)?.logo ?? null;
 
-export const TOPICS = ["machine learning", "GDPR", "HIPAA", "demand generation", "SEO", "SOC 2", "ISO 27001", "localization",
-  "data warehouse", "outbound sales", "penetration testing", "lifecycle marketing", "account-based marketing"];
+// What companies say they're working on, by kind. Left out: topics that mostly show up in small print rather than in the
+// work itself ("phishing" in warnings about fake recruiters, "CCPA" in privacy notices, "DEI" in hiring statements).
+export const TOPIC_GROUPS: { key: string; name: string; line: string; topics: string[] }[] = [
+  { key: "rules", name: "Rules and standards", line: "Audits and laws a company has to meet", topics: ["GDPR", "HIPAA", "SOC 2", "ISO 27001", "PCI DSS", "SOX compliance", "EU AI Act", "GMP"] },
+  { key: "security", name: "Security", line: "Keeping systems and customers safe", topics: ["zero trust", "vulnerability management", "penetration testing", "threat detection", "ransomware"] },
+  { key: "ai", name: "AI and automation", line: "New ways of getting work done", topics: ["machine learning", "generative AI", "AI governance", "RPA", "warehouse automation"] },
+  { key: "marketing", name: "Marketing", line: "Reaching new customers", topics: ["demand generation", "SEO", "webinars", "trade shows", "lifecycle marketing", "account-based marketing", "conversion rate optimization"] },
+  { key: "sales", name: "Sales", line: "Building or changing a sales team", topics: ["sales enablement", "RevOps", "outbound sales", "product-led growth", "net revenue retention"] },
+  { key: "growth", name: "New markets", line: "Moving into new places and languages", topics: ["localization", "international expansion", "go-to-market strategy"] },
+  { key: "projects", name: "Big projects", line: "Changes that take months and outside help", topics: ["digital transformation", "cloud migration", "ERP implementation", "mergers and acquisitions", "post-merger integration"] },
+  { key: "data", name: "Data and costs", line: "Making sense of the numbers", topics: ["data warehouse", "FinOps", "customer lifetime value"] },
+  { key: "operations", name: "Running the business", line: "Better ways to plan and produce", topics: ["Six Sigma", "lean manufacturing", "workforce planning", "OKRs"] },
+  { key: "finance", name: "Banking and finance", line: "Work that banks and insurers hire for", topics: ["KYC", "FINRA", "fraud prevention"] },
+  { key: "health", name: "Health and science", line: "Work inside hospitals and labs", topics: ["clinical trials", "electronic health records", "FHIR", "population health"] },
+  { key: "retail", name: "Shops and brands", line: "Selling in stores and online", topics: ["merchandising", "omnichannel", "POS systems"] },
+  { key: "climate", name: "Climate goals", line: "Using less energy and reporting on it", topics: ["sustainability", "decarbonization"] },
+];
+export const TOPICS = TOPIC_GROUPS.flatMap((g) => g.topics);
 
 // The systems companies run their career pages on, that Ocelot reads (docs/job-boards.md).
 export const BOARDS: Tool[] = [
@@ -54,7 +70,7 @@ export const BOARDS: Tool[] = [
 ];
 
 // The "Find companies" panel: kinds of signals, each with up to four searches. A pick is words to look for, or a job area.
-export type Pick = { key: string; label: string; q?: string; category?: string };
+export type Pick = { key: string; label: string; q?: string; category?: string; industry?: string };
 const words = (label: string): Pick => ({ key: label.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label, q: label });
 const area = (label: string, category: string): Pick => ({ key: `team-${category}`, label, category });
 export const KINDS: { key: string; name: string; verb: string; picks: Pick[] }[] = [
@@ -66,7 +82,27 @@ export const KINDS: { key: string; name: string; verb: string; picks: Pick[] }[]
   { key: "compliance", name: "Compliance", verb: "working on", picks: ["SOC 2", "HIPAA", "GDPR", "ISO 27001"].map(words) },
   { key: "data", name: "Data and AI", verb: "working on", picks: ["machine learning", "data warehouse", "Databricks", "dbt"].map(words) },
 ];
-export const pickByKey = (key: string | null | undefined): Pick | null => KINDS.flatMap((k) => k.picks).find((p) => p.key === key) ?? null;
+// Searches the solutions pages add (src/lib/solutions.ts): a job area, sometimes inside one industry.
+const inIndustry = (label: string, category: string, industry: string): Pick => ({ key: `team-${category}-${industry}`, label, category, industry });
+const MORE_PICKS: Pick[] = [
+  area("Finance", "finance"), area("Healthcare", "healthcare"), area("Operations", "operations"),
+  inIndustry("Sales", "sales", "hr"), inIndustry("Marketing", "marketing", "hr"), inIndustry("Engineering", "engineering", "hr"), inIndustry("Customer success", "customer_success", "hr"),
+];
+// Every search the site can answer in place: the panel's own, then every tool and topic, then the ones above.
+export const PICKS: Pick[] = [...KINDS.flatMap((k) => k.picks), ...TOOLS.map((t) => words(t.name)), ...TOPICS.map(words), ...MORE_PICKS]
+  .filter((p, i, all) => all.findIndex((x) => x.key === p.key) === i);
+export const pickByKey = (key: string | null | undefined): Pick | null => PICKS.find((p) => p.key === key) ?? null;
+export const pickFor = (term: string): Pick => words(term);
+export const pickHref = (p: Pick) => (p.q ? jobsHref(p.q) : `/jobs?category=${p.category}${p.industry ? `&industry=${p.industry}` : ""}`);
+export const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+// Tools or topics that fit what someone typed: names that start with it first, then names that hold it.
+export function suggest(names: string[], typed: string, max = 7): string[] {
+  const q = typed.trim().toLowerCase();
+  if (!q) return [];
+  const at = (n: string) => n.toLowerCase().split(/[\s-]+/).findIndex((_, i, parts) => parts.slice(i).join(" ").startsWith(q.replace(/-/g, " ")));
+  return names.map((n) => ({ n, i: at(n) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i || a.n.localeCompare(b.n)).slice(0, max).map((x) => x.n);
+}
 
 // One word is searched as it is. Several words keep their order, so "data warehouse" doesn't find any post with both words.
 export const asQuery = (term: string) => (/^[\w]+$/.test(term) ? term : `"${term}"`);
@@ -103,3 +139,24 @@ export function quoteFor(text: string, term: string, max = 180): Quote | null {
 // Jobs from boards whose company name couldn't be read can end up filed under the job board system itself, so a company
 // with a system's name is never used as an example on the home page.
 export const isSystem = (company: string) => BOARDS.some((b) => b.name.toLowerCase() === company.trim().toLowerCase());
+
+// How much to read into a tool, from how many of a company's posts name it.
+export const strength = (posts: number) => (posts >= 5 ? "Strong sign" : posts >= 2 ? "Good sign" : "One mention");
+export type StackTool = { name: string; posts: number; quote: Quote | null; job: { title: string; slug: string } };
+export type Stack = { company: string; slug: string; logo: string | null; open: number; read: number; tools: StackTool[] };
+
+// The tools a company's posts name, most mentioned first, each with one sentence it was found in. A company's own
+// product doesn't count: every Datadog post says Datadog.
+export function stackOf(company: string, posts: { title: string; slug: string; description: string | null }[]): StackTool[] {
+  const found = new Map<string, StackTool>();
+  for (const p of posts) {
+    const body = p.description ?? "";
+    for (const name of toolsIn(body)) {
+      if (company.toLowerCase().includes(name.toLowerCase())) continue;
+      const seen = found.get(name);
+      if (seen) seen.posts++;
+      else found.set(name, { name, posts: 1, quote: quoteFor(body, name), job: { title: p.title, slug: p.slug } });
+    }
+  }
+  return [...found.values()].sort((a, b) => b.posts - a.posts || a.name.localeCompare(b.name));
+}

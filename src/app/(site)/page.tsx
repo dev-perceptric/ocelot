@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
 import { ArrowRight, Briefcase, ChartColumn, Database, Grid2x2, Lightbulb, Megaphone, RefreshCw, Target, TrendingUp, Users } from "lucide-react";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import { InYourProduct, ReadPost } from "@/components/home/Example";
 import { Figure } from "@/components/home/Figure";
 import { FindPanel } from "@/components/home/FindPanel";
 import { ChangingWord, Marquee, Sheet, UseTabs } from "@/components/home/Hero";
 import { Report, Tiles } from "@/components/home/Numbers";
 import { Head, Logo, Name, Photo } from "@/components/home/parts";
+import { Areas, Closing, EARLY, Faq, More, Ways, type Question } from "@/components/home/sections";
 import "@/components/home/home.css";
-import { jobsByArea, mentions, signalsFor } from "@/lib/home/data";
+import { mentions, signalsFor } from "@/lib/home/data";
 import { BOARDS, isSystem, jobsHref, KINDS, pickByKey } from "@/lib/home/signals";
 import { postedAgo } from "@/lib/jobs";
 import { COUNTRIES } from "@/lib/places";
 import { countCompanies, hiringCompanies, searchJobs, type HiringCompany } from "@/lib/queries";
-import { readFilters } from "@/lib/search";
-import { searchHref } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -30,29 +29,17 @@ export const metadata: Metadata = {
 // isn't open yet, so those buttons ask for early access and nothing here can be bought.
 
 const n = (x: number) => x.toLocaleString("en-US");
-const byArea = (category: string) => searchHref({ ...readFilters({}), category });
-const More = ({ href, children }: { href: string; children: ReactNode }) => <Link href={href} className="ar">{children} <ArrowRight size={17} aria-hidden /></Link>;
-const EARLY = "/early-access";
 
 const WHO: { photo: string; alt: string; icon: typeof Users; name: string; line: string; link: string; href: string }[] = [
-  { photo: "software", alt: "A woman smiling at her desk in front of two screens", icon: Database, name: "Sales software", line: "Add hiring and tool data to your product's search and alerts.", link: "Ask about the API", href: `${EARLY}?use=api` },
-  { photo: "agency", alt: "A woman leading a meeting while her team claps", icon: Megaphone, name: "Marketing and sales agencies", line: "Find companies hiring for the work you do, and offer help while they look.", link: "Companies hiring marketers", href: byArea("marketing") },
-  { photo: "boards", alt: "A man working at a computer surrounded by plants", icon: Briefcase, name: "Job boards", line: "Fill your board with fresh jobs, and meet employers who may want to advertise.", link: "See the Ocelot job board", href: "/jobs" },
-  { photo: "recruit", alt: "A recruiter with a clipboard listening to a candidate", icon: Users, name: "Recruiters", line: "See who's hiring for the roles you place, then match them with your candidates.", link: "Companies hiring engineers", href: byArea("engineering") },
-  { photo: "invest", alt: "A smiling man in a dark suit", icon: TrendingUp, name: "Investors", line: "Follow the companies you care about. Hiring often moves before the news does.", link: "See who's hiring most", href: "/companies" },
+  { photo: "software", alt: "A woman smiling at her desk in front of two screens", icon: Database, name: "Sales software", line: "Add hiring and tool data to your product's search and alerts.", link: "How it helps sales software", href: "/solutions/sales-software" },
+  { photo: "agency", alt: "A woman leading a meeting while her team claps", icon: Megaphone, name: "Marketing and sales agencies", line: "Find companies hiring for the work you do, and offer help while they look.", link: "How it helps agencies", href: "/solutions/agencies" },
+  { photo: "boards", alt: "A man working at a computer surrounded by plants", icon: Briefcase, name: "Job boards", line: "Fill your board with fresh jobs, and meet employers who may want to advertise.", link: "How it helps job boards", href: "/solutions/job-boards" },
+  { photo: "recruit", alt: "A recruiter with a clipboard listening to a candidate", icon: Users, name: "Recruiters", line: "See who's hiring for the roles you place, then match them with your candidates.", link: "How it helps recruiters", href: "/solutions/recruiters" },
+  { photo: "invest", alt: "A smiling man in a dark suit", icon: TrendingUp, name: "Investors", line: "Follow the companies you care about. Hiring often moves before the news does.", link: "How it helps investors", href: "/solutions/investors" },
   { photo: "consult", alt: "A woman explaining a plan on a whiteboard", icon: Lightbulb, name: "Consultants", line: "Find companies starting a project you know well, such as a SOC 2 audit.", link: "Jobs that mention SOC 2", href: jobsHref("SOC 2") },
 ];
 
-const WAYS: { figure: string; name: string; line: string; use: string; note: string }[] = [
-  { figure: "faders", name: "App", line: "Search and filter companies by tool, topic or team, then copy your list into a spreadsheet.", use: "app", note: "Filter by tool, topic, team or first hire" },
-  { figure: "bricks", name: "API", line: "Run the same search from your own code, with the same filters as the app.", use: "api", note: "Jobs, companies, tools and topics" },
-  { figure: "drums", name: "Datasets", line: "Download everything as files, for when you'd like to study the whole market.", use: "datasets", note: "Updated as companies open and close jobs" },
-  { figure: "domino", name: "Your CRM", line: "Send each new match to your CRM, which is the place you keep track of customers.", use: "crm", note: "So your team sees it where they already work" },
-  { figure: "bell", name: "Alerts to your system", line: "Get a message sent to your own system when a company changes, so you don't have to check.", use: "webhooks", note: "New job, new tool or closed job" },
-  { figure: "bubbles", name: "AI assistants", line: "Ask your AI assistant who's hiring or who uses a tool, and let it search Ocelot for you.", use: "assistant", note: "Ask in plain words" },
-];
-
-const FAQ: [string, string][] = [
+const FAQ: Question[] = [
   ["What is Ocelot?", "Ocelot reads public job posts to learn about companies: the tools they use, who they're hiring and what they're working on. It also has a free job board for people looking for work."],
   ["Is the hiring data ready to use?", "Partly. You can look up any tool or topic on this page today and see the live jobs that mention it. The full company search, the API and the datasets are still being built, and you can ask for early access."],
   ["Where does the data come from?", "From companies' own job boards, such as the ones they run on Greenhouse or Lever. Each example links back to the job post, so you can check it yourself."],
@@ -67,7 +54,7 @@ const FAQ: [string, string][] = [
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ signal?: string | string[] }> }) {
   const { signal } = await searchParams;
-  const pick = pickByKey(typeof signal === "string" ? signal : null) ?? KINDS[0].picks[0];
+  const pick = KINDS.flatMap((k) => k.picks).find((p) => p.key === signal) ?? KINDS[0].picks[0];
   const [{ jobs, total }, companyCount, companies, first] = await Promise.all([searchJobs({}, 1), countCompanies(), hiringCompanies(), signalsFor(pick)]);
   const logoOf = (slug: string) => companies.find((c) => c.slug === slug)?.logo_url ?? null;
   const newest = jobs.filter((j, i) => jobs.findIndex((x) => x.org?.slug === j.org?.slug) === i).slice(0, 6);
@@ -189,14 +176,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </div>
       </div></section>
 
-      <section className="sx" id="ways"><div className="w">
-        <Head title="Use it where you already work">These are the ways we&apos;d like to bring you the data. None of them are open yet, so pick the one you&apos;d use. Your answer helps us decide what to build first.</Head>
-        <div className="c3">
-          {WAYS.map((x) => (
-            <article key={x.name}><div className="vz"><Figure name={x.figure} /></div><h3>{x.name}</h3><p>{x.line}</p><p className="vn">{x.note}</p><More href={`${EARLY}?use=${x.use}`}>I&apos;d use this</More></article>
-          ))}
-        </div>
-      </div></section>
+      <Ways />
 
       <section className="sx"><div className="w"><div className="jb">
         <div>
@@ -207,23 +187,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         <Photo name="lunch" alt="Three colleagues chatting over lunch" />
       </div></div></section>
 
-      <section className="sx"><div className="w">
-        <div className="hd2"><h2>Questions you might have</h2></div>
-        <div className="fqw">
-          <Photo name="faq" alt="A woman laughing during a meeting" />
-          <div className="fq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
-        </div>
-      </div></section>
+      <Faq items={FAQ} />
 
-      <section className="ca"><div className="w">
-        <Photo name="ctaL" alt="A woman in glasses laughing" className="cl" />
-        <Photo name="ctaR" alt="A smiling man in a denim shirt" className="cr" />
-        <Figure name="block" className="dk" />
-        <h2>Your next customer may be hiring right now</h2>
-        <p>Tell us how you&apos;d like to use the data, and we&apos;ll email you when there&apos;s something to try.</p>
-        <Link href={EARLY} className="b p">Get early access</Link>
+      <Closing title="Your next customer may be hiring right now" text="Tell us how you'd like to use the data, and we'll email you when there's something to try.">
         <div className="ch">{first.rows.slice(0, 4).map((r) => <Link key={r.slug} href={`/companies/${r.slug}`} prefetch={false}><Logo name={r.company} src={r.logo} /><b>{r.company}</b>{n(r.open)} open {r.open === 1 ? "job" : "jobs"}</Link>)}</div>
-      </div></section>
+      </Closing>
     </div>
   );
 }
@@ -234,20 +202,6 @@ async function Numbers({ companies, companyCount }: { companies: HiringCompany[]
 }
 async function Reports() {
   return <Report counts={await mentions()} />;
-}
-
-async function Areas() {
-  const areas = await jobsByArea();
-  if (!areas.length) return null;
-  const top = areas[0].jobs;
-  return (
-    <>
-      <p className="cap2">Open jobs by type of work</p>
-      <ul className="ab">
-        {areas.slice(0, 12).map((a) => <li key={a.slug}><Link href={byArea(a.slug)} prefetch={false}><span>{a.name}</span><i><b style={{ width: `${(a.jobs / top) * 100}%` }} /></i><em>{n(a.jobs)}</em></Link></li>)}
-      </ul>
-    </>
-  );
 }
 
 // Companies from two searches on the page, with what their job posts say.

@@ -522,5 +522,67 @@ function mount({ stage, svg, read }, value) {
 }
 hairline({ name: "globe", means: "A desk globe with a marker for each place: the pointer turns it, and the front marker lights up.", rules: [3, 4, 5, 8], range: [60, 130, 200], tour: [[70, 130], [330, 150], [200, 150], null], mount });
 }
+{
+/** Layers: a company's tools as five plates in a stack. The plate at the pointer's height lights up, and the ones above lift to show it. */
+const N = 5, S = 104, HT = 9, GAP = 5;
+function mount({ stage, svg, read }, value) {
+  const C = Cam(45, 0.5, 1.7);
+  fit(C, [[0, 0, 0], [S, S, 0], [S, 0, 0], [0, S, 0], [0, 0, N * (HT + GAP) + 26]], 200, 166);
+  const P = proj(C), front = facing(C), g = mk("g", {}, svg);
+  let lift = value, act = -1;
+  const st = Array.from({ length: N }, (_, i) => ({ el: solid(g), sp: spring(i * (HT + GAP), { eps: 0.03 }), was: NaN }));
+  const mid = st.map((_, i) => P(S, S, i * (HT + GAP) + HT / 2)[1] - 20);
+  const mark = () => { const a = act < 0 ? 3 : act; st.forEach((s, i) => { s.sp.t = i * (HT + GAP) + (act >= 0 && i > act ? lift : 0); s.el.sil.classList.toggle("hi", i === a); }); read.textContent = act < 0 ? "rest" : `layer ${act + 1}`; };
+  mark();
+  return live(stage, svg, (dt) => {
+    let m = false;
+    st.forEach((s, i) => {
+      if (stepS(s.sp, dt)) m = true;
+      if (s.sp.x === s.was) return;
+      s.was = s.sp.x;
+      const k = i * 5;
+      put(s.el, box(P, front, k, k, S - k, S - k, s.sp.x, s.sp.x + HT, 12, 2.4));
+    });
+    return m;
+  }, (p) => { const i = mid.reduce((a, y, k) => (Math.abs(y - p[1]) < Math.abs(mid[a] - p[1]) ? k : a), 0); if (i !== act) { act = i; mark(); } }, () => { act = -1; mark(); }, (v) => { lift = v; mark(); });
+}
+hairline({ name: "layers", means: "Five plates in a stack, like the tools a company runs on. The one you point at lights up, and those above lift out of the way.", rules: [1, 2, 5, 8], range: [14, 24, 34], tour: [[200, 230], [200, 180], [200, 130], null], mount });
+}
+{
+/** Field: a market as a grid of companies. The ones near the pointer stand up, and the closest one lights up. */
+const G = 5, PITCH = 25, EDGE = G * PITCH + 8;
+function mount({ stage, svg, read }, value) {
+  const C = Cam(45, 0.5, 1.72);
+  fit(C, [[0, 0, -6], [EDGE, EDGE, -6], [EDGE, 0, 0], [0, EDGE, 0], [0, 0, 46]], 200, 166);
+  const P = proj(C), front = facing(C), g = mk("g", {}, svg);
+  let reach = value, over = null;
+  put(solid(g), box(P, front, 0, 0, EDGE, EDGE, -6, 0, 10, 2.2));
+  const at = (i) => 16.5 + i * PITCH, REST = [1, 3];
+  const st = [];
+  for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) st.push({ i, j, x: at(i), y: at(j), h: 4 + ((i * 7 + j * 5) % 4) * 2 });
+  st.sort((a, b) => a.x + a.y - b.x - b.y).forEach((s) => { s.el = solid(g); s.sp = spring(s.h, { eps: 0.04 }); s.was = NaN; });
+  const mark = () => {
+    let best = null, d0 = 1e9;
+    for (const s of st) {
+      const d = over ? Math.hypot(s.x - over[0], s.y - over[1]) : (s.i === REST[0] && s.j === REST[1] ? 0 : 1e4);
+      s.sp.t = over ? s.h + 30 * clamp(1 - d / reach, 0, 1) : s.h + (d === 0 ? 24 : 0);
+      if (d < d0) { d0 = d; best = s; }
+    }
+    st.forEach((s) => s.el.sil.classList.toggle("hi", s === best)); read.textContent = over ? "near" : "rest";
+  };
+  mark();
+  return live(stage, svg, (dt) => {
+    let m = false;
+    for (const s of st) {
+      if (stepS(s.sp, dt)) m = true;
+      if (s.sp.x === s.was) continue;
+      s.was = s.sp.x;
+      put(s.el, box(P, front, s.x - 7.5, s.y - 7.5, s.x + 7.5, s.y + 7.5, 0, s.sp.x, 4, 1.6));
+    }
+    return m;
+  }, (p) => { over = unproj(C, p[0], p[1], 0); mark(); }, () => { over = null; mark(); }, (v) => { reach = v; mark(); });
+}
+hairline({ name: "field", means: "A market as a grid of companies. The ones near the pointer stand up, and the closest one lights up.", rules: [1, 3, 5, 6], range: [34, 52, 70], tour: [[130, 190], [200, 150], [280, 190], [200, 230], null], mount });
+}
 }
 export default FIGS;

@@ -67,7 +67,7 @@ export function UseTabs({ tabs }: { tabs: { name: string; icon: ReactNode; panel
   );
 }
 
-function PauseButton() {
+export function PauseButton() {
   const paused = usePaused();
   const label = paused ? "Play motion" : "Pause motion";
   return <button type="button" className="ps" aria-label={label} title={label} onClick={() => setPaused(!paused)}>{paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}</button>;

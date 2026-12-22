@@ -4,8 +4,9 @@ import { SiteMenu } from "@/components/SiteMenu";
 import { Wordmark } from "@/components/ui";
 import { readFilters, type Filters } from "@/lib/search";
 import { seoHeading, seoPath } from "@/lib/seo";
+import { GROUPS, SOLUTIONS } from "@/lib/solutions";
 
-// White bar with the menus. It stays in view on the home page only (home.css), because the job pages keep their own
+// White bar with the menus. It stays in view on the home, data and solutions pages (home.css), because the job pages keep their own
 // filter bar at the top while the list scrolls.
 export function SiteHeader() {
   return (
@@ -47,9 +48,25 @@ const FOOTER_GROUPS: { title: string; links: Filters[] }[] = [
   ] },
 ];
 
+const DATA_LINKS = [["/data/jobs", "Job data"], ["/data/tech-stack", "Tech stack lookup"], ["/data/buying-signals", "Buying signals"], ["/companies", "Companies hiring"], ["/early-access?use=api", "API (early access)"], ["/early-access?use=datasets", "Datasets (early access)"]];
+
 export function SiteFooter() {
   return (
     <footer className="border-t border-border">
+      <div className="mx-auto grid max-w-[1200px] gap-8 px-5 pt-10 sm:grid-cols-2 md:px-8 lg:grid-cols-4">
+        <nav aria-label="Hiring data">
+          <h2 className="text-meta font-bold text-ink">Hiring data</h2>
+          <ul className="mt-3 flex flex-col gap-2 text-meta text-muted">{DATA_LINKS.map(([href, name]) => <li key={href}><Link href={href} className="hover:text-ink hover:underline">{name}</Link></li>)}</ul>
+        </nav>
+        {GROUPS.map((g) => (
+          <nav key={g.key} aria-label={g.name}>
+            <h2 className="text-meta font-bold text-ink">{g.name}</h2>
+            <ul className="mt-3 flex flex-col gap-2 text-meta text-muted">
+              {SOLUTIONS.filter((s) => s.group === g.key).map((s) => <li key={s.slug}><Link href={`/solutions/${s.slug}`} prefetch={false} className="hover:text-ink hover:underline">{s.name}</Link></li>)}
+            </ul>
+          </nav>
+        ))}
+      </div>
       <div className="mx-auto grid max-w-[1200px] gap-8 px-5 pt-10 sm:grid-cols-3 md:px-8">
         {FOOTER_GROUPS.map((g) => (
           <nav key={g.title} aria-label={g.title}>

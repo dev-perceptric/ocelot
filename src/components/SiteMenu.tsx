@@ -1,46 +1,102 @@
 "use client";
 
-import { Briefcase, Building2, ChartColumn, ChevronDown, Flag, Grid2x2, Layers, Megaphone, Menu as MenuIcon, Target, TrendingUp, UserPlus, Users, Wrench, X } from "lucide-react";
+import { Bell, Briefcase, ChevronDown, CodeXml, Database, Flag, Layers, Menu as MenuIcon, Search, TrendingUp, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { SolutionIcon } from "@/components/data/SolutionIcon";
+import { GROUPS, SOLUTIONS } from "@/lib/solutions";
 
 // The menus in the site header: Data, Solutions and Signals open a panel, Job board and Post a job are plain links.
 // On small screens they all fold into one Menu button.
-type Item = { href: string; icon: typeof Layers; name: string; line: string };
-const MENUS: { name: string; groups: { title?: string; items: Item[] }[] }[] = [
-  { name: "Data", groups: [{ items: [
-    { href: "/jobs", icon: Briefcase, name: "Jobs", line: "Open jobs from company career pages" },
-    { href: "/companies", icon: Building2, name: "Companies", line: "Everyone hiring right now" },
-    { href: "/#numbers", icon: Wrench, name: "Tools and topics", line: "What job posts talk about most" },
-    { href: "/#ways", icon: Grid2x2, name: "API and datasets", line: "In the works, with early access" },
-  ] }] },
-  { name: "Solutions", groups: [
-    { title: "What you want to do", items: [
-      { href: "/#find", icon: Target, name: "Find customers", line: "Companies that need what you sell" },
-      { href: "/#numbers", icon: ChartColumn, name: "Study a market", line: "What companies use and plan" },
-      { href: "/#ways", icon: Layers, name: "Add it to your product", line: "Hiring data under your brand" },
-    ] },
-    { title: "Who you are", items: [
-      { href: "/#who", icon: Megaphone, name: "Agencies", line: "Find clients for your services" },
-      { href: "/#who", icon: Users, name: "Recruiters", line: "Spot roles you can fill" },
-      { href: "/#who", icon: TrendingUp, name: "Investors", line: "Follow how companies grow" },
-    ] },
-  ] },
-  { name: "Signals", groups: [{ items: [
-    { href: "/?signal=hubspot#find", icon: Layers, name: "Tools", line: "The tools a job post names" },
-    { href: "/?signal=team-sales#find", icon: Briefcase, name: "Hiring", line: "The teams that are growing" },
-    { href: "/?signal=first-sales-hire#find", icon: UserPlus, name: "First hires", line: "New roles, new needs" },
-    { href: "/?signal=soc-2#find", icon: Flag, name: "Projects", line: "Work a company describes" },
-  ] }] },
+type Counts = { jobs: number; tools: number; topics: number };
+const DATA: { href: string; icon: typeof Layers; name: string; line: string; count: keyof Counts; unit: string; search: string; signals: string }[] = [
+  { href: "/data/jobs", icon: Briefcase, name: "Jobs", line: "Open jobs from company career pages, each shown once", count: "jobs", unit: "live jobs", search: "/jobs", signals: "/?signal=team-sales#find" },
+  { href: "/data/tech-stack", icon: Layers, name: "Tech stacks", line: "The tools that companies name in their job posts", count: "tools", unit: "tool mentions", search: "/data/tech-stack#look", signals: "/?signal=hubspot#find" },
+  { href: "/data/buying-signals", icon: TrendingUp, name: "Buying signals", line: "Projects and plans that companies are hiring for", count: "topics", unit: "topic mentions", search: "/data/buying-signals#look", signals: "/?signal=soc-2#find" },
 ];
+const SIGNALS = [
+  { href: "/data/tech-stack", icon: Layers, name: "Tools", line: "The software a job post names" },
+  { href: "/?signal=team-sales#find", icon: Briefcase, name: "Hiring", line: "The teams that are growing" },
+  { href: "/?signal=first-sales-hire#find", icon: UserPlus, name: "First hires", line: "New roles, new needs" },
+  { href: "/data/buying-signals", icon: Flag, name: "Projects", line: "Work a company describes" },
+];
+const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+const tile = "flex size-9 shrink-0 items-center justify-center border border-line bg-tint rounded-[var(--radius-control)]";
+const chip = "inline-flex min-h-11 items-center gap-1.5 border border-border px-3 text-meta font-bold hover:border-ink rounded-[var(--radius-control)] lg:min-h-9";
+
+function DataPanel({ counts, shut }: { counts: Counts | null; shut: () => void }) {
+  return (
+    <div className="flex flex-col gap-3 bg-surface py-2 lg:w-[560px] lg:border lg:border-border lg:p-3 lg:shadow-lg lg:rounded-[var(--radius-card)]">
+      {DATA.map(({ href, icon: Icon, name, line, count, unit, search, signals }) => (
+        <div key={name} className="border border-border rounded-[var(--radius-card)]">
+          <Link href={href} onClick={shut} className="flex items-center gap-3 border-b border-line p-3 hover:bg-canvas rounded-t-[var(--radius-card)]">
+            <span className={tile}><Icon size={18} aria-hidden /></span>
+            <span className="min-w-0 flex-1"><span className="block font-bold">{name}</span><span className="block text-meta text-muted">{line}</span></span>
+            <span className="min-w-[92px] text-right">{counts?.[count] ? <><span className="block font-black">{short(counts[count])}</span><span className="block text-meta text-muted">{unit}</span></> : null}</span>
+          </Link>
+          <div className="flex flex-wrap gap-2 p-3">
+            <Link href={search} onClick={shut} className={chip} aria-label={`${name}: search`}><Search size={16} aria-hidden />Search</Link>
+            <Link href="/early-access?use=api" onClick={shut} className={chip} aria-label={`${name}: API, early access`}><CodeXml size={16} aria-hidden />API</Link>
+            <Link href="/early-access?use=datasets" onClick={shut} className={chip} aria-label={`${name}: dataset, early access`}><Database size={16} aria-hidden />Dataset</Link>
+            <Link href={signals} onClick={shut} className={chip} aria-label={`${name}: signals`}><Bell size={16} aria-hidden />Signals</Link>
+          </div>
+        </div>
+      ))}
+      <p className="px-1 text-meta text-muted">The API and datasets are still being built, so those links open the early access form.</p>
+    </div>
+  );
+}
+
+function SolutionsPanel({ shut }: { shut: () => void }) {
+  return (
+    <div className="grid gap-x-2 bg-surface py-2 lg:grid-cols-3 lg:border lg:border-border lg:p-4 lg:shadow-lg lg:rounded-[var(--radius-card)]">
+      {GROUPS.map((g, i) => (
+        <div key={g.key} className={`flex flex-col ${i ? "border-line max-lg:mt-2 max-lg:border-t max-lg:pt-2 lg:border-l lg:pl-2" : ""}`}>
+          <p className="px-2.5 pb-1 pt-1 font-bold">{g.name}</p>
+          {SOLUTIONS.filter((s) => s.group === g.key).map((s) => (
+            <Link key={s.slug} href={`/solutions/${s.slug}`} onClick={shut} prefetch={false} className="flex items-center gap-3 p-2.5 hover:bg-canvas rounded-[var(--radius-control)]">
+              <span className={tile}><SolutionIcon slug={s.slug} /></span>
+              <span><span className="block font-bold">{s.name}</span><span className="block text-meta text-muted">{s.line}</span></span>
+            </Link>
+          ))}
+          <Link href={`/solutions#${g.key}`} onClick={shut} className="mt-auto flex min-h-11 items-center px-2.5 font-bold underline underline-offset-4 hover:bg-canvas rounded-[var(--radius-control)]">{g.all}</Link>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SignalsPanel({ shut }: { shut: () => void }) {
+  return (
+    <div className="bg-surface py-1 lg:w-[340px] lg:border lg:border-border lg:p-3 lg:shadow-lg lg:rounded-[var(--radius-card)]">
+      {SIGNALS.map(({ href, icon: Icon, name, line }) => (
+        <Link key={name} href={href} onClick={shut} className="flex items-center gap-3 p-2.5 hover:bg-canvas rounded-[var(--radius-control)]">
+          <span className={tile}><Icon size={18} aria-hidden /></span>
+          <span><span className="block font-bold">{name}</span><span className="block text-meta text-muted">{line}</span></span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+const MENUS = ["Data", "Solutions", "Signals"] as const;
 
 export function SiteMenu() {
   const path = usePathname();
   const [open, setOpen] = useState<string | null>(null);
   const [folded, setFolded] = useState(true);
   const nav = useRef<HTMLDivElement>(null);
+  const [counts, setCounts] = useState<Counts | null>(null);
+  const asked = useRef(false);
   const shut = () => { setOpen(null); setFolded(true); };
+
+  // The numbers are asked for when the Data menu first opens, so no page waits for them.
+  useEffect(() => {
+    if (open !== "Data" || asked.current) return;
+    asked.current = true;
+    fetch("/api/home/counts").then((r) => (r.ok ? r.json() as Promise<Counts> : null)).then(setCounts).catch(() => { asked.current = false; });
+  }, [open]);
 
   useEffect(() => {
     if (!open && folded) return;
@@ -66,26 +122,15 @@ export function SiteMenu() {
       <nav id="site-menu" aria-label="Main"
         className={`${folded ? "hidden" : "flex"} absolute inset-x-0 top-full z-40 max-h-[80vh] flex-col overflow-y-auto border-b border-border bg-surface px-5 pb-5 lg:static lg:flex lg:max-h-none lg:flex-row lg:gap-1 lg:overflow-visible lg:border-0 lg:p-0`}>
         {MENUS.map((m) => (
-          <div key={m.name} className="lg:relative"
-            onPointerEnter={(e) => { if (e.pointerType === "mouse" && window.innerWidth >= 1024) setOpen(m.name); }}
+          <div key={m} className={m === "Solutions" ? "" : "lg:relative"}
+            onPointerEnter={(e) => { if (e.pointerType === "mouse" && window.innerWidth >= 1024) setOpen(m); }}
             onPointerLeave={(e) => { if (e.pointerType === "mouse" && window.innerWidth >= 1024) setOpen(null); }}>
-            <button type="button" aria-expanded={open === m.name} onClick={(e) => { const mouse = (e.nativeEvent as PointerEvent).pointerType === "mouse" && window.innerWidth >= 1024; setOpen(open === m.name && !mouse ? null : m.name); }} className={`${link} w-full justify-between gap-1.5 aria-expanded:bg-canvas`}>
-              {m.name} <ChevronDown size={16} aria-hidden className={`transition-transform ${open === m.name ? "rotate-180" : ""}`} />
+            <button type="button" aria-expanded={open === m} onClick={(e) => { const mouse = (e.nativeEvent as PointerEvent).pointerType === "mouse" && window.innerWidth >= 1024; setOpen(open === m && !mouse ? null : m); }} className={`${link} w-full justify-between gap-1.5 aria-expanded:bg-canvas`}>
+              {m} <ChevronDown size={16} aria-hidden className={`transition-transform ${open === m ? "rotate-180" : ""}`} />
             </button>
-            <div className={`${open === m.name ? "" : "hidden"} lg:absolute lg:left-0 lg:top-full lg:pt-2`}>
-              <div className={`grid gap-x-3 border-border bg-surface py-1 lg:border lg:p-3 lg:shadow-lg lg:rounded-[var(--radius-card)] ${m.groups.length > 1 ? "lg:w-[620px] lg:grid-cols-2" : "lg:w-[340px]"}`}>
-                {m.groups.map((g, i) => (
-                  <div key={i}>
-                    {g.title ? <p className="px-2.5 pb-1 pt-2 text-meta font-bold">{g.title}</p> : null}
-                    {g.items.map(({ href, icon: Icon, name, line }) => (
-                      <Link key={name} href={href} onClick={shut} className="grid grid-cols-[36px_1fr] items-center gap-3 p-2.5 hover:bg-canvas rounded-[var(--radius-control)]">
-                        <span className="flex size-9 items-center justify-center border border-line bg-tint rounded-[var(--radius-control)]"><Icon size={18} aria-hidden /></span>
-                        <span><span className="block font-bold">{name}</span><span className="block text-meta text-muted">{line}</span></span>
-                      </Link>
-                    ))}
-                  </div>
-                ))}
-              </div>
+            {/* The space above each panel belongs to it, so the pointer can cross from the button without closing it. */}
+            <div className={`${open === m ? "" : "hidden"} lg:absolute lg:z-50 lg:pt-2 ${m === "Solutions" ? "lg:inset-x-0 lg:top-[56px] lg:mx-auto lg:max-w-[1160px] lg:px-5" : "lg:left-0 lg:top-full"}`}>
+              {m === "Data" ? <DataPanel counts={counts} shut={shut} /> : m === "Solutions" ? <SolutionsPanel shut={shut} /> : <SignalsPanel shut={shut} />}
             </div>
           </div>
         ))}

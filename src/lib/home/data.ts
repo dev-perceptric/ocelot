@@ -4,7 +4,7 @@ import { supabaseReady } from "@/lib/env";
 import { countJobs, hiringCompanies, searchJobs, type SearchInput } from "@/lib/queries";
 import { createVisitor } from "@/lib/supabase/server";
 import { CATEGORIES } from "@/lib/taxonomy";
-import { asQuery, quoteFor, toolsIn, TOOLS, TOPICS, type Pick, type Quote, isSystem } from "./signals";
+import { asQuery, isSystem, quoteFor, stackOf, toolsIn, TOOLS, TOPICS, type Pick, type Quote, type Stack } from "./signals";
 
 // The live numbers and examples on the home page. Counts change slowly, so they're kept for a day and shared by every
 // visitor; the companies and jobs under them are at most 5 minutes old (searchJobs keeps those).
@@ -20,15 +20,16 @@ async function counted(searches: [string, SearchInput][]): Promise<Record<string
   return out;
 }
 
-const cachedCounts = unstable_cache(async () => counted([
-  ...TOOLS.map((t): [string, SearchInput] => [t.name, { q: asQuery(t.name) }]),
-  ...TOPICS.map((t): [string, SearchInput] => [t, { q: asQuery(t) }]),
-]), ["home-counts-v1"], { revalidate: 86_400 });
+// Tools and topics are counted apart, so one slow half never empties the other.
+const cachedTools = unstable_cache(async () => counted(TOOLS.map((t) => [t.name, { q: asQuery(t.name) }])), ["home-tools-v1"], { revalidate: 86_400 });
+const cachedTopics = unstable_cache(async () => counted(TOPICS.map((t) => [t, { q: asQuery(t) }])), ["home-topics-v1"], { revalidate: 86_400 });
 
 // How many live job posts mention each tool and topic. Empty when the database can't answer; the page then hides them.
 export async function mentions(): Promise<Record<string, number>> {
   if (!supabaseReady) return {};
-  try { return await cachedCounts(); } catch (e) { console.error(e); return {}; }
+  const none = (e: unknown): Record<string, number> => { console.error(e); return {}; };
+  const [tools, topics] = await Promise.all([cachedTools().catch(none), cachedTopics().catch(none)]);
+  return { ...tools, ...topics };
 }
 
 const cachedAreas = unstable_cache(async () => counted(CATEGORIES.map((c) => [c.slug, { category: c.slug }])), ["home-areas-v1"], { revalidate: 86_400 });
@@ -49,7 +50,7 @@ export type Signals = { total: number; rows: SignalRow[] };
 // Companies whose live job posts match a pick, one job each, with the sentence the words were found in.
 const cachedSignals = unstable_cache(async (key: string): Promise<Signals> => {
   const pick = JSON.parse(key) as Pick;
-  const [{ jobs, total }, companies] = await Promise.all([searchJobs(pick.q ? { q: asQuery(pick.q) } : { category: pick.category }, 1, 24), hiringCompanies()]);
+  const [{ jobs, total }, companies] = await Promise.all([searchJobs({ q: pick.q ? asQuery(pick.q) : undefined, category: pick.category, industry: pick.industry }, 1, 24), hiringCompanies()]);
   if (!jobs.length) throw new Error(`home signals: nothing for ${pick.label}`);
   const { data, error } = await createVisitor().from("jobs").select("id, description").in("id", jobs.map((j) => j.id));
   if (error) throw new Error(`home signals: ${error.message}`);
@@ -70,9 +71,42 @@ const cachedSignals = unstable_cache(async (key: string): Promise<Signals> => {
   });
   // Companies with a logo first, so the examples are easy to recognise.
   return { total, rows: rows.sort((a, b) => Number(Boolean(b.logo)) - Number(Boolean(a.logo))).slice(0, 6) };
-}, ["home-signals-v2"], { revalidate: 3600 });
+}, ["home-signals-v3"], { revalidate: 3600 });
 
 export async function signalsFor(pick: Pick): Promise<Signals> {
   if (!supabaseReady) return { total: 0, rows: [] };
   try { return await cachedSignals(JSON.stringify(pick)); } catch (e) { console.error(e); return { total: 0, rows: [] }; }
+}
+
+// Companies that fit what someone typed, for the tool lookup. Names only, from the list of companies hiring.
+export async function companiesLike(typed: string, max = 7): Promise<{ name: string; slug: string; logo: string | null }[]> {
+  const q = typed.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const all = (await hiringCompanies()).filter((c) => !isSystem(c.name));
+  const starts = all.filter((c) => c.name.toLowerCase().startsWith(q)), holds = all.filter((c) => !starts.includes(c) && c.name.toLowerCase().includes(q));
+  return [...starts, ...holds].slice(0, max).map((c) => ({ name: c.name, slug: c.slug, logo: c.logo_url }));
+}
+
+// The tools one company names, read from its newest live job posts (up to 100). Kept for a day.
+const READ = 100;
+const cachedStack = unstable_cache(async (slug: string): Promise<Stack | null> => {
+  const c = (await hiringCompanies()).find((x) => x.slug === slug);
+  if (!c || isSystem(c.name)) return null;
+  const db = createVisitor();
+  const { data: org, error: noOrg } = await db.from("orgs").select("id").eq("slug", slug).maybeSingle();
+  if (noOrg) throw new Error(`company stack: ${noOrg.message}`);
+  if (!org) return null;
+  const { data, error } = await db.from("jobs").select("title, slug, description").eq("org_id", org.id).eq("status", "published")
+    .order("published_at", { ascending: false }).limit(READ);
+  if (error) throw new Error(`company stack: ${error.message}`);
+  const posts = data ?? [];
+  return { company: c.name, slug, logo: c.logo_url, open: c.jobs, read: posts.length, tools: stackOf(c.name, posts) };
+}, ["company-stack-v2"], { revalidate: 86_400 });
+
+// Null: no such company on the list. Undefined: the database didn't answer.
+export async function companyStack(slug: string): Promise<Stack | null | undefined> {
+  if (!supabaseReady) return null;
+  // Only companies on the list are read and kept, so made-up addresses never fill the cache.
+  if (!(await hiringCompanies()).some((c) => c.slug === slug)) return null;
+  try { return await cachedStack(slug); } catch (e) { console.error(e); return undefined; }
 }
