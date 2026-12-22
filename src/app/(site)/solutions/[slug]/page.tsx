@@ -43,7 +43,7 @@ export default async function SolutionPage({ params }: Props) {
           <p className="eb"><Link href="/solutions">Solutions</Link> <span aria-hidden>/</span> {s.name}</p>
           <h1>{s.title[0]} <mark>{s.title[1]}</mark></h1>
           <p className="lede">{s.lede}</p>
-          <div className="act l"><a href="#live" className="b p">{s.panel === "stack" ? "Look up a company" : s.panel === "api" ? "See an example" : "See live examples"}</a><More href={`${EARLY}?use=${s.use}`}>Get early access</More></div>
+          <div className="act l"><a href="#live" className="b p">{s.panel === "stack" ? "Look up a company" : s.panel === "api" ? "See an example" : "See live examples"}</a>{s.panel === "api" ? <More href="/docs/api">Read the API docs</More> : <More href={`${EARLY}?use=${s.use}`}>Get early access</More>}</div>
         </div>
         <Photo name={s.photo} alt={s.alt} first />
       </div></section>

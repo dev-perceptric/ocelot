@@ -19,10 +19,10 @@ npm run test:db              # access tests, needs a local Postgres (DATABASE_UR
 
 Billing runs from Perceptric LLC (Delaware, US) through the Stripe account named Ocelot (`acct_1UdnRxGwxuL6T0Iy`), in US dollars. Prices live in `src/lib/packages.ts`. Payments stay off until you turn them on, so jobs need no credit until then.
 
-Where it stands (1 December 2026): the account's details are in, and the live webhook exists. Card payments and payouts are off until the steps marked "to do" are done.
+Where it stands (22 December 2026): the account is verified, and the live webhook exists. No payment page has been opened yet, so the two secrets in step 4 haven't been tried. Ocelot's own payments stay off until the steps marked "to do" are done.
 
-1. To do: Stripe Dashboard → Settings → Business → finish verification. Stripe is waiting on an ID document for the company representative, and card payments stay off until it's in.
-2. To do: Settings → Payouts → add the bank account for payouts.
+1. Done: verification. To do: in Settings → Business, add the API to the business description, which only mentions job listings so far.
+2. To do: Settings → Payouts → check that a bank account for payouts is there.
 3. Done: the live webhook `https://joinocelot.com/api/stripe/webhook` (`we_1UhsNEGwxuL6T0IyiQil15Qa`) with the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. To make another (for test mode, say): Developers → Webhooks → Add endpoint with the same address and events.
 4. To do: Developers → API keys → copy the live Secret key into `STRIPE_SECRET_KEY` in `/docker/ocelot-web/.env` on the server. Developers → Webhooks → the endpoint above → reveal the Signing secret and copy it into `STRIPE_WEBHOOK_SECRET` in the same file. Then `cd /docker/ocelot-web && docker compose up -d`. Never put either secret in the repository.
 5. To do: Settings → Customer emails → turn on receipts for successful payments.
@@ -87,13 +87,14 @@ npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,rea
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable> NEXT_PUBLIC_SITE_URL=http://localhost:3100 npm run build
 cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/
 (cd .next/standalone && PORT=3100 HOSTNAME=localhost SUPABASE_SERVICE_ROLE_KEY=<secret> STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_URL=http://127.0.0.1:4243 ATS_TEST_URL=http://127.0.0.1:4244 node server.js) &
-# The jobs API: the same build, answering only /v1 (tests/e2e/api.cjs and data.cjs).
+# The jobs API: the same build, answering only /v1 (tests/e2e/api.cjs, data.cjs and docs.cjs).
 (cd .next/standalone && PORT=3101 HOSTNAME=localhost API_ONLY=1 CRON_DISABLED=1 SUPABASE_SERVICE_ROLE_KEY=<secret> node server.js) &
 node tests/e2e/team.cjs
 node tests/e2e/agency.cjs
 node tests/e2e/admin.cjs
 node tests/e2e/data.cjs
 node tests/e2e/api.cjs
+node tests/e2e/docs.cjs        # runs every example and script in the API docs; needs python3 with requests
 node tests/e2e/agency-admin.cjs
 node tests/e2e/auth.cjs
 node tests/e2e/jobs.cjs

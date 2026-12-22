@@ -1,7 +1,6 @@
 // The jobs API end to end, on a real local Supabase and the real server: the calls, credits, limits and mistakes.
 // Needs a second copy of the app with API_ONLY=1 on port 3101, next to the usual one (docs/setup.md, "End-to-end tests").
 const { execSync } = require("child_process");
-const { readFileSync } = require("fs");
 const API = "http://localhost:3101", SITE = "http://localhost:3100";
 const sql = (q) => execSync("psql postgres://postgres:postgres@127.0.0.1:54322/postgres -qtA -v ON_ERROR_STOP=1", { input: q }).toString().trim();
 let bad = 0;
@@ -146,16 +145,6 @@ const ask = async (key, method, path, body, headers = {}) => {
   r = await a("POST", "jobs/count", { words: `x' or 1=1; -- %_ "` });
   ok(r.status === 200, "odd characters are only text");
 
-  // The guide's examples, word for word.
-  const guide = readFileSync(`${__dirname}/../../src/app/data/account/start/page.tsx`, "utf8");
-  const list = (part) => Object.fromEntries([...part.matchAll(/^ {2}\["(\w+)", (?:'(.+?)'|"(.+?)"), "/gm)].map((m) => [m[1], JSON.parse((m[2] ?? m[3]).replace("0019c568-...", org))]));
-  const [jobPart, companyPart] = guide.split("const COMPANY_FILTERS");
-  const values = list(jobPart), forCompanies = list(companyPart);
-  for (const [name, v] of Object.entries(forCompanies)) { r = await a("POST", "companies/count", { ...(name === "new_since" ? { tools: ["salesforce"] } : {}), [name]: v }); ok(r.status === 200, `the guide's ${name} works${r.status === 200 ? "" : `: ${r.body.error.message}`}`); }
-  ok(Object.keys(forCompanies).length === 8, "all 8 company filters are in the guide");
-  for (const [name, v] of Object.entries(values)) { r = await a("POST", "jobs/count", { [name]: v }); ok(r.status === 200, `the guide's ${name} works${r.status === 200 ? "" : `: ${r.body.error.message}`}`); }
-  ok(Object.keys(values).length === 17, "all 17 filters are in the guide");
-  for (const m of guide.matchAll(/call\("((?:jobs|companies)\/(?:count|search))", '(.+?)'\)/g)) { r = await a("POST", m[1], JSON.parse(m[2])); ok([200, 402].includes(r.status), `the guide's ${m[1]} example works`); }
 
   // Limits.
   await sleep(1000);

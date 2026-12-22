@@ -42,7 +42,7 @@ const FREE_THINGS = [
 const faq = (sales: boolean): Question[] => [
   ["Can I buy credits today?", sales ? "Yes. Make an account, pick a pack and pay by card on Stripe's page. Your credits usually arrive within a minute."
     : "Not yet. A small group of testers is using the API for free right now, and we'd like to fix what they find first. If you ask for early access, we'll email you when it opens."],
-  ["What is an API?", "It's a way for your software to ask ours for data. For example, your sales tool could ask Ocelot each morning which companies in Canada started naming Salesforce, and show them to your team."],
+  ["What is an API?", "It's a way for your software to ask ours for data. For example, your sales tool could ask Ocelot each morning which companies in Canada started naming Salesforce, and show them to your team. The API docs on this site show what that looks like, step by step."],
   ["What do I get for my credits?", `One credit gets you one full job: the title, places, dates, the job text and a link to the original post, along with the name of the company behind it. ${COMPANY_CREDITS} credits get you one company with everything its live job posts tell us, which is its tools, topics, buying signals and open jobs by team and country.`],
   ["How do you know which tools a company uses?", "We read its live job posts and note the tools they name. Each tool comes with a job post and the sentence it was in, so you can check it yourself. A mention usually means the company uses the tool, but some posts say \"HubSpot or similar,\" so it helps to read that sentence first."],
   ["How far back does the company data go?", "We started keeping these records in December 2026, so \"first seen\" can't be earlier than the oldest live job post we had then. Every day adds to it, and a tool stays on the company's record with its last date after the job post is gone."],
@@ -64,7 +64,7 @@ export default async function Pricing() {
 
         <PricePicker open={open} sales={sales} tools={TOOL_TERMS.length} topics={TOPIC_TERMS.length} />
         <p className="ask">Prices are in US dollars. Want to post a job instead? <Link href="#posting">See job board prices</Link></p>
-        <p className="ask">Already invited? <Link href="/data/account">Open your account</Link></p>
+        <p className="ask">Want to see how it works first? <Link href="/docs/api">Read the API docs</Link>. Already invited? <Link href="/data/account">Open your account</Link></p>
       </div></section>
 
       <section className="pb"><div className="w">

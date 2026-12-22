@@ -48,7 +48,7 @@ export default async function DataAccount() {
         </div>
         <p className="mt-2 max-w-[640px] text-body text-muted">
           {account.suspended_at ? "This account is suspended, so its keys don't work. Write to hello@joinocelot.com and we'll sort it out together."
-            : <>Make a key below, then follow the <Link href="/data/account/start" className="underline">first steps</Link> to get your first jobs and companies.</>}
+            : <>Make a key below, then follow <Link href="/docs/api/quickstart" className="underline">the docs</Link> to get your first jobs and companies in about 5 minutes.</>}
         </p>
       </div>
 

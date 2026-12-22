@@ -102,7 +102,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
               <h2>Add hiring data to your own product</h2>
               <p>Our API is a way for your software to ask Ocelot for live jobs, or for companies with the tools and signals found in their posts. A few testers are using it now. Here&apos;s how one job could look in your product.</p>
               <InYourProduct logo={example} />
-              <div className="pf"><Link href={`${EARLY}?use=api`} className="b k">Ask about the API <ArrowRight size={18} aria-hidden /></Link></div>
+              <div className="pf"><Link href="/docs/api" className="b k">Read the API docs <ArrowRight size={18} aria-hidden /></Link></div>
             </> },
             { name: "Market research", icon: <ChartColumn size={18} aria-hidden />, panel: <>
               <h2>See where a market is heading</h2>

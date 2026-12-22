@@ -2,7 +2,7 @@
 
 Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and the companies behind them, and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
 
-**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is live. Part 4 (buying credits by card) is built, with sales switched off until the list under "Before anyone pays" is done. Part 5 (company data: tools, topics and buying signals) is built. The pricing page went up before part 6, and changes by itself when the API and sales are switched on.**
+**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is live. Part 4 (buying credits by card) is built, with sales switched off until the list under "Before anyone pays" is done. Part 5 (company data: tools, topics and buying signals) is live. Part 6 (the docs) is built, and the invitation to the early access list waits for the list under "Before anyone pays". The pricing page went up before part 6, and changes by itself when the API and sales are switched on.**
 
 ## Who it's for
 
@@ -131,7 +131,7 @@ Packs come first because Ocelot's Stripe code already takes one-time payments. M
 | Container | `ocelot-api`: the same image as the website with 512 MB of memory, which answers only `/v1` |
 | Personal details | Email addresses and phone numbers are taken out of the job text before it's sent |
 | Description switch | One setting leaves the job text out for everyone, in case the lawyer advises it. Title, place, pay, dates and link stay |
-| Pages | Keys, use and packs at `/data/account`. Docs with examples to copy at `/docs/api`, and an OpenAPI file, which lets tools set themselves up |
+| Pages | Keys, use and packs at `/data/account`. Docs with examples to copy at `/docs/api`, and an OpenAPI file at `/docs/api/openapi.json`, which lets tools set themselves up |
 
 ## The parts, in order
 
@@ -144,7 +144,7 @@ Each part is tested and can go live by itself.
 | 3 | **The calls**, in their own container, open to a few invited people for free | Real use shows what's missing before anyone pays |
 | 4 | **Buying credits**, use by day, and an email when credits run low | |
 | 5 | **Company data**: search companies by tool, topic and buying signal | The website already shows this data, and the API only sold jobs. TheirStack sells both from one balance |
-| 6 | **Docs, and an invitation** to everyone on the early access list. The pricing page is built already and follows the switches in Admin | The launch |
+| 6 | **Docs** at `/docs/api`, then **an invitation** to everyone on the early access list. The pricing page is built already and follows the switches in Admin | The launch |
 | 7 | Later, by demand: webhooks (Ocelot calls the customer when a new job fits), a connection for AI assistants (MCP), whole datasets, monthly plans | The early access list says which ones people want |
 
 About part 1:
@@ -171,7 +171,6 @@ About part 2 (`supabase/migrations/068_data_accounts.sql`):
 About part 3 (`supabase/migrations/069_data_api.sql`, `src/lib/dataApi/`, `src/app/v1/`):
 - The container is `ocelot-api` (`deploy/ocelot-api/`). `deploy/add-api.sh` sets it up with one command, and gives it only the three database settings. Every other copy of the app answers `/v1` with a 404.
 - Admin → API invites people by email, turns job text on or off for everyone, and shows calls per account. Invited people can make an account while `data_open` is off. Taking an invite back doesn't close an account.
-- Testers read `/data/account/start`, a short guide. `tests/e2e/api.cjs` runs every example and filter in it.
 - Search is `api_search`: the website's own search, newest first, with companies' own posts and left-out companies never found. `api_count` is written from the same text, so the two can't disagree.
 - The jobs are read first and paid for last, so a hiccup in between costs nobody a credit.
 - "Paid" for the speed limits means bought credits that haven't ended. Credits Ocelot gives don't lift the limit of 500 calls a day.
@@ -200,6 +199,26 @@ About part 5 (`supabase/migrations/071_company_data.sql`, `src/lib/terms.ts`, `s
 - `quote` is the sentence that names the tool, with emails and phone numbers taken out. It follows the same switch as the job text. A company search shows it for the first 5 terms asked for, and `GET /v1/companies/{id}` shows it for all of them.
 - What it can't do: a post that says "HubSpot or similar" counts as naming HubSpot, which is why the sentence is there. Recruiting agencies name their clients' tools. Two tools joined by a slash ("Salesforce/HubSpot") are missed by the word search. "Without" means nobody saw it, which isn't proof. History starts on the day this goes live, going back to the oldest live job (20 November 2026).
 - Left out on purpose: how many new jobs a company opened in the last month. Ocelot added most boards in one go, so the numbers would look like growth that didn't happen.
+
+About part 6, the docs (`content/api-docs/`, `src/lib/apiDocs/`, `src/app/(site)/docs/api/`):
+
+| Group | Pages |
+|---|---|
+| Get started | Overview, first jobs in five minutes, your key, credits |
+| Basics | Paging, limits, errors, what can change, tools (OpenAPI file, Postman, AI assistants) |
+| Guides | Keep a job board up to date, find companies to sell to, watch for new tools and signals, look up companies you know |
+| Jobs | Search, count, get one, check status, what a job looks like |
+| Companies | Search, count, get one, find by name, what a company looks like |
+| Lists and account | The lists call, the credits call |
+| The data | Every tool, topic and signal, every place and job word, where the data comes from and what it can't tell you |
+
+- The words live in `content/api-docs/*.md`, one file a page. The calls, filters, fields, errors and examples live once, in `src/lib/apiDocs/spec.ts`. The pages, the OpenAPI file, the text version for AI assistants and the search box are all made from those two, so they can't disagree.
+- `tests/apiDocs.test.ts` fails when the API has a filter, field, error or call the docs don't, or the other way around. The example job and company in the docs are what the real code makes from an example row.
+- `tests/e2e/docs.cjs` runs every example in curl, JavaScript and Python against the real API, and checks each answer against the OpenAPI file. The scripts in the guides are files of their own (`content/api-docs/scripts/`), and the test runs those too.
+- Every error now has a `docs` link to the part of the docs that explains it.
+- The docs are open to everyone and in the sitemap. While `data_open` is off, they say that only invited people can make a key.
+- `/data/account/start`, the testers' short guide, now sends people to the docs.
+- Found while writing: `no_agencies` leaves out companies whose hiring an agency runs on Ocelot. Almost no company in the API is one, so it removes very little. The docs say so. Marking the recruiting agencies among the imported companies would make it useful.
 
 Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a page, without the time to send them):
 
@@ -245,6 +264,7 @@ It runs on the server and database Ocelot already has. The only new cost is Stri
 | New container, database space, emails | $0 | $0 |
 | Stripe fees: 2.9% + 30¢, plus 1.5% for cards from outside the US, half of them (check) | about $12 on $295 of sales (5 at $59) | about $269 on $6,950 of sales (50 at $139) |
 | Company data: space in the same database, a few minutes of its time each day | $0 | $0 |
+| Docs: pages of the website, made ahead of time | $0 | $0 |
 | **Milestone 16 adds** | **about $12** | **about $269** |
 | **Ocelot in total** | **about $42** | **about $594** |
 

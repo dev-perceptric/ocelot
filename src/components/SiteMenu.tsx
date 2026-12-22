@@ -12,10 +12,10 @@ import { SIGNAL_GROUPS } from "@/lib/signalPages";
 // The menus in the site header: Data, Solutions and Signals open a panel, Pricing, Job board and Post a job are plain links.
 // On small screens they all fold into one Menu button.
 type Counts = { jobs: number; tools: number; topics: number };
-const DATA: { href: string; icon: typeof Layers; name: string; line: string; count: keyof Counts; unit: string; search: string; signals: string }[] = [
-  { href: "/data/jobs", icon: Briefcase, name: "Jobs", line: "Open jobs from company career pages, each shown once", count: "jobs", unit: "live jobs", search: "/jobs", signals: "/signals#hiring" },
-  { href: "/data/tech-stack", icon: Layers, name: "Tech stacks", line: "The tools that companies name in their job posts", count: "tools", unit: "tool mentions", search: "/data/tech-stack#look", signals: "/signals#tools" },
-  { href: "/data/buying-signals", icon: TrendingUp, name: "Buying signals", line: "Projects and plans that companies are hiring for", count: "topics", unit: "topic mentions", search: "/data/buying-signals#look", signals: "/signals#plans" },
+const DATA: { href: string; icon: typeof Layers; name: string; line: string; count: keyof Counts; unit: string; search: string; api: string; signals: string }[] = [
+  { href: "/data/jobs", icon: Briefcase, name: "Jobs", line: "Open jobs from company career pages, each shown once", count: "jobs", unit: "live jobs", search: "/jobs", api: "/docs/api/search-jobs", signals: "/signals#hiring" },
+  { href: "/data/tech-stack", icon: Layers, name: "Tech stacks", line: "The tools that companies name in their job posts", count: "tools", unit: "tool mentions", search: "/data/tech-stack#look", api: "/docs/api/search-companies", signals: "/signals#tools" },
+  { href: "/data/buying-signals", icon: TrendingUp, name: "Buying signals", line: "Projects and plans that companies are hiring for", count: "topics", unit: "topic mentions", search: "/data/buying-signals#look", api: "/docs/api/tools-and-topics", signals: "/signals#plans" },
 ];
 const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 const tile = "flex size-9 shrink-0 items-center justify-center border border-line bg-tint rounded-[var(--radius-control)]";
@@ -24,7 +24,7 @@ const chip = "inline-flex min-h-11 items-center gap-1.5 border border-border px-
 function DataPanel({ counts, shut }: { counts: Counts | null; shut: () => void }) {
   return (
     <div className="flex flex-col gap-3 bg-surface py-2 lg:w-[560px] lg:border lg:border-border lg:p-3 lg:shadow-lg lg:rounded-[var(--radius-card)]">
-      {DATA.map(({ href, icon: Icon, name, line, count, unit, search, signals }) => (
+      {DATA.map(({ href, icon: Icon, name, line, count, unit, search, api, signals }) => (
         <div key={name} className="border border-border rounded-[var(--radius-card)]">
           <Link href={href} onClick={shut} className="flex items-center gap-3 border-b border-line p-3 hover:bg-canvas rounded-t-[var(--radius-card)]">
             <span className={tile}><Icon size={18} aria-hidden /></span>
@@ -33,13 +33,13 @@ function DataPanel({ counts, shut }: { counts: Counts | null; shut: () => void }
           </Link>
           <div className="flex flex-wrap gap-2 p-3">
             <Link href={search} onClick={shut} className={chip} aria-label={`${name}: search`}><Search size={16} aria-hidden />Search</Link>
-            <Link href="/early-access?use=api" onClick={shut} className={chip} aria-label={`${name}: API, early access`}><CodeXml size={16} aria-hidden />API</Link>
+            <Link href={api} onClick={shut} prefetch={false} className={chip} aria-label={`${name}: API docs`}><CodeXml size={16} aria-hidden />API</Link>
             <Link href="/early-access?use=datasets" onClick={shut} className={chip} aria-label={`${name}: dataset, early access`}><Database size={16} aria-hidden />Dataset</Link>
             <Link href={signals} onClick={shut} className={chip} aria-label={`${name}: signals`}><Bell size={16} aria-hidden />Signals</Link>
           </div>
         </div>
       ))}
-      <p className="px-1 text-meta text-muted">A few testers are using the API, and datasets are still being built, so those links open the early access form.</p>
+      <p className="px-1 text-meta text-muted">The API links open its docs. Datasets are still being built, so those open the early access form.</p>
     </div>
   );
 }

@@ -30,7 +30,7 @@ const FAQ: Question[] = [
   ["How fresh are they?", "Ocelot checks most job boards at least once a day. When a company takes a job down, it drops off the list, so you spend less time on roles that are already filled."],
   ["What if the same job is posted twice?", "Companies often post one job in several places. Ocelot looks for copies and shows the job once, which keeps the counts closer to the truth."],
   ["Can I leave out recruiting agencies?", "You can turn off jobs posted by agencies that use Ocelot. Some agencies post through other systems, and those can still show up in your results."],
-  ["Can I get the jobs as a file or through an API?", "A few testers are using the API now, and files are still a plan. If you ask for early access, please tell us which one you'd use, because it helps us decide what to work on next."],
+  ["Can I get the jobs as a file or through an API?", "A few testers are using the API now, and its docs are open to everyone, so you can see what it does. Files are still a plan. If you ask for early access, please tell us which one you'd use, because it helps us decide what to work on next."],
   ["What does it cost?", `Searching on the site is free, and so are saved searches. The API will give you ${FREE_JOBS} jobs a month for free, with packs from ${dollars(DATA_PACKS[0].cents)} when you need more. The pricing page has the full list.`],
 ];
 
@@ -60,7 +60,7 @@ export default async function JobData() {
           </ul>
           <div className="act l">
             <Link href="/jobs" className="b p">Search jobs</Link>
-            <Link href="/early-access?use=api" className="b">Ask about the API</Link>
+            <Link href="/docs/api" className="b">Read the API docs</Link>
             <More href="/companies">See who&apos;s hiring most</More>
           </div>
         </div>

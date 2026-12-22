@@ -29,6 +29,8 @@ class Refusal extends Error {
   status: number; code: string; headers: Record<string, string>;
   constructor(status: number, code: string, message: string, headers: Record<string, string> = {}) { super(message); this.status = status; this.code = code; this.headers = headers; }
 }
+// What went wrong, with a link to the part of the docs that explains it.
+const mistake = (status: number, code: string, message: string, headers?: Record<string, string>) => reply(status, { error: { code, message, docs: `https://joinocelot.com/docs/api/errors#${code}` } }, headers);
 type Caller = { account: string; texts: boolean };
 type Db = ReturnType<typeof createAdmin>;
 type Call = (db: Db, who: Caller, req: Request, id: string) => Promise<unknown>;
@@ -197,7 +199,7 @@ const CALLS: Record<string, Partial<Record<string, Call>>> = {
 
 export async function answer(req: Request, path: string[]): Promise<Response> {
   // Every other copy of the app (the website, the hourly run) leaves these addresses alone.
-  if (process.env.API_ONLY !== "1") return reply(404, { error: { code: "wrong_address", message: "Ocelot's API is at https://api.joinocelot.com/v1." } });
+  if (process.env.API_ONLY !== "1") return mistake(404, "wrong_address", "Ocelot's API is at https://api.joinocelot.com/v1.");
   const limits: Record<string, string> = {};
   try {
     const call = CALLS[path.join("/")] ?? (path.length === 2 && ["jobs", "companies"].includes(path[0]) ? CALLS[`${path[0]}/*`] : undefined);
@@ -236,8 +238,8 @@ export async function answer(req: Request, path: string[]): Promise<Response> {
     }
     return reply(200, await run(db, { account: who.account_id, texts: who.texts }, req, path[1] ?? ""), limits);
   } catch (e) {
-    if (e instanceof Refusal) return reply(e.status, { error: { code: e.code, message: e.message } }, { ...limits, ...e.headers });
+    if (e instanceof Refusal) return mistake(e.status, e.code, e.message, { ...limits, ...e.headers });
     console.error("jobs api", path[0], e);
-    return reply(503, { error: { code: "try_again", message: "Something went wrong on our side. Try again in a moment. You never pay twice for the same job or company." } }, { ...limits, "Retry-After": "5" });
+    return mistake(503, "try_again", "Something went wrong on our side. Try again in a moment. You never pay twice for the same job or company.", { ...limits, "Retry-After": "5" });
   }
 }

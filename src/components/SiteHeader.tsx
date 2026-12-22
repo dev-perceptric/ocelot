@@ -48,7 +48,7 @@ const FOOTER_GROUPS: { title: string; links: Filters[] }[] = [
   ] },
 ];
 
-const DATA_LINKS = [["/data/jobs", "Job data"], ["/data/tech-stack", "Tech stack lookup"], ["/data/buying-signals", "Buying signals"], ["/signals", "All signals"], ["/companies", "Companies hiring"], ["/early-access?use=api", "API (early access)"], ["/early-access?use=datasets", "Datasets (early access)"]];
+const DATA_LINKS = [["/data/jobs", "Job data"], ["/data/tech-stack", "Tech stack lookup"], ["/data/buying-signals", "Buying signals"], ["/signals", "All signals"], ["/companies", "Companies hiring"], ["/docs/api", "API docs"], ["/early-access?use=datasets", "Datasets (early access)"]];
 
 export function SiteFooter() {
   return (

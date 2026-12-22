@@ -1,0 +1,25 @@
+{{call}}
+
+Use this to keep your own copy of the jobs honest, so people never click on one that's gone. It's free, and once a day is usually enough.
+
+## Example
+
+{{sample}}
+
+{{answer}}
+
+## What you send
+
+{{filters}}
+
+If you have more than 1,000 jobs, send them in groups. The script in [Keep a job board up to date](/docs/api/job-board) shows how.
+
+## What you get
+
+{{fields}}
+
+`closed_at` is when we noticed that the job was gone, and that can be up to about a day after it happened. It's null for a job we can't put a date on.
+
+Jobs don't always come back in the order you sent them, so match them by `id`.
+
+{{problems}}
