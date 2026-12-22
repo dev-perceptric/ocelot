@@ -945,7 +945,7 @@ update job_sources set sync_hours = 24, last_synced_at = now() - interval '7 hou
 select pg_temp.expect(not exists (select 1 from due_sources() where provider = 'workday'), 'crawl boards sync once a day');
 update job_sources set last_synced_at = now() - interval '25 hours' where provider = 'workday';
 select pg_temp.expect(exists (select 1 from due_sources() where provider = 'workday'), 'and sync again after a day');
-select pg_temp.expect((select max_imported_jobs from app_settings) = 500000, 'imported jobs are capped at 500,000 on Ocelot''s own database (064_full_job_sync.sql)');
+select pg_temp.expect((select max_imported_jobs from app_settings) = 1000000, 'imported jobs are capped at 1 million on Ocelot''s own database (065_common_words.sql)');
 select pg_temp.expect(not exists (select 1 from due_sources(p_skip => '{workday}') where provider = 'workday'), 'a system that asked Ocelot to slow down is left out');
 select pg_temp.fails($$insert into job_sources (org_id, provider, board) select id, 'myspace', 'acme' from orgs where slug = 'region-co'$$, 'unknown board kinds are refused');
 select pg_temp.fails($$insert into board_candidates (slug, name, found_by) values ('odd', 'Odd', 'rumor')$$, 'a list entry says where it came from');
@@ -1042,7 +1042,9 @@ select pg_temp.expect(not exists (select 1 from jobs j where j.status = 'publish
   'search''s short rows match the shown live jobs');
 select pg_temp.act(null);
 select pg_temp.fails($$select count(*) from private.search_rows$$, 'visitors cannot read the short rows');
-select pg_temp.fails($$select count(*) from private.matches()$$, 'or call the search helper');
+select pg_temp.fails($$select * from private.words('sales')$$, 'or call the search helpers');
+select pg_temp.expect(not exists (select 1 from pg_proc p where p.pronamespace = 'private'::regnamespace
+  and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))), 'no private helper can be run from outside');
 select pg_temp.fails($$select private.sync_search_row(gen_random_uuid())$$, 'or rewrite a short row');
 reset role;
 select pg_temp.act('00000000-0000-0000-0000-00000000000a');
@@ -1055,6 +1057,38 @@ select pg_temp.expect((select array_agg(id order by n) from (select id, row_numb
 select pg_temp.expect((select array_agg(id order by n) from (select id, row_number() over () as n from search_jobs(sort => 'new')) x) =
   (select array_agg(id order by p, n) from generate_series(0, 20) p, lateral (select id, row_number() over () as n from search_jobs(sort => 'new', p_limit => 3, p_offset => p * 3)) y),
   'newest first too');
+-- Searches with words (065_common_words.sql) take shortcuts for the first pages, so they're checked against the full
+-- list too, with every kind of match: in the title, in the text only, inside a longer word, and in the company's name.
+-- Some jobs are promoted, some companies have several jobs, one is suspended.
+begin;
+insert into orgs (name, slug, suspended_at) select case when g = 5 then 'Zebraword Labs' else 'Word Co ' || g end, 'word-co-' || g, case when g = 9 then now() end from generate_series(1, 9) g;
+insert into jobs (org_id, slug, title, description, status, published_at, featured_until, expires_at, apply_method, apply_url, eligible_countries, workplace)
+select o.id, 'word-' || o.slug || '-' || n,
+  case when (g + n) % 4 = 0 then 'Zebraword Lead ' || g || n when (g + n) % 4 = 1 then 'Zebrawordy Rep ' || g || n else 'Planner ' || g || n end,
+  case when g % 3 = 0 or n % 2 = 0 then 'All about zebraword.' else 'Something else.' end,
+  'published', now() - make_interval(hours => (g * 7 + n * 5) % 11), case when (g * n) % 7 = 3 then now() + interval '3 days' end, now() + interval '20 days',
+  'external', 'https://example.com', case when n % 3 = 0 then '{DE}' else '{US}' end::text[], 'remote'
+from generate_series(1, 9) g join orgs o on o.slug = 'word-co-' || g cross join lateral generate_series(1, 1 + g % 5) n;
+create function pg_temp.same_pages(p_q text, p_sort text, p_country text, p_size int) returns boolean language sql as $$
+  select (select array_agg(id order by n) from (select id, row_number() over () as n from search_jobs(q => p_q, sort => p_sort, country => p_country)) x)
+    is not distinct from
+    (select array_agg(id order by p, n) from generate_series(0, 60) p,
+      lateral (select id, row_number() over () as n from search_jobs(q => p_q, sort => p_sort, country => p_country, p_limit => p_size, p_offset => p * p_size)) y)
+$$;
+select pg_temp.expect(pg_temp.same_pages(w, s, c, n), format('pages of "%s" (%s, %s, %s a page) are the whole list', w, s, coalesce(c, 'anywhere'), n))
+from unnest(array['zebraword', 'zebra', 'about zebraword', 'planner', 'word co 3', 'nothinghere']) w, unnest(array['best', 'new']) s, unnest(array[null, 'DE']) c, unnest(array[1, 4]) n;
+select pg_temp.expect((select count(*) from search_jobs(q => 'zebraword')) = search_jobs_count(q => 'zebraword') and search_jobs_count(q => 'zebraword') =
+  (select count(*) from jobs j join orgs o on o.id = j.org_id where j.slug like 'word-%' and o.suspended_at is null and j.shown
+    and (j.title ilike '%zebraword%' or j.description ilike '%zebraword%' or o.name ilike '%zebraword%')), 'a word finds every kind of match once, and the count agrees');
+select pg_temp.expect((select title from search_jobs(q => 'zebraword', p_limit => 1, p_offset => (select count(*)::int from jobs where slug like 'word-%' and shown and featured_until > now()
+    and org_id in (select id from orgs where suspended_at is null) and id in (select id from search_jobs(q => 'zebraword'))))) ilike '%zebraword%', 'after promoted jobs, title matches come first');
+-- Suggestions: two letters match the start of a word, three or more match anywhere.
+select pg_temp.expect(exists (select 1 from search_suggestions('ze') where kind = 'title' and label like 'Zebraword Lead%')
+  and exists (select 1 from search_suggestions('la') where kind = 'company' and label = 'Zebraword Labs')
+  and not exists (select 1 from search_suggestions('br') where label like 'Zebra%')
+  and exists (select 1 from search_suggestions('bra') where label like 'Zebra%'), 'suggestions match the start of a word for two letters, and anywhere for more');
+select pg_temp.expect(not exists (select 1 from search_suggestions('z')) and not exists (select 1 from search_suggestions(null)), 'one letter suggests nothing');
+rollback;
 -- The sitemap in parts: each part starts after the last job of the one before.
 select pg_temp.act(null);
 select pg_temp.expect((select array_agg(slug) from sitemap_jobs(null, null, 1000)) = (select array_agg(slug) from (

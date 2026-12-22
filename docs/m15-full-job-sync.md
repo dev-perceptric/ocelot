@@ -43,24 +43,46 @@ A sample of about 950 boards from the list (22 December 2026) points to roughly 
 - `npm test`: `tests/pace.test.ts` and `tests/syncPlan.test.ts`.
 - `npm run test:sync`: the real sync on a real database, with stand-in boards. Needs Docker and a local Postgres.
 
-## The cap: 500,000 now, 1 million next
+## The cap: 1 million
 
-Measured on 22 December 2026 on Postgres 16 with one CPU core, a 2 GB memory limit and the settings of `sb-ocelot`. The jobs carry real text from 841 posts (about 5,400 characters each), at 25,000 companies. Each number is the middle of three runs, with nobody else using the database.
+It went to 500,000 with migration 064 and to 1 million with migration 065, once searches for common words were fast enough.
 
-| What | 500,000 jobs | 1,000,000 jobs |
-|---|---:|---:|
-| First page | 0.04 s | 0.04 s |
-| Newest first | 0.38 s | 0.77 s |
-| Count of all jobs | 0.05 s | 0.09 s |
-| A tool ("salesforce"): first page | 0.22 s | 0.45 s |
-| A word in most jobs ("experience"): first page | 0.91 s | 2.36 s |
-| Hourly shown-copy pass | 0.09 s | 0.22 s |
-| Hourly page counts | 2.5 s | 4.7 s |
-| Database on disk | 5.9 GB | 11 GB |
+Measured on 22 December 2026 on Postgres 16 with one CPU core, a 2 GB memory limit and the settings of `sb-ocelot`. The jobs carry real text from 841 posts (about 5,400 characters each), at 25,000 companies, 40 of the jobs promoted. Nobody else was using the database, and each number is a repeat run: the first one after a restart reads from disk and took up to 2.4 s.
 
-A limit of 4 GB gave the same times at 1 million, so more memory doesn't help. Visitors' calls stop after 3 seconds, and a very common word is close to that at 1 million, so it helps to speed that search up first. After that, the last step is one line:
+| What | 1 million, before | 1 million, now | 2 million, now |
+|---|---:|---:|---:|
+| A word in most jobs ("experience"): first page | 2.25 s | 0.13 s | 0.38 s |
+| Its total | 0.87 s | 0.42 s | 0.74 s |
+| Its newest jobs | 1.97 s | 0.36 s | 0.72 s |
+| "Manager": first page | 1.02 s | 0.34 s | 0.81 s |
+| A tool ("salesforce"): first page | 0.39 s | 0.21 s | 0.54 s |
+| Newest jobs, no words | 0.75 s | 0.01 s | 0.01 s |
+| Suggestions after two letters ("ma") | 1.29 s | not measured | 0.67 s |
+| Numbers for a page about all jobs (kept 6 hours) | 1.39 s | 1.04 s | 1.75 s |
+| Hourly page counts | 4.7 s | 4.7 s | 8.8 s |
+| Database on disk | 11 GB | 11 GB | 23 GB |
 
-`docker exec sb-ocelot-db-1 psql -U postgres -c "update app_settings set max_imported_jobs = 1000000"`
+Visitors' calls stop after 3 seconds.
+
+### Common words
+
+"Experience" is in 94 of 100 jobs. The word index finds them all in 0.15 s, but search then listed every match to drop repeats, read every row again, compared every title and copied it all aside, to show 20 jobs. Three ways to fix it:
+
+| Way | Trade-off |
+|---|---|
+| Ask the word, title and company indexes in one go | Tried, and it took 14 s: Postgres unpacks the word list of every match to check it again |
+| A separate search engine | Fast at any size, but one more thing to run, keep in step and pay memory for |
+| **Build the page from title matches first (picked)** | More steps inside `search_jobs`, checked by comparing it with the full list |
+
+A company's title match always comes before other companies' jobs, so most pages need nothing else: 7,218 companies have "experience" in a title, enough for 360 pages. The order of results is the same as before (checked against the old code on 190 pages at 1 million jobs and 189 at 2 million, and `tests/db/boundaries.sql` compares every page of a small set).
+
+Two letters in the search box now suggest words that start with them. Three or more match anywhere, as before.
+
+### Going to 2 million
+
+The database is ready for it. The known boards aren't: they have roughly 1 million open jobs, so new career page systems come first. When it's time, look at Free disk, then run:
+
+`docker exec sb-ocelot-db-1 psql -U postgres -c "update app_settings set max_imported_jobs = 2000000"`
 
 Closed jobs are kept, because they're the history the paid data needs. The database and its 14 nightly backups keep growing with them, so check Free disk in Admin → Overview once a week at first.
 

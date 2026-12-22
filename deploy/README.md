@@ -128,10 +128,10 @@ slowed Ocelot down to stay under its CPU limit (discovery paused, boards synced 
 `038_ovh_limits.sql` undid that, and `ocelot-jobs` now gets one full core. Don't run `trim-server.sh` on OVH.
 
 Since migration `044_open_up.sql` (every role, every country), `sb-ocelot`'s database gets 2 GB with 512 MB of shared
-buffers, and `ocelot-jobs` gets two cores. That stays the same at 500,000 imported jobs (`064_full_job_sync.sql`; times at 500,000 and 1 million are in `docs/m15-full-job-sync.md`).
+buffers, and `ocelot-jobs` gets two cores. That stays the same at 1 million imported jobs (`065_common_words.sql`; times at 1 and 2 million are in `docs/m15-full-job-sync.md`).
 
 **Keep the database at 2 GB.** Use `mem_limit: 2g` with `shared_buffers=512MB`, exactly as in
-`deploy/sb-ocelot/docker-compose.yml`. Don't raise it: 2 GB was enough for 1 million jobs in a test, and the other apps share the server.
+`deploy/sb-ocelot/docker-compose.yml`. Don't raise it: 2 GB was enough for 2 million jobs in a test, and the other apps share the server.
 Don't lower it either. In December 2026 the server's copy of the file still said `mem_limit: 512m`. The 512 MB cache
 then filled the whole limit, Postgres pushed into swap, queries timed out, and PostgREST (`rest`) stopped. It stayed
 down for 8 days, and no jobs were updated in that time.
