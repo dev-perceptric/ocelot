@@ -869,6 +869,25 @@ select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
 select pg_temp.fails($$select * from due_logos()$$, 'companies cannot run the logo list');
 select pg_temp.fails(format($$update orgs set logo_checked_at = now() where id = %L$$, :'gamma'), 'or change when it was looked at');
 reset role;
+-- Clearing wrong logos (migration 061, run again here on sample companies) never touches what a company set itself.
+insert into orgs (id, name, slug, website, logo_url, logo_checked_at)
+select id::uuid, name, slug, website, replace(logo, 'ID', id), now() from (values
+  ('00000000-0000-0000-0061-000000000001', 'Logo Test One', 'logo-test-one', 'https://ats.rippling.com', 'https://db.test/logos/ID/board-logo.png?v=1'),
+  ('00000000-0000-0000-0061-000000000002', 'Breezy', 'logo-test-breezy', 'https://breezy.hr', 'https://db.test/logos/ID/board-logo.png?v=1'),
+  ('00000000-0000-0000-0061-000000000003', 'Logo Test Own', 'logo-test-own', 'https://careers-own.icims.com', 'https://db.test/logos/ID/own.png'),
+  ('00000000-0000-0000-0061-000000000004', 'Logo Test Team', 'logo-test-team', 'https://acme.breezy.hr', 'https://db.test/logos/ID/board-logo.png?v=1'),
+  ('00000000-0000-0000-0061-000000000006', 'Logotestsix', 'logo-test-six', 'https://logotestsix.breezy.hr', 'https://db.test/logos/ID/board-logo.png?v=1'),
+  ('00000000-0000-0000-0061-000000000005', 'Logo Test Right', 'logo-test-right', 'https://logotestright.com', 'https://db.test/logos/ID/board-logo.png?v=1')
+) as v(id, name, slug, website, logo);
+insert into org_members (org_id, user_id, role) values ('00000000-0000-0000-0061-000000000004', '00000000-0000-0000-0000-0000000000a2', 'owner');
+\ir ../../supabase/migrations/061_wrong_logos.sql
+select pg_temp.expect((select logo_url is null and website is null and logo_checked_at is null from orgs where slug = 'logo-test-one'), 'a job board system''s logo and address are cleared, and looked for again');
+select pg_temp.expect((select logo_url is null and website is null from orgs where slug = 'logo-test-six'), 'also when the company''s name is part of that address');
+select pg_temp.expect((select logo_url is not null and website = 'https://breezy.hr' from orgs where slug = 'logo-test-breezy'), 'the system''s own company keeps its own');
+select pg_temp.expect((select logo_url like '%/own.png' and website is not null from orgs where slug = 'logo-test-own'), 'a logo the company uploaded stays');
+select pg_temp.expect((select logo_url is not null and website is not null from orgs where slug = 'logo-test-team'), 'a company with people on Ocelot is left alone');
+select pg_temp.expect((select logo_url is not null and website is not null and logo_checked_at is not null from orgs where slug = 'logo-test-right'), 'a right logo stays');
+delete from orgs where slug like 'logo-test-%';
 -- ---------- Search: companies take turns, more filters ----------
 reset role;
 insert into orgs (name, slug) values ('Mix One', 'mix-one'), ('Mix Two', 'mix-two'), ('Mix Three', 'mix-three');
