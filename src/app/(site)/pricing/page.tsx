@@ -12,7 +12,7 @@ const n = (x: number) => x.toLocaleString("en-US");
 const top = DATA_PACKS[DATA_PACKS.length - 1];
 
 export const metadata: Metadata = {
-  title: "Pricing",
+  title: "Pricing for the jobs API and job posts",
   description: `Get ${FREE_JOBS} jobs a month free from the Ocelot jobs API, then buy packs from ${dollars(DATA_PACKS[0].cents)}. Posting a job starts at ${dollars(PACKAGES.standard.cents)}, and looking for one is free.`,
   alternates: { canonical: "/pricing" },
 };
@@ -41,9 +41,8 @@ export default function Pricing() {
   return (
     <div className="hm">
       <section className="dh"><div className="w">
-        <p className="eb">Pricing</p>
-        <h1>Start free, then <mark>pay per job</mark></h1>
-        <p className="lede">The jobs API brings live job posts into your own software. You get {FREE_JOBS} jobs free every month, and you can buy more in packs whenever you need them.</p>
+        <h1>Jobs API <mark>pricing</mark></h1>
+        <p className="lede">Bring live job posts into your own software. You get {FREE_JOBS} jobs free every month, and you can buy more in packs whenever you need them.</p>
         <div className="act">
           <Link href={`${EARLY}?use=api`} className="b p">Get early access</Link>
           <More href="#posting">Prices for posting a job</More>
@@ -51,7 +50,7 @@ export default function Pricing() {
 
         <div className="pz">
           <div className="fr">
-            <h2>Free</h2>
+            <h2>Free API account</h2>
             <p className="pp"><b>$0</b> a month</p>
             <p>{FREE_JOBS} jobs every month, so you can build something real before you pay.</p>
             <ul className="ck">
@@ -61,7 +60,7 @@ export default function Pricing() {
             </ul>
           </div>
           <div className="pk">
-            <h2>Need more? Add a pack <span className="g">Not on sale yet</span></h2>
+            <h2>API credit packs <span className="g">Not on sale yet</span></h2>
             <p>You pay once, and the credits last {PACK_MONTHS} months. One credit is one job.</p>
             <table>
               <thead><tr><th scope="col">Jobs</th><th scope="col">Per 1,000 jobs</th><th scope="col">Price</th></tr></thead>
@@ -83,7 +82,7 @@ export default function Pricing() {
       </div></section>
 
       <section className="sx" id="posting"><div className="w">
-        <Head title="Hiring, or looking for a job?">The job board has its own prices, and it&apos;s always free for people who are looking for work.</Head>
+        <Head title="Job board prices">Posting a job is priced per listing, and it&apos;s always free for people who are looking for work.</Head>
         <div className="c3 pj">
           <article><h3>{PACKAGES.standard.name}</h3><p className="pp"><b>{dollars(PACKAGES.standard.cents)}</b> per job</p><p>Your job is live for 30 days, and you can keep applicants and notes in one place.</p><More href="/post-a-job">See what&apos;s included</More></article>
           <article><h3>{PACKAGES.featured.name}</h3><p className="pp"><b>{dollars(PACKAGES.featured.cents)}</b> per job</p><p>It comes with everything in Standard. Your job also shows first in search for 7 days and goes in the weekly job email.</p><More href="/post-a-job">See what&apos;s included</More></article>
