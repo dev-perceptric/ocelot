@@ -8,7 +8,7 @@ import { FindPanel } from "@/components/home/FindPanel";
 import { ChangingWord, Marquee, Sheet, UseTabs } from "@/components/home/Hero";
 import { Report, Tiles } from "@/components/home/Numbers";
 import { Head, Logo, Name, Photo } from "@/components/home/parts";
-import { Areas, Closing, EARLY, Faq, More, Ways, type Question } from "@/components/home/sections";
+import { Areas, Chips, Closing, EARLY, Faq, More, Ways, type Question } from "@/components/home/sections";
 import "@/components/home/home.css";
 import { mentions, signalsFor } from "@/lib/home/data";
 import { BOARDS, isSystem, jobsHref, KINDS, pickByKey } from "@/lib/home/signals";
@@ -28,6 +28,7 @@ export const metadata: Metadata = {
 // has its own page at /jobs. Every number and example here is live, from the same job search; the paid data product
 // isn't open yet, so those buttons ask for early access and nothing here can be bought.
 
+const WORDS = ["sales teams", "agencies", "recruiters", "investors", "your product"];
 const n = (x: number) => x.toLocaleString("en-US");
 
 const WHO: { photo: string; alt: string; icon: typeof Users; name: string; line: string; link: string; href: string }[] = [
@@ -73,7 +74,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           <Figure name="chairs" className="hl2" />
         </div>
         <div className="w">
-          <h1>Hiring and tech data for <ChangingWord /></h1>
+          <h1>Hiring and tech data for <ChangingWord words={WORDS} said="sales teams, agencies, recruiters and investors" /></h1>
           <p className="lede">
             A job post tells you which tools a company uses, what it&apos;s building and where it&apos;s growing.{" "}
             {total ? <>Ocelot has {n(total)} of them live right now, so you can reach the right company at the right time.</> : <>Ocelot reads them for you, so you can reach the right company at the right time.</>}
@@ -190,7 +191,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <Faq items={FAQ} />
 
       <Closing title="Your next customer may be hiring right now" text="Tell us how you'd like to use the data, and we'll email you when there's something to try.">
-        <div className="ch">{first.rows.slice(0, 4).map((r) => <Link key={r.slug} href={`/companies/${r.slug}`} prefetch={false}><Logo name={r.company} src={r.logo} /><b>{r.company}</b>{n(r.open)} open {r.open === 1 ? "job" : "jobs"}</Link>)}</div>
+        <Chips rows={first.rows} />
       </Closing>
     </div>
   );

@@ -5,7 +5,7 @@ import { jobsByArea } from "@/lib/home/data";
 import { readFilters } from "@/lib/search";
 import { searchHref } from "@/lib/seo";
 import { Figure } from "./Figure";
-import { Head, Photo } from "./parts";
+import { Head, Logo, Photo, plural } from "./parts";
 
 // Sections the home page, the data pages and the solutions pages share.
 export const EARLY = "/early-access";
@@ -59,6 +59,11 @@ export function Closing({ title, text, use, children }: { title: string; text: s
       {children}
     </div></section>
   );
+}
+
+// Companies hiring today, under the closing words.
+export function Chips({ rows }: { rows: { company: string; slug: string; logo: string | null; open: number }[] }) {
+  return <div className="ch">{rows.slice(0, 4).map((r) => <Link key={r.slug} href={`/companies/${r.slug}`} prefetch={false}><Logo name={r.company} src={r.logo} /><b>{r.company}</b>{plural(r.open, "open job")}</Link>)}</div>;
 }
 
 export async function Areas() {

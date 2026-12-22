@@ -1,5 +1,8 @@
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { SignalIcon } from "@/components/data/SignalIcon";
+import { signalPage } from "@/lib/signalPages";
 import { Logo, Name } from "./parts";
 
 // One real job post, from DataGrail's career page, and what can be read from it. It's kept here as an example with its
@@ -7,9 +10,8 @@ import { Logo, Name } from "./parts";
 const K = ({ n, children }: { n: 1 | 2 | 3 | 4; children: ReactNode }) => <span className={`k u k${n}`}>{children}</span>;
 const Row = ({ n, name, children }: { n: 1 | 2 | 3 | 4; name: string; children: ReactNode }) => <div className="xr"><dt><i className={`dot k${n}`} />{name}</dt><dd>{children}</dd></div>;
 
-export function ReadPost({ logo }: { logo: string | null }) {
+function Post() {
   return (
-    <div className="xt">
       <div className="bx doc">
         <p className="bar1">Job post on <Name>Greenhouse</Name></p>
         <div className="bd">
@@ -22,6 +24,13 @@ export function ReadPost({ logo }: { logo: string | null }) {
           <p>Posted <K n={4}>August 29, 2026</K></p>
         </div>
       </div>
+  );
+}
+
+export function ReadPost({ logo }: { logo: string | null }) {
+  return (
+    <div className="xt">
+      <Post />
       <span className="go" aria-hidden><ArrowRight size={20} /></span>
       <div className="bx facts">
         <h3>What you can learn from it</h3>
@@ -37,6 +46,30 @@ export function ReadPost({ logo }: { logo: string | null }) {
           <Row n={4} name="Posted"><b>August 29, 2026</b></Row>
         </dl>
       </div>
+    </div>
+  );
+}
+
+// The same post again, with the signals someone could take from it.
+const HELD: { slug: string; n: 1 | 2 | 3; words: string; why: string }[] = [
+  { slug: "hires-your-buyer", n: 1, words: "Senior Demand Generation Manager", why: "If you sell to marketing teams, this may be your next contact." },
+  { slug: "works-with-your-product", n: 2, words: "HubSpot and Salesforce", why: "A product that connects to either one has an easy way in." },
+  { slug: "problem-you-solve", n: 3, words: "Own paid media end to end", why: "They may want help with their ads while they look for someone." },
+  { slug: "works-in-your-field", n: 3, words: "B2B SaaS", why: "The company says which market it's in, so you can mention a similar customer." },
+];
+export function PostSignals() {
+  return (
+    <div className="xt">
+      <Post />
+      <span className="go" aria-hidden><ArrowRight size={20} /></span>
+      <ul className="bx hld">
+        {HELD.map((h) => (
+          <li key={h.slug}><Link href={`/signals/${h.slug}`} prefetch={false}>
+            <span className="ib"><SignalIcon slug={h.slug} /></span>
+            <span><b>{signalPage(h.slug)!.name}</b><span className={`k k${h.n}`}>{h.words}</span><small>{h.why}</small></span>
+          </Link></li>
+        ))}
+      </ul>
     </div>
   );
 }

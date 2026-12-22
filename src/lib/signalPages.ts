@@ -26,7 +26,7 @@ export const SIGNAL_PAGES: SignalPage[] = [
     panelText: "Pick a product you compete with to see who names it in an open job. These four are examples, and the tool lookup has many more.",
     why: "Someone at this company has already made the case for a tool like yours and found the money for it. Their job post can also tell you how they use it, so you'll know whether switching would be a small change or a big project.",
     act: [["See how deep it goes", "Look up the company to see how many posts name the tool. A tool in one post is easier to replace than a tool in twenty."], ["Lead with the switch", "Moving is the part people worry about most, so explain how you'd bring their data and team across."], ["Be kind about the other product", "The person reading may have chosen it. Say what it does well, then show the one thing you do better."]],
-    opener: "I saw your team works with Zendesk. Some support teams come to us when they need simpler reports, and I'd be glad to show you what the move looks like.",
+    opener: "I saw your team works with Salesforce. Some sales teams come to us when they need simpler reports, and I'd be glad to show you what the move looks like.",
     careful: "\"Zendesk or similar\" describes a skill, and the company may use something else. Read the sentence before you mention the tool.",
     photo: "sales", alt: "Two colleagues talking at a table in a sunny office", related: ["uses-a-tool-widely", "buys-your-kind-of-tool", "new-leader"], solution: "find-customers",
   },
@@ -103,7 +103,7 @@ export const SIGNAL_PAGES: SignalPage[] = [
     panelText: "Pick a team to see who's hiring its first person. These lists are short, which makes them easy to work through.",
     why: "There's nothing to replace and nobody defending an old choice. The first person in a team usually picks the tools, the process and the outside help, and those choices tend to last for years.",
     act: [["Offer a starter kit", "A template or a simple plan helps someone who's building alone, and they'll remember where it came from."], ["Keep the first step small", "A new team often has a modest budget, so a low starting price or a trial is easier to accept."], ["Speak to the founder", "Before the hire is made, the founder is usually doing that job, and they know exactly what's missing."]],
-    opener: "Congratulations on hiring your first salesperson. We've helped other founders set up that first month, and I'm happy to share the plan we use.",
+    opener: "I saw you're hiring your first salesperson. We've helped other founders set up that first month, and I'm happy to share the plan we use.",
     careful: "\"First\" sometimes means the first in one country or one product. The rest of the post usually makes it clear.",
     photo: "hired", alt: "A smiling man resting his head on his hand", related: ["hires-your-buyer", "growing-team", "entering-new-markets"], solution: "agencies",
   },
@@ -125,7 +125,7 @@ export const SIGNAL_PAGES: SignalPage[] = [
     panelText: "Pick a team to see which companies are looking for a director or an executive to lead in it.",
     why: "Leaders are hired to change something. In their first months they often review the team, the budget and the tools, and they tend to bring in names they already trust.",
     act: [["Note the opening and check back", "When the job leaves the list, someone may have been hired. That's a good time to look for the news."], ["Read what they're asked to do", "Leadership posts often describe the company's plan for the year in plain words."], ["Bring a point of view", "Leaders hear many sales talks. One clear idea about their market will stand out more."]],
-    opener: "I read that your next marketing leader will focus on new countries. We've seen what helps in the first ninety days, and I'd be glad to share it.",
+    opener: "I saw you're looking for a new sales leader. We've seen what helps in the first ninety days, and I'd be glad to share it with whoever joins.",
     careful: "At some large companies, \"director\" is a common title with a small team. The post will say who reports to them.",
     photo: "invest", alt: "A smiling man in a dark suit", related: ["hires-your-buyer", "growing-team", "big-project"], solution: "investors",
   },
@@ -191,7 +191,7 @@ export const SIGNAL_PAGES: SignalPage[] = [
     panelText: "Pick a project to see who's hiring for it. An ERP is the system a company runs its money, stock and orders on.",
     why: "A big project has a leader, a budget and an end date. It also makes a company look again at tools it hasn't questioned for years, including ones that have little to do with the project.",
     act: [["Find out what stage it's at", "Early on they need advice, in the middle they need hands, and near the end they need training."], ["Choose one piece", "Offer to own a small part completely. It's easier to agree to than a role in the whole thing."], ["Write to the project lead", "The job post often says who's in charge, or at least which team."]],
-    opener: "I read that you're moving to a new ERP next year. The data clean-up is often the slow part, and it's the only thing we do.",
+    opener: "I read that you're moving more of your work to the cloud. Cleaning up the old data is often the slow part, and it's the only thing we do.",
     careful: "\"Digital transformation\" is a favorite phrase in company introductions. Look for a system, a date or a team name next to it.",
     photo: "lunch", alt: "Three colleagues chatting over lunch", related: ["rules-to-meet", "hires-for-a-tool", "new-leader"], solution: "software",
   },
@@ -231,6 +231,18 @@ export const SIGNAL_PAGES: SignalPage[] = [
 ];
 
 // Signals that need something Ocelot doesn't have yet. The hub says so and points to early access; they have no page.
+// Other people for the top and the middle of each page, so nobody shows up twice on one page.
+export const FACES: { photo: string; alt: string }[] = [
+  { photo: "heroR", alt: "A smiling man talking with a colleague in an office" }, { photo: "blazer", alt: "A smiling woman in a dark blazer" },
+  { photo: "agency", alt: "A woman leading a meeting while her team claps" }, { photo: "heroL", alt: "A woman smiling as she works on her laptop" },
+  { photo: "remote", alt: "A woman smiling at her phone in a room full of plants" }, { photo: "design", alt: "Someone working at a wide desk with a camera beside them" },
+  { photo: "faq", alt: "A woman laughing during a meeting" },
+];
+export function facesFor(slug: string) {
+  const i = Math.max(0, SIGNAL_PAGES.findIndex((s) => s.slug === slug));
+  return { top: FACES[i % FACES.length], middle: FACES[(i + 3) % FACES.length] };
+}
+
 export const PLANNED: { name: string; line: string }[] = [
   { name: "Job that's hard to fill", line: "A role that has been open for months. We need a longer history to show this fairly." },
   { name: "Leader has started", line: "A senior job that closed because someone was hired. We need to keep closed jobs for longer." },

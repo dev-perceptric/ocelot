@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { SignalCard } from "@/components/data/SignalCard";
 import { SignalIcon } from "@/components/data/SignalIcon";
-import { SignalStage } from "@/components/data/SignalStage";
+import { SignalFlow } from "@/components/data/SignalFlow";
 import { Figure } from "@/components/home/Figure";
-import { Marquee, PauseButton } from "@/components/home/Hero";
-import { Head, Logo } from "@/components/home/parts";
-import { Closing, EARLY, Faq, More, type Question } from "@/components/home/sections";
+import { PostSignals } from "@/components/home/Example";
+import { ChangingWord, Marquee, PauseButton, Sheet, UseTabs } from "@/components/home/Hero";
+import { Head, Logo, Photo } from "@/components/home/parts";
+import { Chips, Closing, EARLY, Faq, More, type Question } from "@/components/home/sections";
 import "@/components/home/home.css";
 import "@/components/home/pages.css";
 import { signalExamples } from "@/lib/home/data";
 import { PLANNED, SIGNAL_GROUPS, SIGNAL_PAGES, signalPage } from "@/lib/signalPages";
-import { sceneOf } from "./scene";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -21,6 +22,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/signals" },
 };
 
+const WORDS = ["hires your buyer", "uses a competitor", "has an audit ahead", "starts a big project", "opens a new store"];
 const STAGE = ["rules-to-meet", "uses-a-competitor", "first-hire", "big-project", "new-leader"];
 const FAQ: Question[] = [
   ["What is a sales signal?", "It's something a company does in public that hints it may need what you sell. For example, a company hiring for a SOC 2 audit may also need security software."],
@@ -30,34 +32,69 @@ const FAQ: Question[] = [
   ["Is one signal enough?", "Sometimes. Two together are usually better, such as a growing team that also names a tool you work with. It gives you a shorter list and a stronger reason to write."],
 ];
 
+const inGroup = (key: string) => SIGNAL_PAGES.filter((s) => s.group === key);
+
 export default function Signals() {
+  const [tools, hiring, plans] = SIGNAL_GROUPS;
   return (
     <div className="hm">
-      <section className="so"><div className="w">
-        <div>
-          <p className="eb">Signals</p>
-          <h1>Know when a company may <mark>need you</mark></h1>
-          <p className="lede">Job posts are full of clues about what a company uses, who it&apos;s adding and what it&apos;s working on. Here are {SIGNAL_PAGES.length} worth knowing, each with a real example and a friendly way to act on it.</p>
-          <div className="act l gps">{SIGNAL_GROUPS.map((g) => <a key={g.key} href={`#${g.key}`} className="b">{g.name} <span>{SIGNAL_PAGES.filter((s) => s.group === g.key).length}</span></a>)}</div>
+      <section className="hx sh">
+        <Sheet />
+        <div className="hrow">
+          <Photo name="blazer" alt="A smiling woman in a dark blazer" className="hpl" first />
+          <Figure name="doors" className="hl1" />
+          <Photo name="heroR" alt="A smiling man talking with a colleague in an office" className="hpr" first />
+          <Figure name="layers" className="hl2" />
         </div>
-        <Suspense fallback={<div className="stg wait" />}><Stage /></Suspense>
+        <div className="w">
+          <h1>Know when a company <ChangingWord words={WORDS} said="hires your buyer, uses a competitor or starts a big project" /></h1>
+          <p className="lede">Job posts are full of clues about what a company may need next. Here are {SIGNAL_PAGES.length} worth knowing, each with a real example and a friendly way to act on it.</p>
+          <div className="act">
+            <Link href={`${EARLY}?use=webhooks`} className="b p">Get early access</Link>
+            <More href="#tools">See all {SIGNAL_PAGES.length} signals</More>
+          </div>
+          <UseTabs label="Signals to try" tabs={STAGE.map((slug) => signalPage(slug)!).map((s) => ({
+            name: s.name, icon: <SignalIcon slug={s.slug} />, panel: <>
+              <h2>{s.title.join(" ")}</h2>
+              <p>{s.lede}</p>
+              <Suspense fallback={<div className="bx wait tall" />}><Flow slug={s.slug} /></Suspense>
+              <div className="pf"><Link href={`/signals/${s.slug}`} className="b k">See who matches <ArrowRight size={18} aria-hidden /></Link></div>
+            </>,
+          }))} />
+        </div>
+      </section>
+
+      <section className="src2"><div className="w"><p>Seen in live job posts</p></div>
+        <Suspense fallback={<div className="tck wait" />}><Ticker /></Suspense>
+      </section>
+
+      <section className="sx"><div className="w">
+        <Head title="One job post can hold several signals">This is a real one from DataGrail. Each color points to a signal you could act on, depending on what you sell.</Head>
+        <PostSignals />
       </div></section>
 
-      <Suspense fallback={<div className="tck wait" />}><Ticker /></Suspense>
+      <section className="sx" id={tools.key}><div className="w"><div className="big1">
+        <div className="gtop"><div><h2 className="bn">{inGroup(tools.key).length}<small>signals in the tools it uses</small></h2><p className="ln2">{tools.line}</p></div><Link href="/data/tech-stack" className="b">Look up any tool</Link></div>
+        <div className="c3"><Cards group={tools.key} /></div>
+      </div></div></section>
 
-      {SIGNAL_GROUPS.map((g) => (
-        <section key={g.key} className="sx s2" id={g.key}><div className="w">
-          <div className="hl"><h2>{g.name}</h2><p>{g.line}</p></div>
-          <div className="c3"><Suspense fallback={SIGNAL_PAGES.filter((s) => s.group === g.key).map((s) => <SignalCard key={s.slug} s={s} />)}><Cards group={g.key} /></Suspense>
-            {g.key === "plans" ? <article className="yb w2 lku"><h3>Look up any topic</h3><p>There are more than fifty topics to choose from, each with the companies that mention it today.</p><Link href="/data/buying-signals" className="b k">Open the topic lookup</Link><Figure name="field" /></article> : null}
-          </div>
-        </div></section>
-      ))}
+      <section className="sx" id={hiring.key}><div className="w">
+        <Head title={hiring.name}>{hiring.line}</Head>
+        <div className="c3"><Cards group={hiring.key} /></div>
+      </div></section>
+
+      <section className="sx" id={plans.key}><div className="w">
+        <Head title={plans.name}>{plans.line}</Head>
+        <div className="c3">
+          <Cards group={plans.key} />
+          <article className="yb w2 lku"><div><h3>Look up any topic</h3><p>There are more than fifty topics to choose from, each with the companies that mention it today.</p><Link href="/data/buying-signals" className="b k">Open the topic lookup</Link></div><Figure name="field" /></article>
+        </div>
+      </div></section>
 
       <section className="sx"><div className="w">
         <div className="jb"><div className="fgp"><Figure name="bell" /><PauseButton /></div>
           <div><h2>Hear about new matches by email</h2><p>Search for a tool or a topic on the job board and save it. We&apos;ll send you new jobs every day or every week, so you don&apos;t have to remember to look. It works today with a free account.</p>
-            <Link href="/jobs" className="b k">Start a search</Link></div></div>
+            <Link href="/jobs" className="b k">Start a search <ArrowRight size={18} aria-hidden /></Link></div></div>
       </div></section>
 
       <section className="sx" id="planned"><div className="w">
@@ -67,14 +104,19 @@ export default function Signals() {
       </div></section>
 
       <Faq items={FAQ} photo="remote" alt="A woman smiling at her phone in a room full of plants" />
-      <Closing use="webhooks" title="Reach out at the right time" text="Every signal here is free to look at today. For alerts and lists, leave your email and we'll write when there's something to try." />
+      <Closing use="webhooks" title="Reach out at the right time" text="Every signal here is free to look at today. For alerts and lists, leave your email and we'll write when there's something to try.">
+        <Suspense fallback={null}><Hiring /></Suspense>
+      </Closing>
     </div>
   );
 }
 
-async function Stage() {
-  const all = await signalExamples();
-  return <SignalStage scenes={STAGE.flatMap((slug) => { const e = all.find((x) => x.slug === slug); return e ? [sceneOf(signalPage(slug)!, e)] : []; })} />;
+async function Flow({ slug }: { slug: string }) {
+  return <SignalFlow s={signalPage(slug)!} example={(await signalExamples()).find((e) => e.slug === slug)} />;
+}
+
+async function Hiring() {
+  return <Chips rows={(await signalExamples()).filter((e) => e.logo).slice(-4).map((e) => ({ ...e, slug: e.at }))} />;
 }
 
 async function Ticker() {
@@ -88,7 +130,11 @@ async function Ticker() {
   );
 }
 
-async function Cards({ group }: { group: string }) {
+// The cards come without examples first, so the page never waits for them.
+function Cards({ group }: { group: string }) {
+  return <Suspense fallback={inGroup(group).map((s) => <SignalCard key={s.slug} s={s} />)}><Live group={group} /></Suspense>;
+}
+async function Live({ group }: { group: string }) {
   const all = await signalExamples();
-  return SIGNAL_PAGES.filter((s) => s.group === group).map((s) => <SignalCard key={s.slug} s={s} example={all.find((e) => e.slug === s.slug)} />);
+  return inGroup(group).map((s) => <SignalCard key={s.slug} s={s} example={all.find((e) => e.slug === s.slug)} />);
 }

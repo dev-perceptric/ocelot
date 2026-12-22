@@ -38,6 +38,8 @@ export const TOOL_GROUPS: { name: string; tools: Tool[] }[] = [
   ] },
 ];
 export const TOOLS = TOOL_GROUPS.flatMap((g) => g.tools);
+// The tool inside a search such as "Salesforce administrator".
+export const toolIn = (label: string) => TOOLS.find((t) => label === t.name || label.startsWith(`${t.name} `))?.name ?? null;
 export const toolLogo = (name: string) => TOOLS.find((t) => t.name === name)?.logo ?? null;
 
 // What companies say they're working on, by kind. Left out: topics that mostly show up in small print rather than in the
@@ -108,6 +110,14 @@ export const pickHref = (p: Pick) => (p.q ? jobsHref(p.q)
   : `/jobs?${p.role ? `role=${p.role}` : `category=${p.category}`}${p.industry ? `&industry=${p.industry}` : ""}${p.level ? `&level=${p.level.join(",")}` : ""}`);
 // The same search for the server (searchJobs), so a count always matches the page it links to.
 export const pickSearch = (p: Pick) => ({ q: p.q ? asQuery(p.q) : undefined, category: p.category, role: p.role, industry: p.industry, level: p.level });
+// How many live jobs a search finds, in words. Null when there's no number to show.
+export function countLine(p: Pick, total: number): string | null {
+  if (!total) return null;
+  const n = total.toLocaleString("en-US"), jobs = total === 1 ? "job" : "jobs";
+  if (p.q) return `${n} live ${jobs} ${total === 1 ? "mentions" : "mention"} ${p.q}`;
+  const name = /^[A-Z][a-z]/.test(p.label) ? p.label[0].toLowerCase() + p.label.slice(1) : p.label;
+  return p.level ? `${n} live ${jobs} for ${name}` : `${n} live ${name.replace(/^devOps/, "DevOps")} ${jobs}`;
+}
 export const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 // Tools or topics that fit what someone typed: names that start with it first, then names that hold it.

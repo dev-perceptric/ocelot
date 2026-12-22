@@ -4,32 +4,31 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { setPaused, usePaused } from "./motion";
 
-const WORDS = ["sales teams", "agencies", "recruiters", "investors", "your product"];
-
-// The word that changes in the main heading. Screen readers get the full list once instead.
-export function ChangingWord() {
+// The word that changes in the main heading. Screen readers get one full line instead.
+export function ChangingWord({ words: WORDS, said }: { words: string[]; said: string }) {
   const paused = usePaused();
   const [at, setAt] = useState(0);
   const [out, setOut] = useState(false);
+  const count = WORDS.length;
   useEffect(() => {
     if (paused) return;
     let swap: ReturnType<typeof setTimeout>;
     const every = setInterval(() => {
       setOut(true);
-      swap = setTimeout(() => { setAt((n) => (n + 1) % WORDS.length); setOut(false); }, 260);
+      swap = setTimeout(() => { setAt((n) => (n + 1) % count); setOut(false); }, 260);
     }, 2800);
     return () => { clearInterval(every); clearTimeout(swap); };
-  }, [paused]);
+  }, [paused, count]);
   return (
     <>
       <span className="rot" aria-hidden><span className={out ? "out" : ""}>{WORDS[at]}</span></span>
-      <span className="sr-only">sales teams, agencies, recruiters and investors</span>
+      <span className="sr-only">{said}</span>
     </>
   );
 }
 
-// The five ways to use the data. They take turns by themselves until someone points at, focuses or picks one.
-export function UseTabs({ tabs }: { tabs: { name: string; icon: ReactNode; panel: ReactNode }[] }) {
+// Tabs over one panel. They take turns by themselves until someone points at, focuses or picks one.
+export function UseTabs({ tabs, label = "Ways to use Ocelot" }: { label?: string; tabs: { name: string; icon: ReactNode; panel: ReactNode }[] }) {
   const paused = usePaused();
   const [at, setAt] = useState(0);
   const [auto, setAuto] = useState(true);
@@ -48,9 +47,9 @@ export function UseTabs({ tabs }: { tabs: { name: string; icon: ReactNode; panel
     buttons.current[next]?.focus({ preventScroll: true });
   };
   return (
-    <div className={turning ? "auto" : ""} onFocus={() => setAuto(false)} id="find">
+    <div className={turning ? "auto" : paused ? "paused" : ""} onFocus={() => setAuto(false)} id="find">
       <div className="tb">
-        <div role="tablist" aria-label="Ways to use Ocelot" onKeyDown={onKey}>
+        <div role="tablist" aria-label={label} onKeyDown={onKey}>
           {tabs.map((t, i) => (
             <button key={t.name} ref={(el) => { buttons.current[i] = el; }} type="button" role="tab" id={`use-${i}`} aria-controls={`use-panel-${i}`}
               aria-selected={i === at} tabIndex={i === at ? 0 : -1} onClick={() => { setAuto(false); setAt(i); }}>

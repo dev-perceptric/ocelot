@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { pickByKey, pickHref, PICKS, pickSearch, stackOf, strength, suggest, TOOLS, TOPIC_GROUPS, TOPICS } from "../src/lib/home/signals.ts";
-import { PLANNED, SIGNAL_GROUPS, SIGNAL_PAGES, signalPage } from "../src/lib/signalPages.ts";
+import { countLine, pickByKey, pickHref, PICKS, pickSearch, stackOf, strength, suggest, TOOLS, TOPIC_GROUPS, TOPICS } from "../src/lib/home/signals.ts";
+import { FACES, facesFor, PLANNED, SIGNAL_GROUPS, SIGNAL_PAGES, signalPage } from "../src/lib/signalPages.ts";
 import { GROUPS, solutionBySlug, SOLUTIONS } from "../src/lib/solutions.ts";
 import { ROLES } from "../src/lib/taxonomy.ts";
 
@@ -31,8 +31,11 @@ test("every signals page has what it needs", () => {
     for (const key of s.clues) assert.ok(pickByKey(key), `${s.slug}: no search called ${key}`);
     for (const r of s.related) assert.ok(r !== s.slug && signalPage(r), `${s.slug}: related signal ${r}`);
     assert.ok(solutionBySlug(s.solution), `${s.slug}: solution ${s.solution}`);
+    const { top, middle } = facesFor(s.slug);
+    assert.equal(new Set([s.photo, top.photo, middle.photo]).size, 3, `${s.slug}: the same photo twice`);
     assert.ok(s.clues.length >= 3 && s.act.length === 3 && s.related.length === 3, s.slug);
   }
+  for (const f of FACES) assert.ok(existsSync(new URL(`../public/home/${f.photo}.webp`, import.meta.url)), f.photo);
   assert.ok(PLANNED.every((p) => !SIGNAL_PAGES.some((s) => s.name === p.name)), "a planned signal has no page");
 });
 
@@ -43,6 +46,20 @@ test("a search and the page it links to use the same filters", () => {
   assert.equal(pickHref(role), "/jobs?role=devops");
   assert.equal(pickSearch(role).role, "devops");
   for (const p of PICKS) if (p.role) assert.ok(ROLES.some((r) => r.slug === p.role && r.category === p.category), p.key);
+});
+
+test("a live count reads well for every kind of search", () => {
+  assert.equal(countLine(pickByKey("soc-2")!, 2075), "2,075 live jobs mention SOC 2");
+  assert.equal(countLine(pickByKey("soc-2")!, 1), "1 live job mentions SOC 2");
+  assert.equal(countLine(pickByKey("role-sales_ops")!, 310), "310 live sales operations jobs");
+  assert.equal(countLine(pickByKey("role-devops")!, 12), "12 live DevOps and SRE jobs");
+  assert.equal(countLine(pickByKey("leaders-sales")!, 40), "40 live jobs for sales leaders");
+  assert.equal(countLine(pickByKey("soc-2")!, 0), null);
+});
+
+test("no animation name is used by two style files", () => {
+  const names = ["home.css", "pages.css", "figure.css"].flatMap((f) => [...readFileSync(new URL(`../src/components/home/${f}`, import.meta.url), "utf8").matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]));
+  assert.equal(new Set(names).size, names.length, names.join(" "));
 });
 
 test("links to a lookup in pages and menus go to a search that exists", () => {
