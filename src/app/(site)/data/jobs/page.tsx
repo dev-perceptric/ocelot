@@ -9,9 +9,11 @@ import { Head, Logo, Marked, Name, Photo } from "@/components/home/parts";
 import { Areas, Closing, Faq, More, Ways, type Question } from "@/components/home/sections";
 import "@/components/home/home.css";
 import "@/components/home/pages.css";
+import { DATA_PACKS, FREE_JOBS } from "@/lib/dataPacks";
 import { signalsFor } from "@/lib/home/data";
 import { BOARDS, pickByKey, toolLogo } from "@/lib/home/signals";
 import { postedAgo } from "@/lib/jobs";
+import { dollars } from "@/lib/packages";
 import { COUNTRIES } from "@/lib/places";
 import { countCompanies, searchJobs } from "@/lib/queries";
 
@@ -28,8 +30,8 @@ const FAQ: Question[] = [
   ["How fresh are they?", "Ocelot checks most job boards at least once a day. When a company takes a job down, it drops off the list, so you spend less time on roles that are already filled."],
   ["What if the same job is posted twice?", "Companies often post one job in several places. Ocelot looks for copies and shows the job once, which keeps the counts closer to the truth."],
   ["Can I leave out recruiting agencies?", "You can turn off jobs posted by agencies that use Ocelot. Some agencies post through other systems, and those can still show up in your results."],
-  ["Can I get the jobs as a file or through an API?", "Those are planned, and they aren't open yet. If you ask for early access, please tell us which one you'd use, because it helps us decide what to build first."],
-  ["What does it cost?", "Searching on the site is free, and so are saved searches. We haven't set prices for the data itself."],
+  ["Can I get the jobs as a file or through an API?", "A few testers are using the API now, and files are still a plan. If you ask for early access, please tell us which one you'd use, because it helps us decide what to work on next."],
+  ["What does it cost?", `Searching on the site is free, and so are saved searches. The API will give you ${FREE_JOBS} jobs a month for free, with packs from ${dollars(DATA_PACKS[0].cents)} when you need more. The pricing page has the full list.`],
 ];
 
 export default async function JobData() {

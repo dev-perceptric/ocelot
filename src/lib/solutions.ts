@@ -73,10 +73,10 @@ export const SOLUTIONS: Solution[] = [
   },
   {
     slug: "build-into-your-product", group: "use", name: "Build it into your product", line: "Hiring data under your brand",
-    title: ["Put live hiring data", "inside your product"], about: "Plans for the Ocelot API: show live jobs, tools and buying signals inside your own software, under your own brand.",
-    lede: "Your customers want to know what other companies are doing. We're planning an API, which lets your software ask Ocelot for jobs and tools and show them as part of your app.",
+    title: ["Put live hiring data", "inside your product"], about: "Show live jobs inside your own software with the Ocelot API, which is open to a few testers. Tools and buying signals are planned.",
+    lede: "Your customers want to know what other companies are doing. Our API lets your software ask Ocelot for live jobs and show them as part of your app. A few testers are using it now, and we plan to add tools and topics later.",
     photo: "engineering", alt: "A woman writing code at a desk with two screens", panel: "api",
-    panelTitle: "From a job post to your screen", panelText: "This is how a real post from DataGrail could look inside another product. The API isn't open yet, so the details may change.",
+    panelTitle: "From a job post to your screen", panelText: "This is how a real post from DataGrail could look inside another product. The API gives you the job today, while tools and topics are still planned, so the details may change.",
     steps: [
       ["Tell us what you're building", "The more we know about your product, the better we can shape the API around it."],
       ["Try the data on this site", "The lookups here show the kind of data the API would return, so you can check the quality before you write any code."],
@@ -90,7 +90,7 @@ export const SOLUTIONS: Solution[] = [
       ["first-marketing-hire", "Important first hires, which many sales teams like to hear about early."],
     ],
     faq: [
-      ["When will the API open?", "We don't have a date yet. People on the early access list will hear first."],
+      ["When will the API open?", "A few testers are using it now, and we don't have a date for everyone else yet. People on the early access list will hear first."],
       ["Will I be able to use my own branding?", "That's the plan. The final terms will be written before anyone pays, so you'll know what's allowed."],
       ["Can I read the site automatically in the meantime?", "Please don't. It slows the site down for people looking for work. Write to us through early access and we'll talk about what you need."],
     ],
@@ -167,7 +167,7 @@ export const SOLUTIONS: Solution[] = [
     faq: [
       ["How is this different from a contact database?", "Contact databases are good at telling you who works somewhere. Ocelot looks at what the company is hiring for, so the two fit well together."],
       ["Can we resell the data?", "That depends on the final terms, which aren't written yet. Tell us what you have in mind when you ask for early access."],
-      ["How would new data reach us?", "We're planning an API, files and alerts sent to your system. Let us know which one you'd use first."],
+      ["How would new data reach us?", "Through our API, which a few testers are using now. We're also planning files and alerts sent to your system, so let us know which one you'd use first."],
     ],
     use: "api", closing: "Show your users who to call next", related: ["build-into-your-product", "enrich-accounts", "find-customers"],
   },

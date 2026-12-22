@@ -30,7 +30,7 @@ export async function JobsHero() {
           </div>
           <div className="mt-6 flex flex-wrap gap-x-8 gap-y-1 text-body font-bold">
             <Link href="/app" className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline">Track your applications <ArrowRight size={18} aria-hidden /></Link>
-            <Link href="/pricing" className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline">Post a job <ArrowRight size={18} aria-hidden /></Link>
+            <Link href="/post-a-job" className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline">Post a job <ArrowRight size={18} aria-hidden /></Link>
           </div>
         </div>
         <div className="relative hidden lg:block">

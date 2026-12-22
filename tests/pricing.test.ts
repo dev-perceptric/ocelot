@@ -1,0 +1,32 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { DATA_PACKS, FREE_JOBS, perThousand, REPEAT_DAYS } from "../src/lib/dataPacks.ts";
+
+const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+
+// The pricing page shows what the plan agreed on, so a price never changes in one place only.
+test("the API's packs are the ones in the plan", () => {
+  const rows = [...read("docs/m16-jobs-api.md").matchAll(/^\| ([\d,]+) \| \$(\d+) \| (\$[\d.]+) \|/gm)].map(([, credits, price, each]) => [Number(credits.replaceAll(",", "")), Number(price) * 100, each]);
+  assert.equal(rows.length, 4);
+  assert.deepEqual(DATA_PACKS.map((p) => [p.credits, p.cents, perThousand(p)]), rows);
+});
+
+test("a bigger pack always costs less per job", () => {
+  for (let i = 1; i < DATA_PACKS.length; i++) assert.ok(DATA_PACKS[i].cents / DATA_PACKS[i].credits < DATA_PACKS[i - 1].cents / DATA_PACKS[i - 1].credits);
+});
+
+test("the free jobs and the free repeats match the database", () => {
+  const sql = read("supabase/migrations/068_data_accounts.sql");
+  assert.ok(sql.includes(`select p_account, 'free', m, ${FREE_JOBS}, (m + interval '1 month')`));
+  assert.ok(sql.includes(`d.taken_at > now() - interval '${REPEAT_DAYS} days'`));
+});
+
+test("prices are on /pricing, and posting a job has its own page", () => {
+  assert.ok(existsSync(new URL("../src/app/(site)/post-a-job/page.tsx", import.meta.url)));
+  assert.ok(read("src/app/(site)/for-employers/page.tsx").includes('"/post-a-job"'));
+  const menu = read("src/components/SiteMenu.tsx");
+  assert.ok(menu.includes('href="/pricing"') && menu.includes('href="/post-a-job"'));
+  // No page still says there are no prices.
+  for (const f of ["src/app/(site)/page.tsx", "src/app/(site)/data/jobs/page.tsx", "src/lib/solutions.ts"]) assert.ok(!/haven't set prices|planning an API/.test(read(f).replaceAll("&apos;", "'")), f);
+});

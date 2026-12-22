@@ -31,6 +31,7 @@ export default async function sitemap({ id }: { id: Promise<string> }): Promise<
       ...["/solutions", ...SOLUTIONS.map((s) => `/solutions/${s.slug}`), "/signals", ...SIGNAL_PAGES.map((s) => `/signals/${s.slug}`)].map((p) => ({ url: `${SITE_URL}${p}`, changeFrequency: "monthly" as const })),
       { url: `${SITE_URL}/early-access`, changeFrequency: "monthly" },
       { url: `${SITE_URL}/pricing`, changeFrequency: "monthly" },
+      { url: `${SITE_URL}/post-a-job`, changeFrequency: "monthly" },
       { url: `${SITE_URL}/terms`, changeFrequency: "yearly" },
       { url: `${SITE_URL}/privacy`, changeFrequency: "yearly" },
       ...pages.map((p) => ({ url: `${SITE_URL}${p.href}`, changeFrequency: "daily" as const })),

@@ -9,7 +9,7 @@ import { SolutionIcon } from "@/components/data/SolutionIcon";
 import { GROUPS, SOLUTIONS } from "@/lib/solutions";
 import { SIGNAL_GROUPS } from "@/lib/signalPages";
 
-// The menus in the site header: Data, Solutions and Signals open a panel, Job board and Post a job are plain links.
+// The menus in the site header: Data, Solutions and Signals open a panel, Pricing, Job board and Post a job are plain links.
 // On small screens they all fold into one Menu button.
 type Counts = { jobs: number; tools: number; topics: number };
 const DATA: { href: string; icon: typeof Layers; name: string; line: string; count: keyof Counts; unit: string; search: string; signals: string }[] = [
@@ -39,7 +39,7 @@ function DataPanel({ counts, shut }: { counts: Counts | null; shut: () => void }
           </div>
         </div>
       ))}
-      <p className="px-1 text-meta text-muted">The API and datasets are still being built, so those links open the early access form.</p>
+      <p className="px-1 text-meta text-muted">A few testers are using the API, and datasets are still being built, so those links open the early access form.</p>
     </div>
   );
 }
@@ -108,7 +108,7 @@ export function SiteMenu() {
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
   }, [open, folded]);
 
-  const link = "flex min-h-11 items-center whitespace-nowrap px-3 font-bold hover:bg-canvas rounded-[var(--radius-control)]";
+  const link = "flex min-h-11 items-center whitespace-nowrap px-3 font-bold hover:bg-canvas rounded-[var(--radius-control)] lg:max-xl:px-2";
   const onJobs = path === "/jobs" || path.startsWith("/jobs/");
   return (
     <div ref={nav} className="order-last lg:order-none">
@@ -117,7 +117,7 @@ export function SiteMenu() {
         {folded ? <MenuIcon size={22} aria-hidden /> : <X size={22} aria-hidden />}
       </button>
       <nav id="site-menu" aria-label="Main"
-        className={`${folded ? "hidden" : "flex"} absolute inset-x-0 top-full z-40 max-h-[80vh] flex-col overflow-y-auto border-b border-border bg-surface px-5 pb-5 lg:static lg:flex lg:max-h-none lg:flex-row lg:gap-1 lg:overflow-visible lg:border-0 lg:p-0`}>
+        className={`${folded ? "hidden" : "flex"} absolute inset-x-0 top-full z-40 max-h-[80vh] flex-col overflow-y-auto border-b border-border bg-surface px-5 pb-5 lg:static lg:flex lg:max-h-none lg:flex-row xl:gap-1 lg:overflow-visible lg:border-0 lg:p-0`}>
         {MENUS.map((m) => (
           <div key={m} className={m === "Solutions" ? "" : "lg:relative"}
             onPointerEnter={(e) => { if (e.pointerType === "mouse" && window.innerWidth >= 1024) setOpen(m); }}
@@ -131,8 +131,9 @@ export function SiteMenu() {
             </div>
           </div>
         ))}
+        <Link href="/pricing" onClick={shut} aria-current={path === "/pricing" ? "page" : undefined} className={`${link} aria-[current]:bg-brand`}>Pricing</Link>
         <Link href="/jobs" onClick={shut} aria-current={onJobs ? "page" : undefined} className={`${link} aria-[current]:bg-brand`}>Job board</Link>
-        <Link href="/pricing" onClick={shut} aria-current={path === "/pricing" ? "page" : undefined} className={`${link} aria-[current]:bg-brand`}>Post a job</Link>
+        <Link href="/post-a-job" onClick={shut} aria-current={path === "/post-a-job" ? "page" : undefined} className={`${link} aria-[current]:bg-brand`}>Post a job</Link>
         <Link href="/early-access" onClick={shut} className="mt-2 flex min-h-11 items-center justify-center bg-brand px-3 font-bold rounded-[var(--radius-control)] sm:hidden">Get early access</Link>
       </nav>
     </div>

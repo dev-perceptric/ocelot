@@ -8,7 +8,7 @@ Goal for the first milestone: an employer publishes a real job, a candidate find
 |---|---|---|
 | Public marketplace | Jobs | `/`, `/jobs`, `/jobs/[slug]`, `/companies/[slug]` |
 | Candidate workspace | My search | `/app`, `/app/tracker`, `/app/tasks`, `/app/profile`, `/app/resumes`, `/app/settings` |
-| Employer workspace | For employers | `/for-employers`, `/pricing`, `/employer`, `/employer/jobs`, `/employer/jobs/new`, `/employer/jobs/[id]/applicants`, `/employer/company`, `/employer/team`, `/employer/billing` |
+| Employer workspace | For employers | `/for-employers`, `/post-a-job`, `/pricing`, `/employer`, `/employer/jobs`, `/employer/jobs/new`, `/employer/jobs/[id]/applicants`, `/employer/company`, `/employer/team`, `/employer/billing` |
 | Admin | — | `/admin` (review queue, reports, suspensions, audit log) |
 | Auth | — | `/login`, `/signup`, `/auth/callback` |
 

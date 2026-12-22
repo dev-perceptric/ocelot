@@ -14,7 +14,7 @@ export const More = ({ href, children }: { href: string; children: ReactNode }) 
 
 const WAYS: { figure: string; name: string; line: string; use: string; note: string }[] = [
   { figure: "faders", name: "App", line: "Search and filter companies by tool, topic or team, then copy your list into a spreadsheet.", use: "app", note: "Filter by tool, topic, team or first hire" },
-  { figure: "bricks", name: "API", line: "Run the same search from your own code, with the same filters as the app.", use: "api", note: "Jobs, companies, tools and topics" },
+  { figure: "bricks", name: "API", line: "Search live jobs from your own code, and show them in your own product.", use: "api", note: "With testers now, and 250 free jobs a month" },
   { figure: "drums", name: "Datasets", line: "Download everything as files, for when you'd like to study the whole market.", use: "datasets", note: "Updated as companies open and close jobs" },
   { figure: "domino", name: "Your CRM", line: "Send each new match to your CRM, which is the place you keep track of customers.", use: "crm", note: "So your team sees it where they already work" },
   { figure: "bell", name: "Alerts to your system", line: "Get a message sent to your own system when a company changes, so you don't have to check.", use: "webhooks", note: "New job, new tool or closed job" },
@@ -24,7 +24,7 @@ const WAYS: { figure: string; name: string; line: string; use: string; note: str
 export function Ways() {
   return (
     <section className="sx" id="ways"><div className="w">
-      <Head title="Use it where you already work">These are the ways we&apos;d like to bring you the data. None of them are open yet, so pick the one you&apos;d use. Your answer helps us decide what to build first.</Head>
+      <Head title="Use it where you already work">These are the ways we&apos;d like to bring you the data. The API is open to a few testers, and the others are still plans. Pick the one you&apos;d use, because your answer helps us decide what to build next.</Head>
       <div className="c3">
         {WAYS.map((x) => (
           <article key={x.name}><div className="vz"><Figure name={x.figure} /></div><h3>{x.name}</h3><p>{x.line}</p><p className="vn">{x.note}</p><More href={`${EARLY}?use=${x.use}`}>I&apos;d use this</More></article>

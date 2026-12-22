@@ -2,7 +2,7 @@
 
 Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
 
-**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is built.**
+**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is live. The pricing page went up before part 5, and says that packs aren't on sale yet.**
 
 ## Who it's for
 
@@ -85,6 +85,8 @@ Authorization: Bearer ocelot_live_...
 | 200,000 | $349 | $1.75 | $429 ($2.14) |
 | More | Write to us | | $799 for 500,000 |
 
+The packs live in `src/lib/dataPacks.ts`, which the pricing page (`/pricing`) and part 4's checkout both read. `tests/pricing.test.ts` checks them against this table.
+
 TheirStack's prices were read from its pricing page on 22 December 2026. The bigger packs cost more than in the first draft ($99 and $199). With 285,778 live jobs, $199 would have bought two thirds of everything Ocelot has.
 
 Packs come first because Ocelot's Stripe code already takes one-time payments. Monthly plans, which renew by themselves, can follow once people buy packs again and again.
@@ -114,7 +116,7 @@ Each part is tested and can go live by itself.
 | 2 | **Accounts, keys and credits**, with the tests that prove one account can't see or spend another's | Everything after it depends on it |
 | 3 | **The calls**, in their own container, open to a few invited people for free | Real use shows what's missing before anyone pays |
 | 4 | **Buying credits**, use by day, and an email when credits run low | |
-| 5 | **Docs, the pricing page, and an invitation** to everyone on the early access list | The launch |
+| 5 | **Docs, and an invitation** to everyone on the early access list. The pricing page is built already: take "Not on sale yet" off it when part 4 goes live | The launch |
 | 6 | Later, by demand: a company's tools and buying signals (3 credits), webhooks (Ocelot calls the customer when a new job fits), a connection for AI assistants (MCP), whole datasets, monthly plans | The early access list says which ones people want |
 
 About part 1:

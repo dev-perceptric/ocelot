@@ -74,7 +74,7 @@ export function PostSignals() {
   );
 }
 
-// How the same post could show up inside someone else's product. The API isn't open yet, and the page says so.
+// How the same post could show up inside someone else's product. The API doesn't send tools or topics yet, and the page says so.
 export function InYourProduct({ logo }: { logo: string | null }) {
   return (
     <div className="bx em">

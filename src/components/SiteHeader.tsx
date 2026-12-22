@@ -15,9 +15,9 @@ export function SiteHeader() {
         <Link href="/" className="text-ink">
           <Wordmark className="text-[18px] sm:text-[20px]" />
         </Link>
-        <div className="flex flex-1 items-center justify-end gap-1 text-body lg:justify-between lg:pl-8">
+        <div className="flex flex-1 items-center justify-end gap-1 text-body lg:justify-between lg:pl-4 xl:pl-8">
           <SiteMenu />
-          <div className="flex items-center gap-1 font-bold sm:gap-2">
+          <div className="flex items-center gap-1 whitespace-nowrap font-bold sm:gap-2 lg:max-xl:gap-1">
             <AccountLinks />
             <Link href="/early-access"
               className="hidden min-h-11 items-center whitespace-nowrap bg-brand px-4 text-ink hover:bg-brand-hover rounded-[var(--radius-control)] sm:inline-flex">
@@ -85,7 +85,8 @@ export function SiteFooter() {
         <nav className="flex flex-wrap gap-4">
           <Link href="/jobs" className="hover:text-ink">Find jobs</Link>
           <Link href="/companies" className="hover:text-ink">Companies</Link>
-          <Link href="/pricing" className="hover:text-ink">Post a job</Link>
+          <Link href="/pricing" className="hover:text-ink">Pricing</Link>
+          <Link href="/post-a-job" className="hover:text-ink">Post a job</Link>
           <Link href="/early-access" className="hover:text-ink">Early access</Link>
           <Link href="/login" className="hover:text-ink">Log in</Link>
           <Link href="/signup" className="hover:text-ink">Sign up</Link>
