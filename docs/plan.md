@@ -104,7 +104,7 @@ Each milestone ends with tests on its access rules.
 | 11 | Résumé builder (`docs/m11-resume-builder.md`) | A form with a live preview that makes a clean PDF résumé and adds it to the person's résumés | A person with no résumé makes one in Ocelot and applies with it |
 | 12 | Résumé check (`docs/m12-resume-check.md`) | "Optimize my résumé for this job": match score, missing keywords and honest rewrites from Claude Haiku 5.5, saved for the candidate, with daily and monthly limits | A candidate checks a résumé against a job and can open the result again later |
 | 13 | Data home page (`docs/m13-data-homepage.md`) | A home page about hiring and tech data with live numbers, the job board in its own tab, and an early access form | A visitor looks up a tool on the home page, sees the jobs behind it and can ask for early access |
-| 14 | Data and solutions pages (`docs/m14-data-pages.md`) | A page each for jobs, tech stacks and buying signals with live lookups, 14 solutions pages, and menus that lead to them | A visitor looks up any tool, topic or company, reads the sentence behind a match, and finds the page for their kind of business |
+| 14 | Data, solutions and signals pages (`docs/m14-data-pages.md`) | A page each for jobs, tech stacks and buying signals with live lookups, 14 solutions pages, 19 signals pages, and menus that lead to them | A visitor looks up any tool, topic or company, reads the sentence behind a match, and finds the page for their kind of business |
 
 Planning estimate for one full-time developer: 10–14 weeks to public beta.
 

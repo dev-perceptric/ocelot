@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { pickByKey, stackOf, strength, suggest, TOOLS, TOPIC_GROUPS, TOPICS } from "../src/lib/home/signals.ts";
+import { pickByKey, pickHref, PICKS, pickSearch, stackOf, strength, suggest, TOOLS, TOPIC_GROUPS, TOPICS } from "../src/lib/home/signals.ts";
+import { PLANNED, SIGNAL_GROUPS, SIGNAL_PAGES, signalPage } from "../src/lib/signalPages.ts";
 import { GROUPS, solutionBySlug, SOLUTIONS } from "../src/lib/solutions.ts";
+import { ROLES } from "../src/lib/taxonomy.ts";
 
 test("topics are listed once and can be looked up", () => {
   assert.equal(new Set(TOPICS.map((t) => t.toLowerCase())).size, TOPICS.length);
@@ -19,6 +21,28 @@ test("every solution page has what it needs", () => {
     assert.ok(s.steps.length === 4 && s.clues.length === 4 && s.faq.length >= 3, s.slug);
   }
   assert.equal(solutionBySlug("nope"), null);
+});
+
+test("every signals page has what it needs", () => {
+  assert.equal(new Set(SIGNAL_PAGES.map((s) => s.slug)).size, SIGNAL_PAGES.length, "no address twice");
+  for (const g of SIGNAL_GROUPS) assert.ok(SIGNAL_PAGES.some((s) => s.group === g.key), g.key);
+  for (const s of SIGNAL_PAGES) {
+    assert.ok(existsSync(new URL(`../public/home/${s.photo}.webp`, import.meta.url)), `${s.slug}: photo ${s.photo}`);
+    for (const key of s.clues) assert.ok(pickByKey(key), `${s.slug}: no search called ${key}`);
+    for (const r of s.related) assert.ok(r !== s.slug && signalPage(r), `${s.slug}: related signal ${r}`);
+    assert.ok(solutionBySlug(s.solution), `${s.slug}: solution ${s.solution}`);
+    assert.ok(s.clues.length >= 3 && s.act.length === 3 && s.related.length === 3, s.slug);
+  }
+  assert.ok(PLANNED.every((p) => !SIGNAL_PAGES.some((s) => s.name === p.name)), "a planned signal has no page");
+});
+
+test("a search and the page it links to use the same filters", () => {
+  const leaders = pickByKey("leaders-sales")!, role = pickByKey("role-devops")!;
+  assert.equal(pickHref(leaders), "/jobs?category=sales&level=director,executive");
+  assert.deepEqual(pickSearch(leaders).level, ["director", "executive"]);
+  assert.equal(pickHref(role), "/jobs?role=devops");
+  assert.equal(pickSearch(role).role, "devops");
+  for (const p of PICKS) if (p.role) assert.ok(ROLES.some((r) => r.slug === p.role && r.category === p.category), p.key);
 });
 
 test("links to a lookup in pages and menus go to a search that exists", () => {

@@ -6,7 +6,7 @@ import { readFilters, type Filters } from "@/lib/search";
 import { seoHeading, seoPath } from "@/lib/seo";
 import { GROUPS, SOLUTIONS } from "@/lib/solutions";
 
-// White bar with the menus. It stays in view on the home, data and solutions pages (home.css), because the job pages keep their own
+// White bar with the menus. It stays in view on the home, data, signals and solutions pages (home.css), because the job pages keep their own
 // filter bar at the top while the list scrolls.
 export function SiteHeader() {
   return (
@@ -48,7 +48,7 @@ const FOOTER_GROUPS: { title: string; links: Filters[] }[] = [
   ] },
 ];
 
-const DATA_LINKS = [["/data/jobs", "Job data"], ["/data/tech-stack", "Tech stack lookup"], ["/data/buying-signals", "Buying signals"], ["/companies", "Companies hiring"], ["/early-access?use=api", "API (early access)"], ["/early-access?use=datasets", "Datasets (early access)"]];
+const DATA_LINKS = [["/data/jobs", "Job data"], ["/data/tech-stack", "Tech stack lookup"], ["/data/buying-signals", "Buying signals"], ["/signals", "All signals"], ["/companies", "Companies hiring"], ["/early-access?use=api", "API (early access)"], ["/early-access?use=datasets", "Datasets (early access)"]];
 
 export function SiteFooter() {
   return (

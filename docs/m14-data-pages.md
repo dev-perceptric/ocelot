@@ -1,4 +1,4 @@
-# Milestone 14: Data and solutions pages
+# Milestone 14: Data, solutions and signals pages
 
 Goal: each kind of hiring data has its own page with something live to try, and each kind of customer has a page that speaks to them. Done when a visitor can look up any tool, topic or company, read the sentence behind a match, and find the page for their business from the menu.
 
@@ -12,6 +12,8 @@ The rules in `docs/m13-data-homepage.md` hold here too: every number is live, a 
 | Tech stacks, `/data/tech-stack` | Look up a tool (`?pick=`) or a company. A tool that isn't on the list opens as a job search |
 | Buying signals, `/data/buying-signals` | Look up a topic (`?pick=`), and browse 57 topics in 13 groups with their counts |
 | Solutions, `/solutions` and `/solutions/[slug]` | 14 pages in 3 groups. All copy and searches are in `src/lib/solutions.ts`; tests check that every search, photo and related page exists |
+| Signals, `/signals` and `/signals/[slug]` | 19 signals in 3 groups: tools, hiring and plans. Copy and searches are in `src/lib/signalPages.ts`. Each card shows a real company from a live post (`signalExamples`, kept for 6 hours), and what it may mean, never a claim about that company |
+| Signals not built | Hard-to-fill jobs, a leader who has started, slower hiring, no tool yet, past customers. `published_at` is the day Ocelot first saw a job, and records start on 20 November 2026, so the first three need a longer history. The hub lists them as planned |
 | One company's tools | `companyStack` in `src/lib/home/data.ts` reads its newest 100 live posts and keeps the answer for a day. 5 or more posts is a "Strong sign", 2 to 4 a "Good sign". A company's own product is left out |
 | Public routes | `/api/home/stack?company=`, `/api/home/companies?q=` and `/api/home/counts`. They return public job data only, and answer from the cache when they can |
 | Topics left out | Words that take the database over 3 seconds to count (change management, lead generation, customer experience), and words that mislead (phishing is mostly a warning about fake recruiters) |

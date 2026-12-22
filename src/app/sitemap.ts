@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/env";
 import { hiringAgencies, hiringCompanies } from "@/lib/queries";
 import { AREAS } from "@/lib/seo";
+import { SIGNAL_PAGES } from "@/lib/signalPages";
 import { SOLUTIONS } from "@/lib/solutions";
 import { companyAreas, MIN_JOBS_EXTRA, seoPages, sitemapJobs } from "@/lib/seoData";
 
@@ -27,7 +28,7 @@ export default async function sitemap({ id }: { id: Promise<string> }): Promise<
       { url: `${SITE_URL}/`, changeFrequency: "daily" },
       { url: `${SITE_URL}/jobs`, changeFrequency: "hourly" },
       ...["/data/jobs", "/data/tech-stack", "/data/buying-signals"].map((p) => ({ url: `${SITE_URL}${p}`, changeFrequency: "daily" as const })),
-      ...["/solutions", ...SOLUTIONS.map((s) => `/solutions/${s.slug}`)].map((p) => ({ url: `${SITE_URL}${p}`, changeFrequency: "monthly" as const })),
+      ...["/solutions", ...SOLUTIONS.map((s) => `/solutions/${s.slug}`), "/signals", ...SIGNAL_PAGES.map((s) => `/signals/${s.slug}`)].map((p) => ({ url: `${SITE_URL}${p}`, changeFrequency: "monthly" as const })),
       { url: `${SITE_URL}/early-access`, changeFrequency: "monthly" },
       { url: `${SITE_URL}/pricing`, changeFrequency: "monthly" },
       { url: `${SITE_URL}/terms`, changeFrequency: "yearly" },

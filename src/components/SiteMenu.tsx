@@ -1,25 +1,21 @@
 "use client";
 
-import { Bell, Briefcase, ChevronDown, CodeXml, Database, Flag, Layers, Menu as MenuIcon, Search, TrendingUp, UserPlus, X } from "lucide-react";
+import { Bell, Briefcase, ChevronDown, CodeXml, Database, Layers, Menu as MenuIcon, Search, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { SignalIcon } from "@/components/data/SignalIcon";
 import { SolutionIcon } from "@/components/data/SolutionIcon";
 import { GROUPS, SOLUTIONS } from "@/lib/solutions";
+import { SIGNAL_GROUPS } from "@/lib/signalPages";
 
 // The menus in the site header: Data, Solutions and Signals open a panel, Job board and Post a job are plain links.
 // On small screens they all fold into one Menu button.
 type Counts = { jobs: number; tools: number; topics: number };
 const DATA: { href: string; icon: typeof Layers; name: string; line: string; count: keyof Counts; unit: string; search: string; signals: string }[] = [
-  { href: "/data/jobs", icon: Briefcase, name: "Jobs", line: "Open jobs from company career pages, each shown once", count: "jobs", unit: "live jobs", search: "/jobs", signals: "/?signal=team-sales#find" },
-  { href: "/data/tech-stack", icon: Layers, name: "Tech stacks", line: "The tools that companies name in their job posts", count: "tools", unit: "tool mentions", search: "/data/tech-stack#look", signals: "/?signal=hubspot#find" },
-  { href: "/data/buying-signals", icon: TrendingUp, name: "Buying signals", line: "Projects and plans that companies are hiring for", count: "topics", unit: "topic mentions", search: "/data/buying-signals#look", signals: "/?signal=soc-2#find" },
-];
-const SIGNALS = [
-  { href: "/data/tech-stack", icon: Layers, name: "Tools", line: "The software a job post names" },
-  { href: "/?signal=team-sales#find", icon: Briefcase, name: "Hiring", line: "The teams that are growing" },
-  { href: "/?signal=first-sales-hire#find", icon: UserPlus, name: "First hires", line: "New roles, new needs" },
-  { href: "/data/buying-signals", icon: Flag, name: "Projects", line: "Work a company describes" },
+  { href: "/data/jobs", icon: Briefcase, name: "Jobs", line: "Open jobs from company career pages, each shown once", count: "jobs", unit: "live jobs", search: "/jobs", signals: "/signals#hiring" },
+  { href: "/data/tech-stack", icon: Layers, name: "Tech stacks", line: "The tools that companies name in their job posts", count: "tools", unit: "tool mentions", search: "/data/tech-stack#look", signals: "/signals#tools" },
+  { href: "/data/buying-signals", icon: TrendingUp, name: "Buying signals", line: "Projects and plans that companies are hiring for", count: "topics", unit: "topic mentions", search: "/data/buying-signals#look", signals: "/signals#plans" },
 ];
 const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 const tile = "flex size-9 shrink-0 items-center justify-center border border-line bg-tint rounded-[var(--radius-control)]";
@@ -69,13 +65,14 @@ function SolutionsPanel({ shut }: { shut: () => void }) {
 
 function SignalsPanel({ shut }: { shut: () => void }) {
   return (
-    <div className="bg-surface py-1 lg:w-[340px] lg:border lg:border-border lg:p-3 lg:shadow-lg lg:rounded-[var(--radius-card)]">
-      {SIGNALS.map(({ href, icon: Icon, name, line }) => (
-        <Link key={name} href={href} onClick={shut} className="flex items-center gap-3 p-2.5 hover:bg-canvas rounded-[var(--radius-control)]">
-          <span className={tile}><Icon size={18} aria-hidden /></span>
-          <span><span className="block font-bold">{name}</span><span className="block text-meta text-muted">{line}</span></span>
+    <div className="bg-surface py-1 lg:w-[380px] lg:border lg:border-border lg:p-3 lg:shadow-lg lg:rounded-[var(--radius-card)]">
+      {SIGNAL_GROUPS.map((g) => (
+        <Link key={g.key} href={`/signals#${g.key}`} onClick={shut} className="flex items-center gap-3 p-2.5 hover:bg-canvas rounded-[var(--radius-control)]">
+          <span className={tile}><SignalIcon slug={g.key} /></span>
+          <span><span className="block font-bold">{g.name}</span><span className="block text-meta text-muted">{g.short}</span></span>
         </Link>
       ))}
+      <Link href="/signals" onClick={shut} className="flex min-h-11 items-center px-2.5 font-bold underline underline-offset-4 hover:bg-canvas rounded-[var(--radius-control)]">All signals</Link>
     </div>
   );
 }

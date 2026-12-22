@@ -1,10 +1,12 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { supabaseReady } from "@/lib/env";
 import { countJobs, hiringCompanies, searchJobs, type SearchInput } from "@/lib/queries";
 import { createVisitor } from "@/lib/supabase/server";
 import { CATEGORIES } from "@/lib/taxonomy";
-import { asQuery, isSystem, quoteFor, stackOf, toolsIn, TOOLS, TOPICS, type Pick, type Quote, type Stack } from "./signals";
+import { SIGNAL_PAGES } from "@/lib/signalPages";
+import { asQuery, isSystem, pickByKey, pickSearch, quoteFor, stackOf, toolLogo, toolsIn, TOOLS, TOPICS, type Pick, type Quote, type Stack } from "./signals";
 
 // The live numbers and examples on the home page. Counts change slowly, so they're kept for a day and shared by every
 // visitor; the companies and jobs under them are at most 5 minutes old (searchJobs keeps those).
@@ -50,7 +52,7 @@ export type Signals = { total: number; rows: SignalRow[] };
 // Companies whose live job posts match a pick, one job each, with the sentence the words were found in.
 const cachedSignals = unstable_cache(async (key: string): Promise<Signals> => {
   const pick = JSON.parse(key) as Pick;
-  const [{ jobs, total }, companies] = await Promise.all([searchJobs({ q: pick.q ? asQuery(pick.q) : undefined, category: pick.category, industry: pick.industry }, 1, 24), hiringCompanies()]);
+  const [{ jobs, total }, companies] = await Promise.all([searchJobs(pickSearch(pick), 1, 24), hiringCompanies()]);
   if (!jobs.length) throw new Error(`home signals: nothing for ${pick.label}`);
   const { data, error } = await createVisitor().from("jobs").select("id, description").in("id", jobs.map((j) => j.id));
   if (error) throw new Error(`home signals: ${error.message}`);
@@ -110,3 +112,39 @@ export async function companyStack(slug: string): Promise<Stack | null | undefin
   if (!(await hiringCompanies()).some((c) => c.slug === slug)) return null;
   try { return await cachedStack(slug); } catch (e) { console.error(e); return undefined; }
 }
+
+// One real example for each signals page, for the hub and the cards that link to it. No company is used twice.
+export type Example = { slug: string; company: string; logo: string | null; job: { title: string; slug: string } | null; quote: Quote | null; note: string };
+const cachedExamples = unstable_cache(async (): Promise<Example[]> => {
+  const found: { slug: string; label: string; rows: SignalRow[] }[] = [];
+  const todo = SIGNAL_PAGES.filter((s) => !s.panel);
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    for (let s = todo.shift(); s; s = todo.shift()) { const p = pickByKey(s.clues[0])!; found.push({ slug: s.slug, label: p.q ?? "", rows: (await signalsFor(p)).rows }); }
+  }));
+  const used = new Set<string>();
+  const out = SIGNAL_PAGES.flatMap((s): Example[] => {
+    const f = found.find((x) => x.slug === s.slug);
+    const free = f?.rows.filter((x) => !used.has(x.slug)) ?? [];
+    // A growing team is about how many jobs are open, so that one shows the company with the most.
+    const many = s.slug === "growing-team";
+    const r = many ? [...free].sort((a, b) => b.open - a.open)[0] : free[0];
+    if (!f || !r || (many && r.open < 10)) return [];
+    used.add(r.slug);
+    if (many) return [{ slug: s.slug, company: r.company, logo: r.logo, job: null, quote: null, note: `has ${r.open} open jobs` }];
+    return [{ slug: s.slug, company: r.company, logo: r.logo, job: r.job, quote: r.quote, note: f.label ? `mentions ${toolLogo(f.label) ? f.label : `“${f.label}”`}` : "is hiring" }];
+  });
+  const wide = SIGNAL_PAGES.find((s) => s.panel === "stack");
+  for (const slug of ["gitlab", "databricks", "stripe"]) {
+    const t = wide && !used.has(slug) ? await companyStack(slug) : null;
+    if (!wide || !t?.tools.length) continue;
+    out.push({ slug: wide.slug, company: t.company, logo: t.logo, job: null, quote: null, note: `names ${t.tools[0].name} in ${t.tools[0].posts} of its newest ${t.read} posts` });
+    break;
+  }
+  if (out.length < SIGNAL_PAGES.length * 0.7) throw new Error("signal examples: too many empty");
+  return out;
+}, ["signal-examples-v2"], { revalidate: 21_600 });
+// Several parts of a page ask for these at once, so one request looks them up only once.
+export const signalExamples = cache(async (): Promise<Example[]> => {
+  if (!supabaseReady) return [];
+  try { return await cachedExamples(); } catch (e) { console.error(e); return []; }
+});

@@ -13,7 +13,7 @@ import { Closing, EARLY, Faq, More } from "@/components/home/sections";
 import "@/components/home/home.css";
 import "@/components/home/pages.css";
 import { companyStack, mentions, signalsFor } from "@/lib/home/data";
-import { asQuery, capital, pickByKey, pickHref, toolLogo, type Pick } from "@/lib/home/signals";
+import { capital, pickByKey, pickHref, pickSearch, toolLogo, type Pick } from "@/lib/home/signals";
 import { postedAgo } from "@/lib/jobs";
 import { hiringCompanies, searchJobs } from "@/lib/queries";
 import { solutionBySlug, type Solution } from "@/lib/solutions";
@@ -84,7 +84,7 @@ export default async function SolutionPage({ params }: Props) {
 }
 
 async function Count({ pick }: { pick: Pick }) {
-  const { total } = await searchJobs({ q: pick.q ? asQuery(pick.q) : undefined, category: pick.category, industry: pick.industry }, 1, 24);
+  const { total } = await searchJobs(pickSearch(pick), 1, 24);
   return <More href={pickHref(pick)}>{total ? `${total.toLocaleString("en-US")} live ${total === 1 ? "job" : "jobs"}` : "See the live jobs"}</More>;
 }
 

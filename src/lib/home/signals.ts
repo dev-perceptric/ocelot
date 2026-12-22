@@ -70,7 +70,7 @@ export const BOARDS: Tool[] = [
 ];
 
 // The "Find companies" panel: kinds of signals, each with up to four searches. A pick is words to look for, or a job area.
-export type Pick = { key: string; label: string; q?: string; category?: string; industry?: string };
+export type Pick = { key: string; label: string; q?: string; category?: string; industry?: string; role?: string; level?: string[] };
 const words = (label: string): Pick => ({ key: label.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label, q: label });
 const area = (label: string, category: string): Pick => ({ key: `team-${category}`, label, category });
 export const KINDS: { key: string; name: string; verb: string; picks: Pick[] }[] = [
@@ -82,18 +82,32 @@ export const KINDS: { key: string; name: string; verb: string; picks: Pick[] }[]
   { key: "compliance", name: "Compliance", verb: "working on", picks: ["SOC 2", "HIPAA", "GDPR", "ISO 27001"].map(words) },
   { key: "data", name: "Data and AI", verb: "working on", picks: ["machine learning", "data warehouse", "Databricks", "dbt"].map(words) },
 ];
+// Words the signals pages search for (src/lib/signalPages.ts). They aren't on the topic list, so they have no daily count.
+const SIGNAL_WORDS = [
+  "Salesforce administrator", "Salesforce developer", "SAP consultant", "NetSuite administrator",
+  "store openings", "new store opening", "site expansion", "greenfield", "market entry", "EMEA expansion",
+  "data silos", "legacy systems", "technical debt", "manual processes", "CMMS", "observability", "applicant tracking system", "expense management",
+  "biotech", "life sciences", "logistics", "renewable energy", "forklift", "HVAC", "preventive maintenance", "fleet management", "reduce churn", "on-time delivery",
+];
+const role = (label: string, category: string, slug: string): Pick => ({ key: `role-${slug}`, label, category, role: slug });
+const leaders = (label: string, category: string): Pick => ({ key: `leaders-${category}`, label, category, level: ["director", "executive"] });
 // Searches the solutions pages add (src/lib/solutions.ts): a job area, sometimes inside one industry.
 const inIndustry = (label: string, category: string, industry: string): Pick => ({ key: `team-${category}-${industry}`, label, category, industry });
 const MORE_PICKS: Pick[] = [
   area("Finance", "finance"), area("Healthcare", "healthcare"), area("Operations", "operations"),
   inIndustry("Sales", "sales", "hr"), inIndustry("Marketing", "marketing", "hr"), inIndustry("Engineering", "engineering", "hr"), inIndustry("Customer success", "customer_success", "hr"),
+  role("Sales operations", "sales", "sales_ops"), role("Marketing operations", "marketing", "marketing_ops"), role("Customer support", "customer_success", "support"), role("DevOps and SRE", "engineering", "devops"),
+  leaders("Sales leaders", "sales"), leaders("Marketing leaders", "marketing"), leaders("Engineering leaders", "engineering"), leaders("Finance leaders", "finance"),
 ];
 // Every search the site can answer in place: the panel's own, then every tool and topic, then the ones above.
-export const PICKS: Pick[] = [...KINDS.flatMap((k) => k.picks), ...TOOLS.map((t) => words(t.name)), ...TOPICS.map(words), ...MORE_PICKS]
+export const PICKS: Pick[] = [...KINDS.flatMap((k) => k.picks), ...TOOLS.map((t) => words(t.name)), ...TOPICS.map(words), ...SIGNAL_WORDS.map(words), ...MORE_PICKS]
   .filter((p, i, all) => all.findIndex((x) => x.key === p.key) === i);
 export const pickByKey = (key: string | null | undefined): Pick | null => PICKS.find((p) => p.key === key) ?? null;
 export const pickFor = (term: string): Pick => words(term);
-export const pickHref = (p: Pick) => (p.q ? jobsHref(p.q) : `/jobs?category=${p.category}${p.industry ? `&industry=${p.industry}` : ""}`);
+export const pickHref = (p: Pick) => (p.q ? jobsHref(p.q)
+  : `/jobs?${p.role ? `role=${p.role}` : `category=${p.category}`}${p.industry ? `&industry=${p.industry}` : ""}${p.level ? `&level=${p.level.join(",")}` : ""}`);
+// The same search for the server (searchJobs), so a count always matches the page it links to.
+export const pickSearch = (p: Pick) => ({ q: p.q ? asQuery(p.q) : undefined, category: p.category, role: p.role, industry: p.industry, level: p.level });
 export const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 // Tools or topics that fit what someone typed: names that start with it first, then names that hold it.
