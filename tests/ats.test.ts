@@ -42,6 +42,16 @@ test("each board's real feed reads into jobs with a title, id and link", () => {
   assert.deepEqual(parseFeed("lever", null), []);
 });
 
+test("each feed's posting date is read, and an edit isn't taken for one", () => {
+  const first = (p: Provider, json: unknown) => parseFeed(p as Parameters<typeof parseFeed>[0], json)[0].postedAt;
+  assert.equal(first("lever", fixture("lever")), "2026-08-11");
+  assert.equal(first("smartrecruiters", fixture("smartrecruiters")), "2026-10-28");
+  for (const [p, days] of [["greenhouse", ["2026-08-21", "2026-09-03", "2026-09-09"]], ["ashby", ["2024-03-04", "2026-09-08"]], ["recruitee", ["2026-10-26", "2026-10-27"]]] as [Provider, string[]][])
+    for (const j of parseFeed(p as Parameters<typeof parseFeed>[0], fixture(p))) assert.ok(days.includes(j.postedAt ?? ""), `${p}: ${j.postedAt}`);
+  assert.equal(first("workable", { jobs: [{ shortcode: "A", title: "AE", url: "https://apply.workable.com/j/A", published_on: "2026-05-29", created_at: "2026-05-01" }] }), "2026-05-29");
+  assert.equal(first("greenhouse", { jobs: [{ id: 1, title: "AE", absolute_url: "https://x.test/1", updated_at: "2026-09-01T00:00:00Z" }] }), null);
+});
+
 test("HTML turns into readable text, including Greenhouse's escaped HTML", () => {
   assert.equal(htmlToText("<p>We sell <b>software</b> &amp; services.</p><ul><li>Find leads</li><li>Close deals</li></ul>"),
     "We sell software & services.\n\n• Find leads\n• Close deals");

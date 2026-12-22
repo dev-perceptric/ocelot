@@ -513,14 +513,14 @@ isOneToOne: false
                   ]
                 },"jobs": {
                   Row: {
-                    "apply_method": string,"apply_url": string | null,"category": string | null,"closed_by_company": boolean,"created_at": string,"created_by": string | null,"description": string,"dupe_key": string | null,"eligible_countries": (string)[],"employment_type": string | null,"expires_at": string | null,"external_id": string | null,"featured_until": string | null,"id": string,"office_places": (string)[],"office_regions": (string)[],"org_id": string,"published_at": string | null,"review_note": string | null,"role": string | null,"salary_currency": string | null,"salary_max": number | null,"salary_min": number | null,"salary_period": string | null,"seniority": string | null,"shown": boolean,"slug": string,"source": string,"source_hash": string | null,"source_id": string | null,"source_url": string | null,"status": string,"time_zones": (string)[],"title": string,"updated_at": string,"workplace": string | null,"job_missing": string | null
+                    "apply_method": string,"apply_url": string | null,"category": string | null,"closed_at": string | null,"closed_by_company": boolean,"created_at": string,"created_by": string | null,"description": string,"dupe_key": string | null,"eligible_countries": (string)[],"employment_type": string | null,"expires_at": string | null,"external_id": string | null,"featured_until": string | null,"id": string,"office_places": (string)[],"office_regions": (string)[],"org_id": string,"posted_at": string | null,"published_at": string | null,"review_note": string | null,"role": string | null,"salary_currency": string | null,"salary_max": number | null,"salary_min": number | null,"salary_period": string | null,"seniority": string | null,"shown": boolean,"slug": string,"source": string,"source_hash": string | null,"source_id": string | null,"source_url": string | null,"status": string,"time_zones": (string)[],"title": string,"updated_at": string,"workplace": string | null,"job_missing": string | null
                   }
                   ComputedFields: "job_missing"
                   Insert: {
-                    "apply_method"?: string,"apply_url"?: string | null,"category"?: string | null,"closed_by_company"?: boolean,"created_at"?: string,"created_by"?: string | null,"description"?: string,"dupe_key"?: string | null,"eligible_countries"?: (string)[],"employment_type"?: string | null,"expires_at"?: string | null,"external_id"?: string | null,"featured_until"?: string | null,"id"?: string,"office_places"?: (string)[],"office_regions"?: (string)[],"org_id": string,"published_at"?: string | null,"review_note"?: string | null,"role"?: string | null,"salary_currency"?: string | null,"salary_max"?: number | null,"salary_min"?: number | null,"salary_period"?: string | null,"seniority"?: string | null,"shown"?: boolean,"slug": string,"source"?: string,"source_hash"?: string | null,"source_id"?: string | null,"source_url"?: string | null,"status"?: string,"time_zones"?: (string)[],"title": string,"updated_at"?: string,"workplace"?: string | null
+                    "apply_method"?: string,"apply_url"?: string | null,"category"?: string | null,"closed_at"?: string | null,"closed_by_company"?: boolean,"created_at"?: string,"created_by"?: string | null,"description"?: string,"dupe_key"?: string | null,"eligible_countries"?: (string)[],"employment_type"?: string | null,"expires_at"?: string | null,"external_id"?: string | null,"featured_until"?: string | null,"id"?: string,"office_places"?: (string)[],"office_regions"?: (string)[],"org_id": string,"posted_at"?: string | null,"published_at"?: string | null,"review_note"?: string | null,"role"?: string | null,"salary_currency"?: string | null,"salary_max"?: number | null,"salary_min"?: number | null,"salary_period"?: string | null,"seniority"?: string | null,"shown"?: boolean,"slug": string,"source"?: string,"source_hash"?: string | null,"source_id"?: string | null,"source_url"?: string | null,"status"?: string,"time_zones"?: (string)[],"title": string,"updated_at"?: string,"workplace"?: string | null
                   }
                   Update: {
-                    "apply_method"?: string,"apply_url"?: string | null,"category"?: string | null,"closed_by_company"?: boolean,"created_at"?: string,"created_by"?: string | null,"description"?: string,"dupe_key"?: string | null,"eligible_countries"?: (string)[],"employment_type"?: string | null,"expires_at"?: string | null,"external_id"?: string | null,"featured_until"?: string | null,"id"?: string,"office_places"?: (string)[],"office_regions"?: (string)[],"org_id"?: string,"published_at"?: string | null,"review_note"?: string | null,"role"?: string | null,"salary_currency"?: string | null,"salary_max"?: number | null,"salary_min"?: number | null,"salary_period"?: string | null,"seniority"?: string | null,"shown"?: boolean,"slug"?: string,"source"?: string,"source_hash"?: string | null,"source_id"?: string | null,"source_url"?: string | null,"status"?: string,"time_zones"?: (string)[],"title"?: string,"updated_at"?: string,"workplace"?: string | null
+                    "apply_method"?: string,"apply_url"?: string | null,"category"?: string | null,"closed_at"?: string | null,"closed_by_company"?: boolean,"created_at"?: string,"created_by"?: string | null,"description"?: string,"dupe_key"?: string | null,"eligible_countries"?: (string)[],"employment_type"?: string | null,"expires_at"?: string | null,"external_id"?: string | null,"featured_until"?: string | null,"id"?: string,"office_places"?: (string)[],"office_regions"?: (string)[],"org_id"?: string,"posted_at"?: string | null,"published_at"?: string | null,"review_note"?: string | null,"role"?: string | null,"salary_currency"?: string | null,"salary_max"?: number | null,"salary_min"?: number | null,"salary_period"?: string | null,"seniority"?: string | null,"shown"?: boolean,"slug"?: string,"source"?: string,"source_hash"?: string | null,"source_id"?: string | null,"source_url"?: string | null,"status"?: string,"time_zones"?: (string)[],"title"?: string,"updated_at"?: string,"workplace"?: string | null
                   }
                   Relationships: [
                     {
@@ -1050,6 +1050,7 @@ isOneToOne: false
               "apply_method": string,
 "apply_url": string | null,
 "category": string | null,
+"closed_at": string | null,
 "closed_by_company": boolean,
 "created_at": string,
 "created_by": string | null,
@@ -1064,6 +1065,7 @@ isOneToOne: false
 "office_places": (string)[],
 "office_regions": (string)[],
 "org_id": string,
+"posted_at": string | null,
 "published_at": string | null,
 "review_note": string | null,
 "role": string | null,
@@ -1360,11 +1362,15 @@ isOneToOne: false
 "save_job":
 { Args: { "p_job": string }; Returns: string
                            },
+"save_posted_dates":
+{ Args: { "p_days": (string)[],"p_ids": (string)[] }; Returns: undefined
+                           },
 "search_jobs":
 { Args: { "agency"?: string,"categories"?: (string)[],"category"?: string,"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"p_limit"?: number,"p_offset"?: number,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"sort"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: {
               "apply_method": string,
 "apply_url": string | null,
 "category": string | null,
+"closed_at": string | null,
 "closed_by_company": boolean,
 "created_at": string,
 "created_by": string | null,
@@ -1379,6 +1385,7 @@ isOneToOne: false
 "office_places": (string)[],
 "office_regions": (string)[],
 "org_id": string,
+"posted_at": string | null,
 "published_at": string | null,
 "review_note": string | null,
 "role": string | null,

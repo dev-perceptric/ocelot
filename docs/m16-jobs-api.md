@@ -2,7 +2,7 @@
 
 Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
 
-**Status: a plan, waiting for a yes. Nothing here is built.**
+**Status: approved on 22 December 2026. Part 1 (dates) is built; the rest is still a plan.**
 
 ## Who it's for
 
@@ -117,9 +117,14 @@ Each part is tested and can go live by itself.
 | 6 | Later, by demand: a company's tools and buying signals (3 credits), webhooks (Ocelot calls the customer when a new job fits), a connection for AI assistants (MCP), whole datasets, monthly plans | The early access list says which ones people want |
 
 About part 1:
-- Greenhouse, Ashby, Lever, SmartRecruiters and Teamtailor give a posting date. The other systems will be checked. Where there's none, `posted_at` is empty and `first_seen_at` is still there.
-- Jobs closed before part 1 ships get an empty closing date, because a guess would break the promise. Ocelot's records start on 20 November 2026.
-- A closing date is the day Ocelot noticed. Most boards are read once a day, so it can be about a day late.
+- 15 of the 16 systems give a posting date (all but Pinpoint). Lever, Personio and Rippling give the day the post was made, which is usually the same day. Where there's none, `posted_at` is empty and `first_seen_at` is still there.
+- The first date Ocelot saves stays, because some boards move the date to make an old job look new. A job that closed and came back gets its new date.
+- Jobs already saved get their posting date the next time they're read: about a day for boards that come as one feed, and up to two weeks for boards where each job has its own page, since those pages are only reopened every two weeks.
+- Jobs closed before part 1 went live have an empty closing date, because a guess would break the promise. Ocelot's records start on 20 November 2026.
+- A closing date is when Ocelot noticed. Most boards are read once a day, so it can be about a day late, or later when a board couldn't be read for a while.
+- The closing date stays empty when the employer didn't close the job: its board was removed from Ocelot, it moved to a country Ocelot doesn't cover, or its board couldn't be read for 30 days.
+- A job that opens again loses its closing date.
+- Dates live in `jobs.posted_at` and `jobs.closed_at` (`supabase/migrations/066_job_dates.sql`). Nothing on the site shows them yet.
 
 ## Tests
 

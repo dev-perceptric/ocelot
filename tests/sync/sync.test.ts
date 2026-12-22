@@ -9,7 +9,7 @@ const REST = new URL(process.env.TEST_REST!);
 const sql = (q: string) => execFileSync("psql", [process.env.TEST_DB!, "-qtAX", "-v", "ON_ERROR_STOP=1", "-c", q], { encoding: "utf8" }).trim();
 const count = (where: string) => Number(sql(`select count(*) from jobs where ${where}`));
 
-type Item = { id: number; title: string; place: string; broken?: boolean };
+type Item = { id: number; title: string; place: string; broken?: boolean; posted?: string };
 let items: Item[] = [];
 let opened: string[] = [];
 let limited = false;
@@ -30,7 +30,7 @@ async function workday(req: IncomingMessage, res: ServerResponse, path: string) 
   const it = items.find((i) => i.id === id);
   opened.push(String(id));
   if (!it || it.broken) return reply(res, { error: "busy" }, 500);
-  reply(res, { jobPostingInfo: { id: `wd-${id}`, title: it.title, location: it.place, jobDescription: `<p>Sell things, job ${id}.</p>`, externalUrl: `https://acme.wd1.myworkdayjobs.com/Jobs/job/Austin/AE_${id}` }, hiringOrganization: { name: "Acme" } });
+  reply(res, { jobPostingInfo: { id: `wd-${id}`, title: it.title, location: it.place, startDate: it.posted, jobDescription: `<p>Sell things, job ${id}.</p>`, externalUrl: `https://acme.wd1.myworkdayjobs.com/Jobs/job/Austin/AE_${id}` }, hiringOrganization: { name: "Acme" } });
 }
 function smart(res: ServerResponse, url: URL) {
   const id = url.pathname.split("/")[3];
@@ -47,7 +47,7 @@ before(async () => {
     if (limited) { res.writeHead(429, { "Retry-After": "60" }); return res.end(); }
     if (url.pathname.startsWith("/web/acme.wd1.")) return void workday(req, res, url.pathname);
     if (url.pathname.startsWith("/smartrecruiters/")) return smart(res, url);
-    if (url.pathname.startsWith("/greenhouse/")) return reply(res, { jobs: items.map((i) => ({ id: i.id, title: i.title, absolute_url: `https://boards.greenhouse.io/acme/jobs/${i.id}`, location: { name: i.place }, content: `Job ${i.id}`, company_name: "Acme" })) });
+    if (url.pathname.startsWith("/greenhouse/")) return reply(res, { jobs: items.map((i) => ({ id: i.id, title: i.title, absolute_url: `https://boards.greenhouse.io/acme/jobs/${i.id}`, location: { name: i.place }, content: `Job ${i.id}`, first_published: i.posted, company_name: "Acme" })) });
     reply(res, {}, 404);
   }).listen(0);
   // supabase-js asks for /rest/v1/x; PostgREST answers at /x.
@@ -220,4 +220,57 @@ test("the hourly run syncs every board that's due, once", async () => {
   assert.equal(await sync.runSources(await sync.roomLeft()), 31);
   assert.equal(count("status = 'published'"), 62);
   assert.equal(await sync.runSources(await sync.roomLeft()), 0);
+});
+
+const dates = () => sql("select string_agg(external_id || ' ' || coalesce(posted_at::text, '-') || ' ' || case when closed_at > now() - interval '1 minute' then 'closed' else coalesce(closed_at::text, '-') end, ', ' order by external_id) from jobs");
+
+test("the employer's posting date is saved, and a later date doesn't replace it", async () => {
+  use("greenhouse", "acme");
+  items = [job(1, { posted: "2026-10-05T09:00:00Z" }), job(2)];
+  await run();
+  assert.equal(dates(), "1 2026-10-05 -, 2 - -");
+  items = [job(1, { posted: "2026-11-20T09:00:00Z" }), job(2)];
+  await run();
+  assert.equal(dates(), "1 2026-10-05 -, 2 - -");
+});
+
+test("jobs saved before dates were kept get theirs, without being written again", async () => {
+  use("greenhouse", "acme");
+  items = Array.from({ length: 450 }, (_, i) => job(i + 1, { posted: `2026-10-0${1 + (i % 9)}` }));
+  await run();
+  sql("update jobs set posted_at = null, expires_at = now() + interval '25 days'; update job_sources set feed_hash = 'old'");
+  src = again();
+  const r = await run();
+  assert.deepEqual([count("posted_at is null"), r.updated], [0, 0]);
+  assert.equal(count("posted_at = '2026-10-01' and external_id = '1'"), 1);
+  assert.equal(count("expires_at < now() + interval '26 days'"), 450, "only the date was written");
+});
+
+test("a Workday job's date is saved when its page is opened", async () => {
+  use("workday", "acme.wd1.Jobs");
+  items = [job(1, { posted: "2026-10-29" })];
+  await run();
+  assert.equal(dates(), "wd-1 2026-10-29 -");
+});
+
+test("a job that leaves its board gets a closing date, and loses it when it comes back", async () => {
+  use("greenhouse", "acme");
+  items = [job(1, { posted: "2026-10-05" }), job(2, { posted: "2026-10-05" })];
+  await run();
+  items = items.slice(0, 1);
+  await run();
+  assert.equal(dates(), "1 2026-10-05 -, 2 2026-10-05 closed");
+  items = [...items, job(2, { posted: "2026-12-01" })];
+  await run();
+  assert.equal(dates(), "1 2026-10-05 -, 2 2026-12-01 -", "posted again, with its new date");
+});
+
+test("a job that moved out of Ocelot's countries closes without a closing date", async () => {
+  use("greenhouse", "acme");
+  items = range(1, 2);
+  await run();
+  items = [job(1), job(2, { place: "Nuuk, Greenland" })];
+  await run();
+  assert.equal(count("status = 'closed'"), 1);
+  assert.equal(dates(), "1 - -, 2 - -", "the employer is still hiring for it");
 });

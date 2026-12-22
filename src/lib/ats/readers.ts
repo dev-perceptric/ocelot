@@ -38,7 +38,7 @@ const decode = (t: string) => t.replace(/&amp;/g, "&").replace(/&lt;/g, "<").rep
 const strip = (h: string) => decode(h.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 const pageTitle = (html: string) => s(strip(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? ""));
 const blank = (j: Partial<RawJob> & Pick<RawJob, "externalId" | "title" | "applyUrl">): RawJob => ({
-  postingUrl: j.applyUrl, places: [], countries: [], remote: null, hybrid: null, employment: null, experience: null, html: null, text: null, salary: null, ...j,
+  postingUrl: j.applyUrl, places: [], countries: [], remote: null, hybrid: null, employment: null, experience: null, postedAt: null, html: null, text: null, salary: null, ...j,
 });
 
 // Opens the jobs that need it, a few at a time, new ones first. A page that won't load is left for the next sync, and
@@ -66,6 +66,15 @@ export async function openJobs<T>(items: T[], refOf: (item: T) => string, open: 
 // Boards whose feed has every job in full.
 const whole = (jobs: RawJob[]) => ({ jobs: jobs.map((j) => ({ ...j, ref: j.externalId })), listed: jobs.map((j) => j.externalId), complete: true, waiting: [], blank: [] });
 
+// The day a job was posted, as "2026-12-16" (UTC), from the ways boards write it. Anything that isn't a likely date
+// gives null: "Posted Today", dates that read two ways (12/11/2026), empty clocks (1970) and days still to come.
+export function postedDay(v: unknown, now = Date.now()): string | null {
+  if (typeof v !== "number" && !(typeof v === "string" && /^(\d{4}-\d\d-\d\d|[A-Z][a-z]{2}, \d)/.test(v.trim()))) return null;
+  const t = new Date(typeof v === "string" ? v.trim() : v).getTime();
+  // A day ahead is fine: it's already tomorrow in Sydney.
+  return t >= Date.UTC(2000, 0, 1) && t <= now + 86_400_000 ? new Date(t).toISOString().slice(0, 10) : null;
+}
+
 // ---------- JobPosting data on job pages ----------
 
 export function jobFromPage(html: string): (Omit<Partial<RawJob>, "title"> & { company: string | null; title: string | null }) | null {
@@ -89,6 +98,7 @@ export function jobFromPage(html: string): (Omit<Partial<RawJob>, "title"> & { c
       employment: [p.employmentType].flat().map(s).filter(Boolean).join(", ") || null,
       salary: min !== null || max !== null ? { min, max, currency: s(pay.currency), period: period(val.unitText) } : null,
       applyUrl: s(p.url) ?? undefined,
+      postedAt: postedDay(p.datePosted),
     };
   }
   return null;
@@ -101,6 +111,7 @@ async function fromPage(get: Get, url: string, id: string, title: string, list: 
     externalId: id, title: page.title ?? title, applyUrl: url, ...list,
     html: page.html ?? null, places: page.places?.length ? page.places : list.places ?? [], countries: page.countries ?? [],
     remote: page.remote ?? list.remote ?? null, employment: page.employment ?? list.employment ?? null, salary: page.salary ?? null,
+    postedAt: list.postedAt ?? page.postedAt ?? null,
   });
 }
 
@@ -165,7 +176,7 @@ async function workday(board: string, { get, wanted, all, need, maxNew }: ReadOp
       places: [s(i.location), ...arr(i.additionalLocations).map((l) => s(l)), s(p.locationsText)].filter(Boolean) as string[],
       countries: [s(obj(i.country).descriptor)].filter(Boolean) as string[],
       remote: remote ? /remote/i.test(remote) : null, hybrid: remote ? /hybrid/i.test(remote) : null,
-      employment: s(i.timeType), html: s(i.jobDescription),
+      employment: s(i.timeType), html: s(i.jobDescription), postedAt: postedDay(i.startDate),
     });
   }, { need, maxNew });
   return { ...read, complete, company: company ?? titleCase(w.tenant) };
@@ -183,7 +194,7 @@ async function bamboohr(board: string, { get, wanted, need, maxNew, name = true 
       places: [place(loc.city, loc.state, loc.addressCountry), place(ats.city, ats.state ?? ats.province, ats.country)].filter(Boolean),
       countries: [s(ats.country), s(loc.addressCountry)].filter(Boolean) as string[],
       remote: type === "1" || o.isRemote === true ? true : null, hybrid: type === "2" ? true : null,
-      employment: s(o.employmentStatusLabel), html: s(o.description),
+      employment: s(o.employmentStatusLabel), html: s(o.description), postedAt: postedDay(o.datePosted),
     });
   }, { need, maxNew });
   let company: string | null = null;
@@ -200,6 +211,7 @@ async function breezy(board: string, { get, wanted, need, maxNew }: ReadOpts): P
     return fromPage(get, String(j.url), String(j.id), String(j.name), {
       places: [place(loc.city, s(obj(loc.state).name), s(obj(loc.country).name)), s(loc.name)].filter(Boolean) as string[],
       countries: [s(obj(loc.country).id)].filter(Boolean) as string[], remote: loc.is_remote === true ? true : null, employment: s(obj(j.type).name),
+      postedAt: postedDay(j.published_date),
     });
   }, { need, maxNew });
   return { ...read, complete: true, company: s(obj(list[0]?.company).name) ?? titleCase(board) };
@@ -220,6 +232,7 @@ async function rippling(board: string, { get, wanted, need, maxNew }: ReadOpts):
       remote: places.some((p) => /remote/i.test(p)) || null, employment: s(obj(d.employmentType).id),
       html: [s(desc.role), s(desc.company)].filter(Boolean).join("") || (typeof d.description === "string" ? d.description : null),
       salary: pay ? { min: num(pay.rangeStart), max: num(pay.rangeEnd), currency: s(pay.currency), period: period(pay.frequency) } : null,
+      postedAt: postedDay(d.createdOn),
     });
   }, { need, maxNew });
   return { ...read, complete: true, company: company ?? titleCase(board) };
@@ -259,7 +272,7 @@ async function teamtailor(board: string, { get, wanted }: ReadOpts): Promise<Rea
       places: locs.map((l) => place(decode(tag(l, "tt:city")), decode(tag(l, "tt:country"))) || decode(tag(l, "tt:name"))).filter(Boolean),
       countries: locs.map((l) => decode(tag(l, "tt:country"))).filter(Boolean),
       remote: /fully|remote/i.test(status) && !/hybrid/i.test(status) ? true : null, hybrid: /hybrid/i.test(status) ? true : null,
-      html: decode(tag(i, "description")) || null,
+      html: decode(tag(i, "description")) || null, postedAt: postedDay(tag(i, "pubDate")),
     });
   });
   return { ...whole(jobs), company: decode(tag(items[0] ?? "", "company_name")) || decode(tag(rss, "title")) || titleCase(board) };
@@ -276,6 +289,7 @@ async function personio(board: string, { get, wanted }: ReadOpts): Promise<Read>
       employment: [tag(p, "employmentType"), tag(p, "schedule")].filter(Boolean).join(", ") || null,
       html: tags(p, "jobDescription").map((d) => `<h3>${decode(tag(d, "name"))}</h3>${decode(tag(d, "value"))}`).join("") || null,
       salary: sal ? { min: num(tag(sal, "min")), max: num(tag(sal, "max")), currency: tag(sal, "currencyCode") || null, period: period(tag(sal, "type")) } : null,
+      postedAt: postedDay(tag(p, "createdAt")),
     });
   });
   return { ...whole(jobs), company: titleCase(board) };
@@ -311,7 +325,7 @@ async function jazzhr(board: string, { get, wanted, need, maxNew }: ReadOpts): P
     company ??= jobFromPage(page)?.company ?? null;
     const p = jobFromPage(page);
     return p ? blank({ externalId: r.id, title: p.title ?? r.title, applyUrl: r.url, places: p.places?.length ? p.places : [r.where], countries: p.countries ?? [],
-      remote: p.remote ?? null, employment: p.employment ?? null, html: p.html ?? null, salary: p.salary ?? null }) : null;
+      remote: p.remote ?? null, employment: p.employment ?? null, html: p.html ?? null, salary: p.salary ?? null, postedAt: p.postedAt ?? null }) : null;
   }, { need, maxNew });
   return { ...read, complete: true, company: company ?? titleCase(board) };
 }
@@ -335,7 +349,7 @@ async function icims(board: string, { get, wanted, need, maxNew }: ReadOpts): Pr
     const p = jobFromPage(page);
     company ??= p?.company ?? null;
     return p ? blank({ externalId: r.id, title: p.title ?? r.title, applyUrl: r.url, places: p.places ?? [], countries: p.countries ?? [],
-      remote: p.remote ?? null, employment: p.employment ?? null, html: p.html ?? null, salary: p.salary ?? null }) : null;
+      remote: p.remote ?? null, employment: p.employment ?? null, html: p.html ?? null, salary: p.salary ?? null, postedAt: p.postedAt ?? null }) : null;
   }, { need, maxNew });
   return { ...read, complete, company: company ?? titleCase(board.split(".")[0].replace(/^(careers|jobs)-/, "")) };
 }

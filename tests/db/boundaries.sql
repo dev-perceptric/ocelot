@@ -809,7 +809,42 @@ select pg_temp.fails($$select * from due_sources()$$, 'or run the sync list');
 select pg_temp.fails(format($$update jobs set title = 'Changed' where id = %L$$, :'gh1'), 'the company cannot edit an imported job');
 update jobs set status = 'closed' where id = :'gh1';
 select pg_temp.expect((select status = 'closed' and closed_by_company from jobs where id = :'gh1'), 'but can close it');
+select pg_temp.expect((select closed_at > now() - interval '1 minute' from jobs where id = :'gh1'), 'which saves when it closed');
 reset role;
+
+-- ---------- Milestone 16: when a job was posted and closed ----------
+-- closed_at says when an employer closed a job. It's empty when Ocelot can't know that.
+insert into jobs (org_id, slug, title, description, status, source, source_id, external_id, apply_method, apply_url, published_at, expires_at)
+  select :'gamma', 'dates-' || g, 'Dated job ' || g, 'x', 'published', 'ats', :'src', 'dates-' || g, 'external', 'https://example.com/' || g, now(), now() + interval '9 days'
+  from generate_series(1, 4) g;
+select id as d1 from jobs where slug = 'dates-1' \gset
+select id as d2 from jobs where slug = 'dates-2' \gset
+select id as d3 from jobs where slug = 'dates-3' \gset
+update jobs set status = 'closed', closed_at = '2026-12-20' where id = :'d1';
+update jobs set status = 'closed' where id = :'d2';
+update jobs set expires_at = now() - interval '1 hour' where id = :'d3';
+select expire_jobs();
+select pg_temp.expect((select closed_at = '2026-12-20' from jobs where id = :'d1'), 'the server says when a job left its board');
+select pg_temp.expect((select closed_at is null from jobs where id = :'d2'), 'a job Ocelot took down has no closing date');
+select pg_temp.expect((select status = 'expired' and closed_at is null from jobs where id = :'d3'), 'and neither has one whose 30 days ran out');
+update jobs set title = 'Dated job one' where id = :'d1';
+select pg_temp.expect((select closed_at = '2026-12-20' from jobs where id = :'d1'), 'a later change keeps the closing date');
+update jobs set status = 'published' where id = :'d1';
+select pg_temp.expect((select closed_at is null from jobs where id = :'d1'), 'opening again clears it');
+select save_posted_dates(array[:'d1', :'d2']::uuid[], array['2026-12-01', '2026-12-02']::date[]);
+select pg_temp.expect((select array_agg(posted_at order by slug) = '{2026-12-01,2026-12-02}' from jobs where id in (:'d1', :'d2')), 'posting dates are saved together');
+select save_posted_dates(array[:'d1']::uuid[], array['2026-12-09']::date[]);
+select pg_temp.expect((select posted_at = '2026-12-01' from jobs where id = :'d1'), 'the first one stays');
+select pg_temp.act('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.fails(format($$select save_posted_dates(array[%L]::uuid[], array['2020-01-01']::date[])$$, :'d2'), 'companies cannot save posting dates');
+insert into jobs (org_id, slug, title, created_by, posted_at, closed_at) values (:'gamma', 'dates-own', 'Our own job', '00000000-0000-0000-0000-0000000000a2', '2020-01-01', '2020-01-02') returning id as own \gset
+select pg_temp.expect((select posted_at is null and closed_at is null from jobs where id = :'own'), 'or set the dates on a job they add');
+update jobs set posted_at = '2020-01-01', closed_at = '2020-01-02' where id = :'own';
+select pg_temp.expect((select posted_at is null and closed_at is null from jobs where id = :'own'), 'or on one they have');
+update jobs set status = 'closed', closed_at = '2020-01-02' where id = :'d1';
+select pg_temp.expect((select closed_at > now() - interval '1 minute' from jobs where id = :'d1'), 'closing a job always saves today');
+reset role;
+delete from jobs where slug like 'dates-%';
 -- ---------- Job board discovery ----------
 reset role;
 select pg_temp.expect((select count(*) from board_candidates) > 400, 'the list of companies to look for is filled in');

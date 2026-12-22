@@ -46,6 +46,7 @@ Boards read through several calls (`src/lib/ats/readers.ts`) list every job but 
 - Every role comes in by default (since migration 044). Marketing, sales and customer success titles get their detailed role; other titles are filed under a job area read from the title (engineering, data and AI, design, product, operations, finance, people and HR, legal, healthcare, education, or other). A board can still keep to marketing, sales and customer success only.
 - Pay comes in only in a currency on Ocelot's list (USD, CAD, EUR, GBP, AUD, INR and the Southeast Asian ones); other pay is left off.
 - Imported jobs apply on the company's own site ("Did you apply?" as for any outside link). They go live without review: adding the board is the review. They stay live while they're on the board and close when they leave it; a job that comes back reopens.
+- Each job keeps the day its employer posted it (`posted_at`, when the board says) and when it left the board (`closed_at`). When these stay empty and why: `docs/m16-jobs-api.md`, "About part 1".
 - The company's team can close an imported job but can't edit it; changes come from the board.
 - A board that fails to load changes nothing and shows its error in Admin → Job boards. An empty board where there were more than 5 live jobs is treated as a hiccup, not as every job closing.
 

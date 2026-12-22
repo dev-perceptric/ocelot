@@ -1,7 +1,7 @@
 // Companies' public job boards: where each one lives, how to read it, and how to tell which board a link is.
 // Plain functions with no app imports, so tests can load them. No keys: these are the boards' public feeds.
 
-import { MAX_LISTED, MORE_PROVIDERS, parseMoreLink, type MoreProvider } from "./readers.ts";
+import { MAX_LISTED, MORE_PROVIDERS, parseMoreLink, postedDay, type MoreProvider } from "./readers.ts";
 
 // Boards read with one feed (and pages); the rest are read by readers.ts.
 export type ClassicProvider = "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "recruitee" | "workable";
@@ -41,6 +41,7 @@ export type RawJob = {
   hybrid: boolean | null;
   employment: string | null;
   experience: string | null;
+  postedAt: string | null;   // the day the employer posted it ("2026-12-16"), when the board says
   html: string | null;   // description as HTML
   text: string | null;   // description as plain text, when the board has it
   salary: { min: number | null; max: number | null; currency: string | null; period: "hour" | "month" | "year" | null } | null;
@@ -137,7 +138,7 @@ export function parseFeed(p: ClassicProvider, json: unknown): RawJob[] {
         externalId: String(j.id ?? ""), title: s(j.title) ?? "", applyUrl: url, postingUrl: url,
         places: [s(obj(j.location).name), ...arr(j.offices).map((o) => s(o.name))].filter(Boolean) as string[],
         countries: [], remote: null, hybrid: null, employment: null, experience: null,
-        html: s(j.content), text: null, salary: null,
+        postedAt: postedDay(j.first_published), html: s(j.content), text: null, salary: null,
       } : null);
     }
   } else if (p === "lever") {
@@ -151,7 +152,7 @@ export function parseFeed(p: ClassicProvider, json: unknown): RawJob[] {
         countries: [s(j.country)].filter(Boolean) as string[],
         remote: s(j.workplaceType) ? j.workplaceType === "remote" : null, hybrid: s(j.workplaceType) ? j.workplaceType === "hybrid" : null,
         employment: s(c.commitment), experience: null,
-        html: `${s(j.description) ?? ""}${lists}${s(j.additional) ?? ""}` || null, text: null,
+        postedAt: postedDay(j.createdAt), html: `${s(j.description) ?? ""}${lists}${s(j.additional) ?? ""}` || null, text: null,
         salary: j.salaryRange ? { min: n(sr.min), max: n(sr.max), currency: s(sr.currency), period: period(sr.interval) } : null,
       });
     }
@@ -165,7 +166,7 @@ export function parseFeed(p: ClassicProvider, json: unknown): RawJob[] {
         countries: [s(addr.addressCountry), ...arr(j.secondaryLocations).map((l) => s(obj(obj(l.address).postalAddress).addressCountry))].filter(Boolean) as string[],
         remote: typeof j.isRemote === "boolean" ? j.isRemote : null, hybrid: s(j.workplaceType) ? /hybrid/i.test(String(j.workplaceType)) : null,
         employment: s(j.employmentType), experience: null,
-        html: s(j.descriptionHtml), text: s(j.descriptionPlain), salary: null,
+        postedAt: postedDay(j.publishedAt), html: s(j.descriptionHtml), text: s(j.descriptionPlain), salary: null,
       });
     }
   } else if (p === "smartrecruiters") {
@@ -178,7 +179,7 @@ export function parseFeed(p: ClassicProvider, json: unknown): RawJob[] {
         countries: [s(l.country)].filter(Boolean) as string[],
         remote: typeof l.remote === "boolean" ? l.remote : null, hybrid: typeof l.hybrid === "boolean" ? l.hybrid : null,
         employment: s(obj(j.typeOfEmployment).label), experience: s(obj(j.experienceLevel).id),
-        html: null, text: null, salary: null,
+        postedAt: postedDay(j.releasedDate), html: null, text: null, salary: null,
       });
     }
   } else if (p === "recruitee") {
@@ -191,7 +192,7 @@ export function parseFeed(p: ClassicProvider, json: unknown): RawJob[] {
         countries: [s(j.country_code), ...arr(j.locations).map((l) => s(l.country_code))].filter(Boolean) as string[],
         remote: typeof j.remote === "boolean" ? j.remote : null, hybrid: typeof j.hybrid === "boolean" ? j.hybrid : null,
         employment: s(j.employment_type_code), experience: s(j.experience_code),
-        html: `${s(j.description) ?? ""}${s(j.requirements) ?? ""}` || null, text: null,
+        postedAt: postedDay(j.published_at), html: `${s(j.description) ?? ""}${s(j.requirements) ?? ""}` || null, text: null,
         salary: n(sal.min) !== null || n(sal.max) !== null ? { min: n(sal.min), max: n(sal.max), currency: s(sal.currency), period: period(sal.period) } : null,
       });
     }
@@ -204,7 +205,7 @@ export function parseFeed(p: ClassicProvider, json: unknown): RawJob[] {
         countries: [s(j.country), ...locs.map((l) => s(l.countryCode) ?? s(l.country))].filter(Boolean) as string[],
         remote: typeof j.telecommuting === "boolean" ? j.telecommuting : null, hybrid: null,
         employment: s(j.employment_type), experience: s(j.experience),
-        html: s(j.description), text: null, salary: null,
+        postedAt: postedDay(j.published_on), html: s(j.description), text: null, salary: null,
       });
     }
   }

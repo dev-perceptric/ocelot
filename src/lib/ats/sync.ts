@@ -28,7 +28,7 @@ const ASK_BATCH = 100, PAGE = 1000;
 // New jobs opened on one board in one sync. A board with more comes back a few hours later for the next ones.
 const OPEN_NEW = 1000, MORE_LEFT = 20, COME_BACK_HOURS = 4;
 // Change this when jobs are read from feeds in a new way, so unchanged feeds are read again once.
-const READ_VERSION = 1;
+const READ_VERSION = 2;
 
 const chunks = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 const sha1 = (v: unknown) => createHash("sha1").update(JSON.stringify(v)).digest("hex");
@@ -97,8 +97,8 @@ export async function loadBoard(provider: Provider, board: string, fetchImpl: ty
   return { ...read, complete: true, company };
 }
 
-const COLUMNS = "id, external_id, status, source_hash, expires_at, apply_url";
-type Saved = Live & { source_hash: string | null; expires_at: string | null };
+const COLUMNS = "id, external_id, status, source_hash, expires_at, apply_url, posted_at";
+type Saved = Live & { source_hash: string | null; expires_at: string | null; posted_at: string | null };
 
 // A source's jobs that a sync compares with the board: the live ones, and those a person took down here, which stay
 // down. In pages, because one answer holds 1,000 rows at most.
@@ -166,11 +166,13 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
     if (!read.listed.length && live.length > 5) throw new Error("The board returned no jobs. Nothing was closed.");
 
     const picked = new Map<string, Extract<ReturnType<typeof toJob>, { job: unknown }>["job"]>();
+    // When each was posted. Outside the fingerprint: boards move this date to look fresh, and that isn't a changed job.
+    const posted = new Map<string, string | null>();
     const outside = new Set<string>();
     for (const raw of read.jobs) {
       const t = toJob(raw, src);
       if (raw.ref) refused.delete(raw.ref);
-      if ("job" in t) { if (!picked.has(t.job.external_id)) picked.set(t.job.external_id, t.job); }
+      if ("job" in t) { if (!picked.has(t.job.external_id)) { picked.set(t.job.external_id, t.job); posted.set(t.job.external_id, raw.postedAt); } }
       else if (raw.ref) outside.add(raw.ref);
     }
     // Jobs that aren't for Ocelot are remembered, so their pages aren't opened again at every sync.
@@ -193,6 +195,7 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
     // fingerprint says whether the board changed it; new jobs go in one batch; the 30 days are topped up in one go.
     let added = 0, updated = 0, closed = 0, reopened = 0, left = 0;
     let fresh: { job: { external_id: string; title: string }; hash: string; slug: string }[] = [];
+    const undated: { id: string; day: string }[] = [];
     const wasClosed = (s: string) => s === "closed" || s === "expired";
     const closedHere = new Set(saved.filter((j) => wasClosed(j.status)).map((j) => j.id));
     for (const job of picked.values()) {
@@ -200,14 +203,21 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
       const had = byId.get(job.external_id);
       if (had) {
         const reopen = wasClosed(had.status) && !closedHere.has(had.id);
+        const day = posted.get(job.external_id);
+        if (day && !had.posted_at && !reopen) undated.push({ id: had.id, day });
         if (had.source_hash === hash && !reopen) continue;
-        const { error } = await db.from("jobs").update({ ...job, source_hash: hash, expires_at: until, ...(reopen ? { status: "published" } : {}) }).eq("id", had.id);
+        const { error } = await db.from("jobs").update({ ...job, source_hash: hash, expires_at: until, ...(reopen ? { status: "published", ...(day ? { posted_at: day } : {}) } : {}) }).eq("id", had.id);
         if (error) throw error;
         updated++;
         if (reopen) reopened++;
       } else {
         fresh.push({ job, hash, slug: importedSlug(job.title, org.name, `${src.provider}:${src.board}:${job.external_id}`) });
       }
+    }
+    // Jobs saved before Ocelot kept posting dates. The first date stays, whatever the board says later.
+    for (const some of chunks(undated, WRITE_BATCH)) {
+      const { error } = await db.rpc("save_posted_dates", { p_ids: some.map((j) => j.id), p_days: some.map((j) => j.day) });
+      if (error) throw error;
     }
     // A board that was deleted and added again takes back its old jobs (same board, same job, same address).
     const back = new Set<string>();
@@ -216,7 +226,7 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
       if (error) throw error;
       for (const old of olds) {
         const f = some.find((x) => x.slug === old.slug)!;
-        const { error: e } = await db.from("jobs").update({ ...f.job, source_hash: f.hash, expires_at: until, source_id: src.id, ...(old.closed_by_company ? {} : { status: "published" }) }).eq("id", old.id);
+        const { error: e } = await db.from("jobs").update({ ...f.job, source_hash: f.hash, expires_at: until, source_id: src.id, ...(posted.get(f.job.external_id) ? { posted_at: posted.get(f.job.external_id) } : {}), ...(old.closed_by_company ? {} : { status: "published" }) }).eq("id", old.id);
         if (e) throw e;
         back.add(f.slug);
         updated++;
@@ -233,18 +243,21 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
     for (const some of chunks(fresh.slice(0, fits), WRITE_BATCH)) {
       const { error } = await db.from("jobs").insert(some.map((f) => ({
         ...f.job, source_hash: f.hash, expires_at: until, org_id: src.org_id, source: "ats", source_id: src.id, apply_method: "external",
-        slug: f.slug, status: "published", published_at: now.toISOString(),
+        slug: f.slug, status: "published", published_at: now.toISOString(), posted_at: posted.get(f.job.external_id) ?? null,
       })));
       if (error) throw error;
       added += some.length;
     }
-    // Closed: jobs that left the board, and jobs that moved to a place Ocelot doesn't cover.
-    const gone = new Set([...goneFrom(live, read, new Set(picked.keys())), ...live.filter((j) => outside.has(j.ref))].map((j) => j.id));
-    for (const ids of chunks([...gone], ASK_BATCH)) {
-      const { error } = await db.from("jobs").update({ status: "closed" }).in("id", ids);
+    // Closed: jobs that left the board, and jobs that moved to a place Ocelot doesn't cover. The employer still has
+    // the second kind open, so those get no closing date.
+    const moved = new Set(live.filter((j) => outside.has(j.ref)).map((j) => j.id));
+    const offBoard = new Set(goneFrom(live, read, new Set(picked.keys())).map((j) => j.id).filter((id) => !moved.has(id)));
+    for (const [set, closed_at] of [[offBoard, now.toISOString()], [moved, null]] as const) for (const ids of chunks([...set], ASK_BATCH)) {
+      const { error } = await db.from("jobs").update({ status: "closed", closed_at }).in("id", ids);
       if (error) throw error;
       closed += ids.length;
     }
+    const gone = new Set([...offBoard, ...moved]);
     room.left += closed;
     // When part of the list couldn't be read, only the jobs seen on it stay another 30 days.
     if (read.complete) await topUp();

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { boardHome, jobFromPage, parseMoreLink, READERS, workdayParts, type Get, type MoreProvider } from "../src/lib/ats/readers.ts";
+import { boardHome, jobFromPage, parseMoreLink, postedDay, READERS, workdayParts, type Get, type MoreProvider } from "../src/lib/ats/readers.ts";
 
 const fx = (f: string) => readFileSync(new URL(`fixtures/ats/more/${f}`, import.meta.url), "utf8");
 const json = (f: string) => JSON.parse(fx(f));
@@ -39,6 +39,31 @@ for (const [p, board, routes] of cases) {
     assert.match(boardHome(p, board) ?? "", /^https:\/\//);
   });
 }
+
+test("each system's posting date is read", async () => {
+  const day: Record<MoreProvider, string | null> = {
+    workday: "2026-10-29", bamboohr: "2025-11-26", breezy: "2026-09-21", rippling: "2026-09-29", teamtailor: "2026-10-09",
+    personio: "2026-10-14", jobvite: "2026-07-01", jazzhr: "2026-10-23", icims: "2026-10-28",
+    pinpoint: null, // Pinpoint gives none.
+  };
+  for (const [p, board, routes] of cases) {
+    const { jobs } = await READERS[p](board, { get: fake(routes), ...all });
+    assert.ok(jobs.some((j) => j.postedAt === day[p]), `${p}: ${[...new Set(jobs.map((j) => j.postedAt))]}`);
+  }
+});
+
+test("a posting date is a real day, or empty", () => {
+  const now = Date.parse("2026-12-22T10:00:00Z");
+  const day = (v: unknown) => postedDay(v, now);
+  assert.equal(day("2026-12-16T04:49:42-05:00"), "2026-12-16");
+  assert.equal(day("2026-12-15 10:26:39 UTC"), "2026-12-15");
+  assert.equal(day("Fri, 11 Dec 2026 14:38:42 +0100"), "2026-12-11");
+  assert.equal(day("2026-05-29"), "2026-05-29");
+  assert.equal(day(1786469891368), "2026-08-11");
+  assert.equal(day("2026-12-23"), "2026-12-23", "already tomorrow in Sydney");
+  for (const bad of ["2027-03-01", "0001-01-01", "1970-01-01T00:00:00Z", 0, "Posted Today", "Posted 30+ Days Ago", "12/11/2026", "2026-13-45", "", null, undefined, {}])
+    assert.equal(day(bad), null, String(bad));
+});
 
 test("only wanted titles are opened", async () => {
   let opened = 0;

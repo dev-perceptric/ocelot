@@ -106,6 +106,7 @@ Each milestone ends with tests on its access rules.
 | 13 | Data home page (`docs/m13-data-homepage.md`) | A home page about hiring and tech data with live numbers, the job board in its own tab, and an early access form | A visitor looks up a tool on the home page, sees the jobs behind it and can ask for early access |
 | 14 | Data, solutions and signals pages (`docs/m14-data-pages.md`) | A page each for jobs, tech stacks and buying signals with live lookups, 14 solutions pages, 19 signals pages, and menus that lead to them | A visitor looks up any tool, topic or company, reads the sentence behind a match, and finds the page for their kind of business |
 | 15 | Reading job boards in full (`docs/m15-full-job-sync.md`) | Whole boards instead of 40 jobs, only new job pages opened, right closing dates, a pace that adjusts to each system, and room for 1 million jobs with fast search | A big board comes in whole, and a job closes only when it has left its board |
+| 16 | The jobs API (`docs/m16-jobs-api.md`; approved, part 1 built) | Posting and closing dates for every job, then keys, credits, the API itself, card payments and docs | A stranger goes from the docs page to their first jobs in five minutes and never pays twice for the same job |
 
 Planning estimate for one full-time developer: 10–14 weeks to public beta.
 
@@ -127,6 +128,7 @@ Monthly totals. Anything not confirmed on the vendor's own page is marked "check
 | Data home page and early access (`docs/m13-data-homepage.md`): the same server and database | $0 | $0 |
 | Data and solutions pages (`docs/m14-data-pages.md`): the same server and database | $0 | $0 |
 | Reading job boards in full (`docs/m15-full-job-sync.md`): the same server and database | $0 | $0 |
+| Job dates, part 1 of the jobs API (`docs/m16-jobs-api.md`): the same server and database. The API's Stripe fees are added when it opens: about $12 at Beta and $269 at Growth (check) | $0 | $0 |
 | **Total** | **about $30** | **about $325** |
 
 The résumé check is the only AI so far, and it is off until `ANTHROPIC_API_KEY` is set. When URL extraction for outside jobs is added (Milestone 7 or later), add its token cost here.
