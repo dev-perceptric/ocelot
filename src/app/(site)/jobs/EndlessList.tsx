@@ -8,7 +8,7 @@ import type { JobWithOrg } from "@/lib/queries";
 import { moreJobs } from "./actions";
 import { JobList } from "./JobList";
 
-// The home page's job list: every live job, loading the next 50 as the visitor nears the end. The first page comes
+// The job board's front page list: every live job, loading the next 50 as the visitor nears the end. The first page comes
 // from the server, so people without JavaScript and search engines see it, with a link to page 2.
 export function EndlessList({ first, states: firstStates, total, signedIn, panelTop }: {
   first: JobWithOrg[]; states: Record<string, CardState>; total: number; signedIn: boolean; panelTop?: string;

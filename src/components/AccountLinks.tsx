@@ -20,7 +20,7 @@ export function AccountLinks() {
     <span className={`flex items-center gap-1 sm:gap-3 ${signedIn === null ? "invisible" : ""}`}>
       <Link href="/login" className="px-2 py-2 hover:underline">Log in</Link>
       <Link href="/signup"
-        className="hidden min-h-10 items-center whitespace-nowrap bg-ink px-4 text-surface hover:bg-ink/85 rounded-[var(--radius-control)] sm:inline-flex">
+        className="hidden min-h-11 items-center whitespace-nowrap px-2 hover:underline md:inline-flex">
         Sign up
       </Link>
     </span>

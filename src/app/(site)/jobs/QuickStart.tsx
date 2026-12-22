@@ -1,22 +1,38 @@
 import Link from "next/link";
 import { CompanyLogo } from "@/components/ui";
-import { countJobs, hiringCompanies, type HiringCompany } from "@/lib/queries";
+import { Photo } from "@/components/home/parts";
+import { hiringCompanies, type HiringCompany } from "@/lib/queries";
+import { readFilters } from "@/lib/search";
+import { searchHref } from "@/lib/seo";
 
-// Under the search box on Find jobs (no search yet): how many jobs and companies are live, and the companies with the
-// most jobs. The Industries, Workplace and Location filters cover what the old one-tap searches did.
+// Under the big search box on Find jobs (no search yet): jobs by type of work, and the companies with the most jobs.
+const WORK = [
+  { name: "Remote", photo: "remote", f: { where: "remote" } },
+  { name: "Marketing", photo: "marketing", f: { category: "marketing" } },
+  { name: "Sales", photo: "sales", f: { category: "sales" } },
+  { name: "Engineering", photo: "engineering", f: { category: "engineering" } },
+  { name: "Design", photo: "design", f: { category: "design" } },
+];
 
 export async function QuickStart() {
-  const [jobs, companies] = await Promise.all([countJobs({}), hiringCompanies()]);
+  const companies = await hiringCompanies();
   return (
-    <div className="mt-5">
-      {jobs ? (
-        <p className="text-body text-muted">
-          <span className="font-bold text-ink">{jobs.toLocaleString("en-US")}</span> live jobs from{" "}
-          <Link href="/companies" className="font-bold text-ink underline">{companies.length.toLocaleString("en-US")} companies</Link>
-        </p>
-      ) : null}
+    <>
+      <section>
+        <h2 className="text-card font-bold">Browse by type of work</h2>
+        <ul className="mt-3 flex gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible">
+          {WORK.map((w) => (
+            <li key={w.name} className="w-40 shrink-0 lg:w-auto">
+              <Link href={searchHref(readFilters(w.f))} prefetch={false} className="block overflow-hidden border border-border bg-surface hover:border-ink rounded-[var(--radius-card)]">
+                <Photo name={w.photo} alt="" className="aspect-[1.4] w-full object-cover" />
+                <span className="block px-4 py-3 text-body font-bold">{w.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
       {companies.length ? <CompanyRow companies={companies.slice(0, 8)} /> : null}
-    </div>
+    </>
   );
 }
 

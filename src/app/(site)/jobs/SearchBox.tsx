@@ -25,7 +25,9 @@ function remember(q: string) {
 
 type Option = { key: string; label: string; meta?: string; kind: "title" | "company" | "recent"; go: () => void };
 
-export function SearchBox({ q = "", keep = [], className = "", autoFocus = false }: { q?: string; keep?: [string, string][]; className?: string; autoFocus?: boolean }) {
+export function SearchBox({ q = "", keep = [], className = "", autoFocus = false, button = "primary" }: {
+  q?: string; keep?: [string, string][]; className?: string; autoFocus?: boolean; button?: "primary" | "secondary";
+}) {
   const router = useRouter();
   // Inside the job search workspace, searching stays there (docs/m9-job-search.md).
   const base = usePathname().startsWith("/app/jobs") ? "/app/jobs" : "/jobs";
@@ -109,7 +111,7 @@ export function SearchBox({ q = "", keep = [], className = "", autoFocus = false
           </ul>
         ) : null}
       </div>
-      <Button type="submit" className="h-12 sm:w-56">Find jobs</Button>
+      <Button type="submit" variant={button} className="h-12 sm:w-56">Find jobs</Button>
     </form>
   );
 }

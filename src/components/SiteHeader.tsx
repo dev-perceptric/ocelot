@@ -1,26 +1,29 @@
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AccountLinks } from "@/components/AccountLinks";
+import { SiteMenu } from "@/components/SiteMenu";
 import { Wordmark } from "@/components/ui";
 import { readFilters, type Filters } from "@/lib/search";
 import { seoHeading, seoPath } from "@/lib/seo";
 
+// White bar with the menus. It stays in view on the home page only (home.css), because the job pages keep their own
+// filter bar at the top while the list scrolls.
 export function SiteHeader() {
   return (
-    <header className="bg-brand">
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-5 md:px-8">
+    <header className="site-header relative z-40 border-b border-line bg-surface">
+      <div className="mx-auto flex h-[68px] max-w-[1200px] items-center justify-between gap-2 px-5 md:px-8">
         <Link href="/" className="text-ink">
-          <Wordmark className="text-[20px]" />
+          <Wordmark className="text-[18px] sm:text-[20px]" />
         </Link>
-        <nav className="flex items-center gap-1 text-meta font-bold sm:gap-4 sm:text-body">
-          <Link href="/companies" className="hidden px-2 py-2 hover:underline md:inline">Companies</Link>
-          <AccountLinks />
-          {/* Employers go straight to the prices, and from there straight to the job form. */}
-          <Link href="/pricing"
-            className="ml-1 inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap border border-ink px-3 hover:bg-ink hover:text-surface rounded-[var(--radius-control)] sm:px-4">
-            Post a job <ArrowRight size={16} strokeWidth={2} aria-hidden />
-          </Link>
-        </nav>
+        <div className="flex flex-1 items-center justify-end gap-1 text-body lg:justify-between lg:pl-8">
+          <SiteMenu />
+          <div className="flex items-center gap-1 font-bold sm:gap-2">
+            <AccountLinks />
+            <Link href="/early-access"
+              className="hidden min-h-11 items-center whitespace-nowrap bg-brand px-4 text-ink hover:bg-brand-hover rounded-[var(--radius-control)] sm:inline-flex">
+              Get early access
+            </Link>
+          </div>
+        </div>
       </div>
     </header>
   );
@@ -66,6 +69,7 @@ export function SiteFooter() {
           <Link href="/jobs" className="hover:text-ink">Find jobs</Link>
           <Link href="/companies" className="hover:text-ink">Companies</Link>
           <Link href="/pricing" className="hover:text-ink">Post a job</Link>
+          <Link href="/early-access" className="hover:text-ink">Early access</Link>
           <Link href="/login" className="hover:text-ink">Log in</Link>
           <Link href="/signup" className="hover:text-ink">Sign up</Link>
           <Link href="/terms" className="hover:text-ink">Terms</Link>
@@ -73,6 +77,10 @@ export function SiteFooter() {
         </nav>
         <p>joinocelot.com</p>
       </div>
+      <p className="mx-auto max-w-[1200px] px-5 pb-10 text-meta text-muted md:px-8">
+        Job posts belong to the companies that wrote them. Some photos are from <a href="https://burst.shopify.com" rel="nofollow noopener" target="_blank" className="underline">Burst</a> and{" "}
+        <a href="https://nappy.co" rel="nofollow noopener" target="_blank" className="underline">Nappy</a>, and the people in them aren&apos;t Ocelot customers or staff. Logos belong to their owners, and showing one doesn&apos;t mean that company works with Ocelot.
+      </p>
     </footer>
   );
 }

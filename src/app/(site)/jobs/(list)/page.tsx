@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 import { activeCount, readFilters } from "@/lib/search";
 import { seoPath } from "@/lib/seo";
+import { JobsHero } from "../JobsHero";
 import { QuickStart } from "../QuickStart";
 import { JobResults } from "../Results";
 import { SeoLinks } from "../SeoLinks";
@@ -13,7 +14,7 @@ type SP = Promise<Record<string, string | string[] | undefined>>;
 export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
   const f = readFilters(await searchParams);
   // Filtered result pages aren't indexed; only the main list is (avoids thin duplicate pages).
-  return { title: "Find jobs", alternates: { canonical: "/jobs" }, robots: f.q || activeCount(f) ? { index: false, follow: true } : undefined };
+  return { title: "Find jobs", description: "Search open jobs from company career pages around the world for free, then track every application in one place.", alternates: { canonical: "/jobs" }, robots: f.q || activeCount(f) ? { index: false, follow: true } : undefined };
 }
 
 export default async function JobsPage({ searchParams }: { searchParams: SP }) {
@@ -29,6 +30,15 @@ export default async function JobsPage({ searchParams }: { searchParams: SP }) {
     permanentRedirect(keep.size ? `${clean}?${keep}` : clean);
   }
   const fresh = !activeCount(f) && !f.q;
-  return <JobResults filters={f} page={page} footer={fresh ? <SeoLinks /> : null} intro={fresh && page === 1 ? <QuickStart /> : null}
+  // The job board's front page: the big search box, jobs by type of work, then every job in one list.
+  if (fresh && page === 1 && f.tab === "all" && !f.mine) {
+    return (
+      <>
+        <JobsHero />
+        <JobResults filters={f} page={1} front intro={<QuickStart />} footer={<SeoLinks />} />
+      </>
+    );
+  }
+  return <JobResults filters={f} page={page} footer={fresh ? <SeoLinks /> : null}
     heading={<h1 className="text-section-sm font-bold md:text-section">Find jobs</h1>} />;
 }

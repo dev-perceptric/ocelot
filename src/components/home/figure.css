@@ -1,0 +1,11 @@
+/* Line and fill colors for the drawings (Figure.tsx). yl: on yellow. dk: on ink. */
+.fg { width: 100%; --hairline-stroke: 1.8; --hairline-plate: var(--color-surface); --hairline-hi: var(--color-ink); --hairline-edge: color-mix(in srgb, var(--color-ink) 78%, white); --hairline-mid: color-mix(in srgb, var(--color-ink) 56%, white); --hairline-lo: color-mix(in srgb, var(--color-ink) 34%, white); }
+.fg .sil.hi { fill: var(--color-brand); }
+.fg .pin { fill: var(--color-surface); stroke: var(--hl-edge); }
+.fg .pin.hi { fill: var(--color-brand); stroke: var(--hl-hi); }
+.fg.yl { --hairline-edge: var(--color-ink); --hairline-mid: color-mix(in srgb, var(--color-ink) 80%, var(--color-brand)); --hairline-lo: color-mix(in srgb, var(--color-ink) 45%, var(--color-brand)); }
+.fg.yl .sil.hi { fill: var(--color-ink); }
+.fg.yl .sil.hi~.dot { fill: var(--color-surface); }
+.fg.yl .pin { stroke: var(--color-ink); }
+.fg.dk { --hairline-plate: var(--color-ink); --hairline-edge: color-mix(in srgb, white 84%, var(--color-ink)); --hairline-mid: color-mix(in srgb, white 55%, var(--color-ink)); --hairline-lo: color-mix(in srgb, white 40%, var(--color-ink)); }
+.fg.dk .sil.hi { stroke: var(--color-brand); }

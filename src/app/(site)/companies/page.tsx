@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CompanyLogo } from "@/components/ui";
-import { hiringCompanies } from "@/lib/queries";
+import { countCompanies, hiringCompanies } from "@/lib/queries";
 
 // The same for every visitor, so it is built once and refreshed every 10 minutes (hiringCompanies is cached that long too).
 export const revalidate = 600;
@@ -12,16 +12,18 @@ export const metadata: Metadata = {
   alternates: { canonical: "/companies" },
 };
 
-// Every company with live jobs, most jobs first.
+// Companies with live jobs, most jobs first (up to 5,000 of them).
 export default async function CompaniesPage() {
-  const companies = await hiringCompanies();
+  const [companies, count] = await Promise.all([hiringCompanies(), countCompanies()]);
   const jobs = companies.reduce((n, c) => n + c.jobs, 0);
   return (
     <div className="mx-auto max-w-[1200px] px-5 py-10 md:px-8 md:py-12">
       <h1 className="text-section-sm font-bold md:text-section">Companies hiring</h1>
       <p className="mt-3 text-body text-muted">
         {companies.length
-          ? `${companies.length.toLocaleString("en-US")} companies with ${jobs.toLocaleString("en-US")} open jobs.`
+          ? count > companies.length
+            ? `${count.toLocaleString("en-US")} companies are hiring. Here are the ${companies.length.toLocaleString("en-US")} with the most open jobs.`
+            : `${companies.length.toLocaleString("en-US")} companies with ${jobs.toLocaleString("en-US")} open jobs.`
           : "New companies are on the way."}
       </p>
       {companies.length ? (

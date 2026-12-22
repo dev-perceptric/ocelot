@@ -193,3 +193,16 @@ export async function hiringAgencies(): Promise<{ name: string; slug: string; jo
   if (error) console.error("hiringAgencies", error);
   return (data ?? []).map((a) => ({ ...a, jobs: Number(a.jobs) }));
 }
+
+// How many companies have a live job right now, for the numbers on public pages (hiring_company_count,
+// 063_early_access.sql). hiringCompanies stops at 5,000; this counts them all. Kept for an hour.
+const cachedCompanyCount = unstable_cache(async (): Promise<number> => {
+  const { data, error } = await createVisitor().rpc("hiring_company_count");
+  if (error || !data) throw new Error(`countCompanies: ${error?.message ?? "none"}`);
+  return Number(data);
+}, ["company-count-v1"], { revalidate: 3600 });
+
+export async function countCompanies(): Promise<number> {
+  if (!supabaseReady) return 0;
+  try { return await cachedCompanyCount(); } catch (e) { console.error(e); return (await hiringCompanies()).length; }
+}

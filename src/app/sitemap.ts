@@ -19,12 +19,13 @@ export async function generateSitemaps() {
 export default async function sitemap({ id }: { id: Promise<string> }): Promise<MetadataRoute.Sitemap> {
   const part = Number(await id);
   if (part === 0) {
-    // hiringCompanies reads past the API's 1,000-row page, so every company hiring is listed.
+    // hiringCompanies reads past the API's 1,000-row page, up to 5,000 companies, those with the most jobs first.
     const [pages, companies, byArea, agencies] = await Promise.all([seoPages(), hiringCompanies(), companyAreas(), hiringAgencies()]);
     const areaSlug = new Map(AREAS.map((a) => [a.role ? `r:${a.role}` : `c:${a.category}`, a.slug]));
     return [
       { url: `${SITE_URL}/`, changeFrequency: "daily" },
       { url: `${SITE_URL}/jobs`, changeFrequency: "hourly" },
+      { url: `${SITE_URL}/early-access`, changeFrequency: "monthly" },
       { url: `${SITE_URL}/pricing`, changeFrequency: "monthly" },
       { url: `${SITE_URL}/terms`, changeFrequency: "yearly" },
       { url: `${SITE_URL}/privacy`, changeFrequency: "yearly" },

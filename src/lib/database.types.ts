@@ -285,6 +285,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"early_access": {
+                  Row: {
+                    "company": string | null,"created_at": string,"email": string,"id": string,"note": string | null,"updated_at": string,"uses": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company"?: string | null,"created_at"?: string,"email": string,"id"?: string,"note"?: string | null,"updated_at"?: string,"uses"?: (string)[]
+                  }
+                  Update: {
+                    "company"?: string | null,"created_at"?: string,"email"?: string,"id"?: string,"note"?: string | null,"updated_at"?: string,"uses"?: (string)[]
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"email_log": {
                   Row: {
                     "created_at": string,"error": string | null,"id": number,"kind": string,"resend_id": string | null,"status": string,"to_email": string,"user_id": string | null
@@ -1223,6 +1237,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number }; Returns: {
               "jobs": number,"logo_url": string,"name": string,"slug": string
             }[]
+                           },
+"hiring_company_count":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "invite_preview":
 { Args: { "p_token": string }; Returns: {

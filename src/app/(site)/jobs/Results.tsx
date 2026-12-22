@@ -12,6 +12,7 @@ import { categoryName, industryName, roleName } from "@/lib/taxonomy";
 import { currentUser } from "@/lib/supabase/server";
 import { SortPicker } from "./Filters";
 import { StickyFilters } from "./StickyFilters";
+import { EndlessList } from "./EndlessList";
 import { JobList } from "./JobList";
 import { SearchBox } from "./SearchBox";
 import { SaveSearch } from "./SaveSearch";
@@ -54,8 +55,9 @@ async function looser(f: F, active: ReturnType<typeof chips>, base?: string): Pr
 }
 
 // base: "/app/jobs" when shown inside the job search workspace; links stay there.
-export async function JobResults({ filters: f, page, heading, intro, footer, base }: {
-  filters: F; page: number; heading: React.ReactNode; intro?: React.ReactNode; footer?: React.ReactNode; base?: string;
+// front: the job board's front page. The search box is in the hero above, and visitors get one list that keeps loading.
+export async function JobResults({ filters: f, page, heading, intro, footer, base, front = false }: {
+  filters: F; page: number; heading?: React.ReactNode; front?: boolean; intro?: React.ReactNode; footer?: React.ReactNode; base?: string;
 }) {
   const { supabase, user } = await currentUser();
   // Signed in: the person's job matches, for "Use my profile" and the notes on each card (docs/m9-job-search.md).
@@ -94,10 +96,10 @@ export async function JobResults({ filters: f, page, heading, intro, footer, bas
     <div className={base ? "" : "mx-auto max-w-[1200px] px-5 py-10 md:px-8 md:py-12"}>
       {heading}
       {/* Keep the other filters when searching again. */}
-      <SearchBox key={f.q} q={f.q} keep={[...new URLSearchParams(filtersQuery({ ...f, q: "" }).slice(1))]} className="mt-6" />
+      {front ? null : <SearchBox key={f.q} q={f.q} keep={[...new URLSearchParams(filtersQuery({ ...f, q: "" }).slice(1))]} className="mt-6" />}
       {intro}
 
-      {/* The filters stay at the top of the screen while the list scrolls under them, like on the home page. */}
+      {/* The filters stay at the top of the screen while the list scrolls under them. */}
       <div className="sticky top-0 z-30 -mx-5 mt-4 border-b border-border bg-surface px-5 py-3 md:-mx-8 md:px-8"><StickyFilters filters={f} /></div>
 
       {user ? (
@@ -135,7 +137,9 @@ export async function JobResults({ filters: f, page, heading, intro, footer, bas
         </div>
       </div> : null}
       {tracked ? <p className="mt-5 text-meta text-muted" role="status">{total ? `${total.toLocaleString("en-US")} live ${total === 1 ? "job" : "jobs"} in your tracker` : ""}</p> : null}
-      {hiddenRows ? null : jobs.length ? (
+      {hiddenRows ? null : front && !user && jobs.length ? (
+        <EndlessList first={jobs} states={{}} total={total} signedIn={false} panelTop="top-24 max-h-[calc(100vh-7rem)]" />
+      ) : jobs.length ? (
         <JobList jobs={jobs} states={states} signedIn={Boolean(user)} panelTop="top-24 max-h-[calc(100vh-7rem)]"
           notes={hasPrefs(prefs) ? Object.fromEntries(jobs.map((j) => [j.id, matchNotes(j, prefs)])) : {}}
           viewed={layer.viewed} outside={layer.outside} hideable={Boolean(user) && searching} />
@@ -158,7 +162,7 @@ export async function JobResults({ filters: f, page, heading, intro, footer, bas
           ) : f.q || active.length ? <p className="mt-2 text-body text-muted">Try fewer filters or other words.</p> : null}
         </div>
       )}
-      {searching ? <PageNumbers page={page} total={total} size={PAGE_SIZE} href={(n) => href(f, n)} /> : null}
+      {searching && !(front && !user) ? <PageNumbers page={page} total={total} size={PAGE_SIZE} href={(n) => href(f, n)} /> : null}
       {footer}
     </div>
   );

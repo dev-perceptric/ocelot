@@ -14,7 +14,7 @@ const ICONS = {
   dashboard: LayoutDashboard, search: Search, tracker: SquareKanban, tasks: ListTodo, resume: FileText, profile: UserRound,
   settings: Settings, jobs: Briefcase, applicants: Users, company: Building2, team: Contact, billing: CreditCard,
   agency: Network, review: ShieldCheck, reports: Flag, sources: Database, people: UserRound, queue: Inbox, emails: Mail,
-  audit: History, parts: Shapes,
+  audit: History, parts: Shapes, early: Contact,
 } satisfies Record<string, LucideIcon>;
 
 // One page in the sidebar. exact: only that address counts as open (an overview whose pages sit under it).

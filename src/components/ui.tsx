@@ -187,7 +187,7 @@ export function CompanyLogo({ name, src, size = 48 }: { name: string; src?: stri
   // A logo keeps its own shape: as tall as `size`, as wide as it is (up to three times that), with no frame.
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" height={size} className="shrink-0 object-contain" style={{ height: size, width: "auto", maxWidth: size * 3 }} />
+    <img src={src} alt="" height={size} loading="lazy" className="shrink-0 object-contain" style={{ height: size, width: "auto", maxWidth: size * 3 }} />
   ) : (
     <span aria-hidden className="flex shrink-0 items-center justify-center border border-border bg-canvas font-bold rounded-[var(--radius-control)]" style={{ width: size, height: size, fontSize: size * 0.36 }}>
       {initials}

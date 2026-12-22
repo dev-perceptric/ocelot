@@ -1732,5 +1732,22 @@ insert into resume_checks (user_id, document_id, job_id, job_version, score, res
 delete from documents where id = :'gus_cv';
 select pg_temp.expect(not exists (select 1 from resume_checks where id = :'gus_check'), 'a removed résumé''s checks are deleted');
 reset role;
+
+-- ---------- Milestone 13: early access and the company count ----------
+insert into early_access (email, company, uses) values ('buyer@data.test', 'Data Co', '{api,crm}');
+select pg_temp.fails($$insert into early_access (email) values ('buyer@data.test')$$, 'one early access row per person');
+select pg_temp.fails($$insert into early_access (email, uses) values ('x@data.test', '{everything}')$$, 'only the listed uses');
+select pg_temp.fails($$insert into early_access (email) values ('not an email')$$, 'a real email address');
+select pg_temp.act(null);
+select pg_temp.fails($$select * from early_access$$, 'visitors cannot read who asked for early access');
+select pg_temp.fails($$insert into early_access (email) values ('v@data.test')$$, 'or write to it past the server''s checks');
+select pg_temp.expect(hiring_company_count() = (select count(*) from hiring_companies(5000)), 'the company count matches the list of companies hiring');
+select pg_temp.act('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.fails($$select * from early_access$$, 'signed-in people cannot read it');
+select pg_temp.fails($$update early_access set email = 'z@data.test'$$, 'or change it');
+select pg_temp.fails($$delete from early_access$$, 'or delete it');
+reset role;
+select pg_temp.expect((select count(*) from early_access) = 1, 'early access rows are untouched');
+
 select set_payments(false);
 \echo 'All boundary tests passed.'

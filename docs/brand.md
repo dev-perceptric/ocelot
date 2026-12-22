@@ -96,7 +96,8 @@ Color balance: marketing about 60% white and canvas, 25% ink, 15% yellow. Produc
 - Inputs: visible label, 48 px tall, help or error text under the field.
 - Tap targets at least 44 × 44 px. Loading buttons keep their width and show a busy state.
 - Saved job: icon plus the word "Saved".
-- Header: yellow bar with the wordmark and "Find jobs", "My search", "For employers".
+- Header: white bar with the wordmark, the Data, Solutions and Signals menus, "Job board", "Post a job" and a yellow "Get early access". The open page has a yellow background. It stays in view on the home page only, because the job pages keep their filters at the top.
+- Home page and job board: photos of people at work, tool and company logos wherever one exists, and Ocelot's own line drawings (`src/components/home/figures`). Everything that moves follows one pause button and the device's reduced motion setting.
 - Job card order: role, company, location eligibility, salary, how recent. Promoted listings are labeled.
 - Tracker: board and list views, keyboard controls to move cards, yellow only for the next useful action.
 - Employer nav: Overview, Jobs, Applicants, Company, Team, Billing.
