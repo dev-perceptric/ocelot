@@ -327,27 +327,61 @@
   .sgc .ph[src*=hired] { object-position: 50% 55%; }
   .say2 p { font-size: clamp(19px,1.7vw,23px); line-height: 1.5; }
 
-/* The pricing page: the free plan beside the packs, then what uses a credit. */
-  .pz { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1fr); gap: 20px; margin-top: clamp(36px,5vw,60px); text-align: left; }
-  .pz>div { border: 1px solid var(--color-border); border-radius: 20px; padding: clamp(22px,3vw,40px); background: var(--color-surface); }
-  .pz>.fr { border: 2px solid var(--color-ink); }
-  .pz h2 { font-size: clamp(22px,2.2vw,28px); }
+/* The pricing page: the price slider (PricePicker.tsx), then what uses a credit. */
+  .pc { margin-top: clamp(28px,4vw,44px); border: 1px solid var(--color-border); border-radius: 20px; overflow: hidden; background: var(--color-surface); text-align: left; }
+  .pct { display: grid; grid-template-columns: 1.2fr 1fr; }
+  .pct button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; font-size: 18px; font-weight: 700; border: 0; border-bottom: 1px solid var(--color-border); background: var(--color-canvas); color: var(--color-muted); }
+  .pct button+button { border-left: 1px solid var(--color-border); }
+  .pct button[aria-selected=true] { background: var(--color-surface); color: var(--color-ink); border-bottom-color: transparent; box-shadow: inset 0 4px 0 var(--color-brand); }
+  .pct button:hover { color: var(--color-ink); }
+  .pct button:focus-visible { outline-offset: -4px; box-shadow: none; }
+  .pcb { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
+  .pcb[hidden] { display: none; }
+  .pcl, .pcr { padding: clamp(22px,3.4vw,44px); }
+  .pcr { border-left: 1px solid var(--color-line); }
+  .pch { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; font-size: 18px; }
+  .pch b { font-weight: 900; font-size: clamp(32px,3.4vw,42px); line-height: 1.15; letter-spacing: -.01em; margin-right: 4px; }
+  .pch .ea, .pcp .v { color: var(--color-muted); }
+  .pcl input[type=range] { --t: 30px; appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 44px; margin: 14px 0 0; background: none; cursor: pointer; }
+  .pcl input[type=range]:focus-visible { outline: none; box-shadow: none; }
+  .pcl input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg,var(--color-brand) calc(var(--t)/2 + var(--p)*(100% - var(--t))),var(--color-border) 0); }
+  .pcl input::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg,var(--color-brand) calc(var(--t)/2 + var(--p)*(100% - var(--t))),var(--color-border) 0); }
+  .pcl input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--t); height: var(--t); margin-top: -10px; border-radius: 50%; background: var(--color-surface); border: 3px solid var(--color-ink); box-shadow: 0 2px 6px rgb(26 26 26/.18); }
+  .pcl input::-moz-range-thumb { box-sizing: border-box; width: var(--t); height: var(--t); border-radius: 50%; background: var(--color-surface); border: 3px solid var(--color-ink); box-shadow: 0 2px 6px rgb(26 26 26/.18); }
+  .pcl input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+  .pcl input:focus-visible::-moz-range-thumb { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+  /* Each label sits under the middle of the thumb at that stop. */
+  .pcs { position: relative; height: 52px; margin-inline: 15px; }
+  .pcs button { position: absolute; top: 0; transform: translateX(-50%); min-width: 44px; min-height: 48px; padding: 0 2px; border: 0; background: none; color: var(--color-muted); font-size: 15px; line-height: 1.4; text-align: center; white-space: nowrap; }
+  .pcs b, .pcs span { display: block; }
+  .pcs b { font-weight: 700; }
+  .pcs button[data-on], .pcs button:hover { color: var(--color-ink); }
+  .pcs button[data-on] b { font-weight: 900; }
+  .pcn { min-height: 3.2em; margin-top: 18px; font-size: 17px; line-height: 1.6; }
+  .pcn a { text-decoration: underline; text-underline-offset: 3px; }
+  .pcp { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin-top: 22px; padding-top: 24px; border-top: 1px solid var(--color-line); }
+  .pcp .v { font-size: 18px; }
+  .pcp .v b { font-weight: 900; font-size: clamp(42px,5vw,64px); line-height: 1; letter-spacing: -.02em; color: var(--color-ink); margin-right: 4px; }
+  .pcp>div { max-width: 250px; }
+  .pcp>div p { min-height: 3em; margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--color-muted); }
+  .pcp>div p b { color: var(--color-ink); }
+  .pcp .b { width: 100%; }
+  .pcb h2 { font-size: 20px; line-height: 1.3; }
+  .pcr ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 14px; font-size: 17px; line-height: 1.5; }
+  .pcr li { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 12px; }
+  .pcr li svg { margin-top: 3px; }
+  .pcb.one { grid-template-columns: minmax(0,1fr); padding: clamp(28px,5vw,64px); text-align: center; }
+  .pcb.one>div { max-width: 38em; margin: auto; }
+  .pcb.one h2 { font-size: clamp(24px,2.6vw,32px); }
+  .pcb.one p { margin: 12px 0 24px; font-size: 18px; line-height: 1.6; color: var(--color-muted); }
+  .pc~.ask { margin: 14px auto 0; }
+  .pc~.ask+.ask { margin-top: 0; }
+  .pb { text-align: center; padding-top: clamp(36px,5vw,60px); }
+  .pb p { color: var(--color-muted); font-size: 15px; }
+  .pb div div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 30px; margin-top: 16px; }
+  .pb span { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; color: var(--color-muted); }
   .pp { margin-top: 10px; color: var(--color-muted); }
   .pp b { font-weight: 900; font-size: clamp(36px,4vw,52px); line-height: 1.15; letter-spacing: -.02em; color: var(--color-ink); margin-right: 4px; }
-  .pz .fr p:not(.pp), .pk>p { margin-top: 10px; font-size: 18px; line-height: 1.55; }
-  .pz .ck { border-top: 1px solid var(--color-line); margin-top: 20px; padding-top: 14px; font-size: 17px; }
-  .pk table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 18px; }
-  .pk th, .pk td { text-align: right; padding: 13px 0; border-bottom: 1px solid var(--color-line); font-weight: 400; }
-  .pk th:first-child { text-align: left; }
-  .pk thead th { font-size: 14px; color: var(--color-muted); padding: 6px 0; }
-  .pk tbody th { font-weight: 700; }
-  .pk tbody td { color: var(--color-muted); }
-  .pk tbody b { font-weight: 900; font-size: 24px; color: var(--color-ink); }
-  .pk .mo { font-size: 16px; margin-top: 18px; }
-  .pk .mo a { text-decoration: underline; text-underline-offset: 3px; }
-  .pk h2 .g { font-weight: 700; vertical-align: middle; margin-left: 6px; }
-  .pz~.ask { margin: 20px auto 0; max-width: 46em; }
-  .pz~.ask+.ask { margin-top: 2px; }
   .ask.ce { text-align: center; margin-top: 24px; }
   .uc { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1fr); gap: 20px; }
   .uc>div { border-radius: 20px; padding: clamp(22px,3vw,40px); background: var(--color-canvas); }
@@ -355,7 +389,7 @@
   .uc .big { font-weight: 900; font-size: clamp(36px,4.4vw,56px); line-height: 1.15; letter-spacing: -.02em; margin: 14px 0 10px; }
   .uc p { font-size: 18px; line-height: 1.55; }
   .uc .ck { margin-top: 10px; }
-  #posting { scroll-margin-top: 40px; }
+  #posting, #credits { scroll-margin-top: 20px; }
   .pj article p:not(.pp) { margin-top: 10px; }
 
   @media (max-width:1080px) {
@@ -364,7 +398,8 @@
     .ty { columns: 2; }
   }
   @media (max-width:900px) {
-    .pz, .uc { grid-template-columns: minmax(0,1fr); }
+    .pcb, .uc { grid-template-columns: minmax(0,1fr); }
+    .pcr { border-left: 0; border-top: 1px solid var(--color-line); }
     .jh>.w, .so>.w, .st, .st.r, .jb.flip { grid-template-columns: minmax(0,1fr); }
     .st.r>:first-child { order: 0; }
     .jb.flip .ph { order: 0; }
@@ -378,6 +413,10 @@
     .bt .tb2 { grid-column: 1/-1; }
   }
   @media (max-width:640px) {
+    .pct { grid-template-columns: 1fr 1fr; }
+    .pcs button { font-size: 13px; }
+    .pcp>div { max-width: none; width: 100%; }
+    .pcp>div p { min-height: 0; }
     .c2, .stp, .stp.th, .pln { grid-template-columns: minmax(0,1fr); }
     .gtop { flex-direction: column; align-items: flex-start; }
     .c3>.lku, .bt .yel { grid-template-columns: minmax(0,1fr); }

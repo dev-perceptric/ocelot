@@ -30,3 +30,11 @@ test("prices are on /pricing, and posting a job has its own page", () => {
   // No page still says there are no prices.
   for (const f of ["src/app/(site)/page.tsx", "src/app/(site)/data/jobs/page.tsx", "src/lib/solutions.ts"]) assert.ok(!/haven't set prices|planning an API/.test(read(f).replaceAll("&apos;", "'")), f);
 });
+
+test("the slider's list matches what the API really allows", () => {
+  const picker = read("src/components/data/PricePicker.tsx"), server = read("src/lib/dataApi/server.ts");
+  assert.ok(picker.includes("2 calls a second, up to 500 calls a day") && picker.includes("5 calls a second, with no daily limit"));
+  assert.match(server, /PER_SECOND = \{ free: 2, paid: 5 \}/);
+  assert.match(read("supabase/migrations/069_data_api.sql"), /v_paid or u\.calls < 500/);
+  assert.match(read("supabase/migrations/068_data_accounts.sql"), /revoked_at is null\) >= 5/);
+});

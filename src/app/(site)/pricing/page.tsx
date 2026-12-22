@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { Head } from "@/components/home/parts";
-import { Closing, EARLY, Faq, More, type Question } from "@/components/home/sections";
+import { PricePicker } from "@/components/data/PricePicker";
+import { Head, Name } from "@/components/home/parts";
+import { Closing, Faq, More, type Question } from "@/components/home/sections";
 import "@/components/home/home.css";
 import "@/components/home/pages.css";
-import { DATA_PACKS, FREE_JOBS, PACK_MONTHS, perThousand, REPEAT_DAYS } from "@/lib/dataPacks";
+import { DATA_PACKS, FREE_JOBS, PACK_MONTHS, REPEAT_DAYS } from "@/lib/dataPacks";
+import { BOARDS } from "@/lib/home/signals";
 import { dollars, PACKAGES } from "@/lib/packages";
-
-const n = (x: number) => x.toLocaleString("en-US");
-const top = DATA_PACKS[DATA_PACKS.length - 1];
 
 export const metadata: Metadata = {
   title: "Pricing for the jobs API and job posts",
@@ -42,38 +41,19 @@ export default function Pricing() {
     <div className="hm">
       <section className="dh"><div className="w">
         <h1>Jobs API <mark>pricing</mark></h1>
-        <p className="lede">Bring live job posts into your own software. You get {FREE_JOBS} jobs free every month, and you can buy more in packs whenever you need them.</p>
-        <div className="act">
-          <Link href={`${EARLY}?use=api`} className="b p">Get early access</Link>
-          <More href="#posting">Prices for posting a job</More>
-        </div>
+        <p className="lede">Bring live job posts into your own software. Pick how many you need to see what it costs.</p>
 
-        <div className="pz">
-          <div className="fr">
-            <h2>Free API account</h2>
-            <p className="pp"><b>$0</b> a month</p>
-            <p>{FREE_JOBS} jobs every month, so you can build something real before you pay.</p>
-            <ul className="ck">
-              <li>Full details for every job, with the company behind it</li>
-              <li>Every filter, such as country or pay</li>
-              <li>The date a job closed, so you can take it down too</li>
-            </ul>
-          </div>
-          <div className="pk">
-            <h2>API credit packs <span className="g">Not on sale yet</span></h2>
-            <p>You pay once, and the credits last {PACK_MONTHS} months. One credit is one job.</p>
-            <table>
-              <thead><tr><th scope="col">Jobs</th><th scope="col">Per 1,000 jobs</th><th scope="col">Price</th></tr></thead>
-              <tbody>{DATA_PACKS.map((p) => <tr key={p.credits}><th scope="row">{n(p.credits)}</th><td>{perThousand(p)}</td><td><b>{dollars(p.cents)}</b></td></tr>)}</tbody>
-            </table>
-            <p className="mo">Need more than {n(top.credits)}? <Link href={`${EARLY}?use=datasets`}>Tell us what you&apos;re planning</Link></p>
-          </div>
-        </div>
-        <p className="ask">You can&apos;t buy packs yet, because the API is open to a few testers first. Prices are in US dollars.</p>
+        <PricePicker />
+        <p className="ask">Prices are in US dollars. Want to post a job instead? <Link href="#posting">See job board prices</Link></p>
         <p className="ask">Already invited? <Link href="/data/account">Open your account</Link></p>
       </div></section>
 
-      <section className="sx"><div className="w">
+      <section className="pb"><div className="w">
+        <p>Jobs come straight from career pages built on</p>
+        <div>{BOARDS.slice(0, 8).map((b) => <span key={b.name}><Name>{b.name}</Name></span>)}</div>
+      </div></section>
+
+      <section className="sx" id="credits"><div className="w">
         <Head title="You only pay for new jobs">Most of what you&apos;ll do with the API is free. That makes it easier to try things out and keep your own list up to date.</Head>
         <div className="uc">
           <div className="one"><h3>Uses 1 credit</h3><p className="big">1 new job</p><p>A job counts as new when you haven&apos;t had it from us in the last {REPEAT_DAYS} days.</p></div>
