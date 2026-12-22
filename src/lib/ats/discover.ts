@@ -5,7 +5,9 @@ import { PROVIDERS, type Provider } from "./boards";
 import { cleanCompanyName, sameCompany } from "./names";
 import { toJob } from "./normalize";
 import { COUNTRIES } from "@/lib/places";
-import { anyTitle, loadBoard, syncSource } from "./sync";
+import { pacer, RateLimited } from "./pace";
+import { anyTitle, loadBoard, syncSource, type Room } from "./sync";
+import type { Read } from "./readers";
 
 // Looks for companies' job boards by itself. Each name on the list is tried on every board type whose address is
 // the company's name (or its known board) once a week; a board with jobs that pass the default filters becomes a
@@ -33,23 +35,32 @@ async function companyFor(name: string): Promise<string> {
   return data.id;
 }
 
-async function check(c: Candidate, fetchImpl: typeof fetch): Promise<boolean> {
+// Job pages opened to see whether a board has jobs for Ocelot. The first sync opens the rest.
+const LOOK = 12;
+
+async function check(c: Candidate, fetchImpl: typeof fetch, room: Room): Promise<boolean> {
   const db = createAdmin();
   const tries: [Provider, string][] = c.provider && c.board ? [[c.provider as Provider, c.board]]
     : ORDER.flatMap((p) => (p === "smartrecruiters" ? [[p, c.slug], [p, c.slug[0].toUpperCase() + c.slug.slice(1)]] : [[p, c.slug]]) as [Provider, string][]);
-  let found: { provider: Provider; board: string; company: string | null } | null = null;
+  let found: { provider: Provider; board: string; read: Read } | null = null;
   for (const [p, b] of tries) {
     try {
-      const { jobs, company } = await loadBoard(p, b, fetchImpl, anyTitle);
+      const read = await loadBoard(p, b, fetchImpl, anyTitle, { maxNew: LOOK });
+      const { jobs, company } = read;
+      // "Slow down" says nothing about the board: a known one keeps its place in the line.
+      if (!jobs.length && read.limited && c.provider) return false;
       if (!jobs.length) continue;
       // A board under this name that belongs to someone else ("wise" is Wise Benefits): keep looking. A board
       // found in the crawl is its own company.
       if (c.found_by !== "crawl" && company && !sameCompany(c.name, cleanCompanyName(company))) continue;
       // Remember the board, so next week's check is one request.
       await db.from("board_candidates").update({ provider: p, board: b }).eq("slug", c.slug);
-      if (jobs.some((j) => "job" in toJob(j, DEFAULT))) found = { provider: p, board: b, company };
+      if (jobs.some((j) => "job" in toJob(j, DEFAULT))) found = { provider: p, board: b, read };
       break;
-    } catch { /* no board here */ }
+    } catch (e) {
+      // Any other error: no board here.
+      if (e instanceof RateLimited && c.provider) return false;
+    }
   }
   await db.from("board_candidates").update({ checked_at: new Date().toISOString() }).eq("slug", c.slug);
   if (!found) return false;
@@ -59,33 +70,30 @@ async function check(c: Candidate, fetchImpl: typeof fetch): Promise<boolean> {
     await db.from("board_candidates").update({ source_id: had.id }).eq("slug", c.slug);
     return false;
   }
-  const org = await companyFor(cleanCompanyName(found.company ?? c.name));
+  const org = await companyFor(cleanCompanyName(found.read.company ?? c.name));
   const { data: src, error } = await db.from("job_sources")
     .insert({ org_id: org, provider: found.provider, board: found.board, ...DEFAULT, sync_hours: c.found_by === "crawl" ? 24 : 6 }).select("*").single();
   if (error || !src) return false;
   await db.from("board_candidates").update({ source_id: src.id }).eq("slug", c.slug);
-  try { await syncSource(src, fetchImpl); } catch (e) { console.error(`first sync ${PROVIDERS[found.provider].name} ${found.board} failed`, e); }
+  try { await syncSource(src, { fetchImpl, room, read: found.read }); } catch (e) { console.error(`first sync ${PROVIDERS[found.provider].name} ${found.board} failed`, e); }
   return true;
 }
 
-// One hourly run: up to 1,000 names or boards, ten at a time, for at most 4 minutes (after the hourly call answers).
-export async function runDiscovery(fetchImpl: typeof fetch = fetch, budgetMs = 240_000): Promise<number> {
-  const db = createAdmin();
+// One hourly run: up to 1,000 names or boards, ten at a time, for at most 8 minutes (after the hourly call answers).
+export async function runDiscovery(room: Room, fetchImpl: typeof fetch = fetch, budgetMs = 8 * 60_000): Promise<number> {
   // Imported jobs at the cap: no new boards this hour (the boards already added keep syncing).
-  const [{ data: settings }, { count }] = await Promise.all([
-    db.from("app_settings").select("max_imported_jobs").eq("id", true).single(),
-    db.from("jobs").select("id", { count: "exact", head: true }).eq("source", "ats").eq("status", "published"),
-  ]);
-  if ((count ?? 0) >= (settings?.max_imported_jobs ?? 15000)) return 0;
-  const { data: due, error } = await db.rpc("due_candidates", { p_limit: 1000 });
+  if (room.left <= 0) return 0;
+  const resting = Object.keys(PROVIDERS).filter((p) => pacer.paused(p));
+  const { data: due, error } = await createAdmin().rpc("due_candidates", { p_limit: 1000, p_skip: resting });
   if (error) throw error;
   const queue = [...(due ?? [])];
   const stopAt = Date.now() + budgetMs;
   let added = 0;
   await Promise.all(Array.from({ length: 10 }, async () => {
-    while (queue.length && Date.now() < stopAt) {
+    while (queue.length && Date.now() < stopAt && room.left > 0) {
       const c = queue.shift()!;
-      try { if (await check(c, fetchImpl)) added++; } catch (e) { console.error(`discovery ${c.slug} failed`, e); }
+      if (c.provider && pacer.paused(c.provider)) continue;
+      try { if (await check(c, fetchImpl, room)) added++; } catch (e) { console.error(`discovery ${c.slug} failed`, e); }
     }
   }));
   return added;

@@ -1,7 +1,7 @@
 // Companies' public job boards: where each one lives, how to read it, and how to tell which board a link is.
 // Plain functions with no app imports, so tests can load them. No keys: these are the boards' public feeds.
 
-import { MORE_PROVIDERS, parseMoreLink, type MoreProvider } from "./readers.ts";
+import { MAX_LISTED, MORE_PROVIDERS, parseMoreLink, type MoreProvider } from "./readers.ts";
 
 // Boards read with one feed (and pages); the rest are read by readers.ts.
 export type ClassicProvider = "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "recruitee" | "workable";
@@ -30,6 +30,7 @@ export const isProvider = (p: string): p is Provider => p in PROVIDERS;
 
 // One job as the board describes it, before Ocelot's rules.
 export type RawJob = {
+  ref?: string;          // how the job is told apart on the board's list (plan.ts); set by whoever reads the board
   externalId: string;
   title: string;
   applyUrl: string;
@@ -95,7 +96,7 @@ export function nextPageUrl(p: ClassicProvider, board: string, json: unknown, te
   if (p !== "smartrecruiters") return null;
   const o = obj(json);
   const offset = Number(o.offset ?? 0), limit = Number(o.limit ?? 100), total = Number(o.totalFound ?? 0);
-  if (!(offset + limit < total) || offset + limit >= 1000) return null;
+  if (!(offset + limit < total) || offset + limit >= MAX_LISTED) return null;
   return `${feedUrl(p, board, testBase)}${testBase ? "?" : "&"}offset=${offset + limit}`;
 }
 

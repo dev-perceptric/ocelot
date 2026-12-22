@@ -1,18 +1,27 @@
 // Job boards read through more than one call: Workday, BambooHR, Breezy, Rippling, Pinpoint, Teamtailor, Personio,
-// Jobvite, JazzHR and iCIMS. Each reader lists the board's jobs, keeps the ones whose title Ocelot wants, and opens
-// those (up to MAX_DETAILS) for their text and place. Pages that only show HTML are read from the JobPosting data
+// Jobvite, JazzHR and iCIMS. Each reader lists the whole board, keeps the jobs whose title Ocelot wants, and opens the
+// ones it's asked to (`need`: new jobs, and saved ones due another look) for their text and place. Pages that only show HTML are read from the JobPosting data
 // they carry for search engines. Plain functions with no app imports, so tests can run them on saved pages.
 
 import type { RawJob } from "./boards.ts";
+import { RateLimited } from "./pace.ts";
+import { workdayRef } from "./plan.ts";
 
 export type Get = (url: string, init?: { post?: unknown; text?: boolean }) => Promise<unknown>;
 // all: the board takes every role, so readers that search can list everything instead of searching for our roles.
-export type ReadOpts = { get: Get; wanted: (title: string) => boolean; all?: boolean };
-export type Read = { jobs: RawJob[]; company: string | null };
+// need: whether to open a listed job. Without it, every job is opened. maxNew: new jobs opened in one go, at most.
+// name: false when the company's name isn't needed, which saves BambooHR a request.
+export type Need = "new" | "again" | "no";
+export type ReadOpts = { get: Get; wanted: (title: string) => boolean; all?: boolean; need?: (ref: string) => Need; maxNew?: number; name?: boolean };
+// listed: every wanted job on the board, opened or not (see savedRef in plan.ts). complete: the whole list was read.
+// waiting: jobs that should have been opened but weren't (too many, or the page didn't load). blank: pages with no job
+// data. limited: the system asked for fewer requests before every job was opened.
+export type Read = { jobs: RawJob[]; company: string | null; listed: string[]; complete: boolean; waiting: string[]; blank: string[]; limited?: boolean };
 
 export const MORE_PROVIDERS = ["workday", "bamboohr", "breezy", "rippling", "pinpoint", "teamtailor", "personio", "jobvite", "jazzhr", "icims"] as const;
 export type MoreProvider = (typeof MORE_PROVIDERS)[number];
-const MAX_DETAILS = 40;
+// The most jobs listed from one board. Few companies have more, and the rest would crowd out everyone else.
+export const MAX_LISTED = 10_000;
 
 type O = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -32,18 +41,30 @@ const blank = (j: Partial<RawJob> & Pick<RawJob, "externalId" | "title" | "apply
   postingUrl: j.applyUrl, places: [], countries: [], remote: null, hybrid: null, employment: null, experience: null, html: null, text: null, salary: null, ...j,
 });
 
-// Opens jobs one by one (a few at a time), keeping those that load.
-async function details<T>(items: T[], open: (item: T) => Promise<RawJob | null>): Promise<RawJob[]> {
-  const out: RawJob[] = [];
-  const queue = items.slice(0, MAX_DETAILS);
+// Opens the jobs that need it, a few at a time, new ones first. A page that won't load is left for the next sync, and
+// so is everything else once the system asks for fewer requests: what was read so far is kept.
+export async function openJobs<T>(items: T[], refOf: (item: T) => string, open: (item: T) => Promise<RawJob | null>, { need, maxNew = Infinity }: Pick<ReadOpts, "need" | "maxNew">) {
+  const byRef = new Map(items.map((i) => [refOf(i), i]));
+  const ask = [...byRef.keys()].map((ref) => ({ ref, need: need?.(ref) ?? "new" }));
+  const fresh = ask.filter((a) => a.need === "new").map((a) => a.ref);
+  const queue = [...fresh.slice(0, maxNew), ...ask.filter((a) => a.need === "again").map((a) => a.ref)];
+  const jobs: RawJob[] = [], waiting = fresh.slice(maxNew), blank: string[] = [];
+  let limited = false;
   await Promise.all(Array.from({ length: 4 }, async () => {
-    while (queue.length) {
-      const item = queue.shift()!;
-      try { const j = await open(item); if (j) out.push(j); } catch { /* skip a job that won't open */ }
+    for (let ref = queue.shift(); ref !== undefined; ref = queue.shift()) {
+      try {
+        const j = await open(byRef.get(ref)!);
+        if (j) jobs.push({ ...j, ref }); else blank.push(ref);
+      } catch (e) {
+        waiting.push(ref);
+        if (e instanceof RateLimited) { limited = true; waiting.push(...queue.splice(0)); }
+      }
     }
   }));
-  return out;
+  return { jobs, waiting, blank, limited, listed: [...byRef.keys()] };
 }
+// Boards whose feed has every job in full.
+const whole = (jobs: RawJob[]) => ({ jobs: jobs.map((j) => ({ ...j, ref: j.externalId })), listed: jobs.map((j) => j.externalId), complete: true, waiting: [], blank: [] });
 
 // ---------- JobPosting data on job pages ----------
 
@@ -94,20 +115,42 @@ export function workdayParts(board: string) {
   return { tenant, host, site, api: `https://${host}/wday/cxs/${tenant}/${site}`, home: `https://${host}/${site}` };
 }
 
-async function workday(board: string, { get, wanted, all }: ReadOpts): Promise<Read> {
+const WORKDAY_MOST = 2000;
+// Workday lists 20 jobs a page, newest first. Three things to know: most boards give the total on the first page only,
+// a page past the end is page one again, and some boards stop at 2,000 jobs however many there are. Those are read one
+// job family (or other filter with the most choices) at a time.
+async function workdayList(get: Get, api: string, searchText: string, seen: Map<string, O>, facets: O = {}): Promise<boolean> {
+  let total = 0, read = 0, first: O = {};
+  for (let offset = 0; offset === 0 || offset < total; offset += 20) {
+    if (seen.size >= MAX_LISTED) return false;
+    const page = obj(await get(`${api}/jobs`, { post: { appliedFacets: facets, limit: 20, offset, searchText } }));
+    const posts = arr(page.jobPostings);
+    if (offset === 0) { first = page; total = Number(page.total ?? 0); }
+    read += posts.length;
+    for (const p of posts) if (s(p.externalPath)) seen.set(workdayRef(String(p.externalPath)), p);
+    if (!posts.length) break;
+  }
+  // A job added while reading moves the others down a place: one is read twice, none is missed. A job taken off
+  // moves them up, so one is missed, and the count comes out short.
+  if (total !== WORKDAY_MOST) return read >= total;
+  if (Object.keys(facets).length) return false;
+  const values = (f: O) => arr(f.values).filter((v) => Number(v.count) > 0 && s(v.id));
+  const by = arr(first.facets).filter((f) => s(f.facetParameter) && f.facetParameter !== "distance").sort((a, b) => values(b).length - values(a).length)[0];
+  // Every job counts under one choice, or the list isn't whole.
+  if (!by || values(by).length < 2) return false;
+  let all = true;
+  for (const v of values(by)) all = (await workdayList(get, api, searchText, seen, { [String(by.facetParameter)]: [v.id] })) && all;
+  return all;
+}
+
+async function workday(board: string, { get, wanted, all, need, maxNew }: ReadOpts): Promise<Read> {
   const w = workdayParts(board);
   if (!w) throw new Error("This Workday board link isn't complete.");
   const seen = new Map<string, O>();
-  for (const term of all ? [""] : ["sales", "marketing", "customer success"]) {
-    for (let offset = 0; offset < 40; offset += 20) {
-      const page = obj(await get(`${w.api}/jobs`, { post: { appliedFacets: {}, limit: 20, offset, searchText: term } }));
-      const posts = arr(page.jobPostings);
-      for (const p of posts) if (s(p.externalPath) && !seen.has(String(p.externalPath))) seen.set(String(p.externalPath), p);
-      if (posts.length < 20 || offset + 20 >= Number(page.total ?? 0)) break;
-    }
-  }
+  let complete = true;
+  for (const term of all ? [""] : ["sales", "marketing", "customer success"]) complete = (await workdayList(get, w.api, term, seen)) && complete;
   let company: string | null = null;
-  const jobs = await details([...seen.values()].filter((p) => wanted(s(p.title) ?? "")), async (p) => {
+  const read = await openJobs([...seen.values()].filter((p) => wanted(s(p.title) ?? "")), (p) => workdayRef(String(p.externalPath)), async (p) => {
     const d = obj(await get(`${w.api}${p.externalPath}`));
     const i = obj(d.jobPostingInfo);
     // Workday names the legal entity ("9999 Ochsner Clinic Foundation", "NRF Hong Kong"): keep it only when it
@@ -124,14 +167,14 @@ async function workday(board: string, { get, wanted, all }: ReadOpts): Promise<R
       remote: remote ? /remote/i.test(remote) : null, hybrid: remote ? /hybrid/i.test(remote) : null,
       employment: s(i.timeType), html: s(i.jobDescription),
     });
-  });
-  return { jobs, company: company ?? titleCase(w.tenant) };
+  }, { need, maxNew });
+  return { ...read, complete, company: company ?? titleCase(w.tenant) };
 }
 
-async function bamboohr(board: string, { get, wanted }: ReadOpts): Promise<Read> {
+async function bamboohr(board: string, { get, wanted, need, maxNew, name = true }: ReadOpts): Promise<Read> {
   const base = `https://${board}.bamboohr.com/careers`;
   const list = arr(obj(await get(`${base}/list`)).result);
-  const jobs = await details(list.filter((j) => wanted(s(j.jobOpeningName) ?? "")), async (j) => {
+  const read = await openJobs(list.filter((j) => wanted(s(j.jobOpeningName) ?? "")), (j) => String(j.id), async (j) => {
     const o = obj(obj(obj(await get(`${base}/${j.id}/detail`)).result).jobOpening);
     const loc = obj(o.location), ats = obj(o.atsLocation);
     const type = String(o.locationType ?? j.locationType ?? "");
@@ -142,31 +185,31 @@ async function bamboohr(board: string, { get, wanted }: ReadOpts): Promise<Read>
       remote: type === "1" || o.isRemote === true ? true : null, hybrid: type === "2" ? true : null,
       employment: s(o.employmentStatusLabel), html: s(o.description),
     });
-  });
+  }, { need, maxNew });
   let company: string | null = null;
-  if (jobs.length) {
+  if (name && read.jobs.length) {
     try { company = pageTitle(String(await get(base, { text: true })))?.replace(/^(careers?|jobs?)\s*[|–—-]\s*/i, "").replace(/\s*[|–—-]\s*(careers?|jobs?)$/i, "") ?? null; } catch { /* name from the board */ }
   }
-  return { jobs, company: company ?? titleCase(board) };
+  return { ...read, complete: true, company: company ?? titleCase(board) };
 }
 
-async function breezy(board: string, { get, wanted }: ReadOpts): Promise<Read> {
+async function breezy(board: string, { get, wanted, need, maxNew }: ReadOpts): Promise<Read> {
   const list = arr(await get(`https://${board}.breezy.hr/json`));
-  const jobs = await details(list.filter((j) => wanted(s(j.name) ?? "") && s(j.url)), (j) => {
+  const read = await openJobs(list.filter((j) => wanted(s(j.name) ?? "") && s(j.url)), (j) => String(j.id), (j) => {
     const loc = obj(j.location);
     return fromPage(get, String(j.url), String(j.id), String(j.name), {
       places: [place(loc.city, s(obj(loc.state).name), s(obj(loc.country).name)), s(loc.name)].filter(Boolean) as string[],
       countries: [s(obj(loc.country).id)].filter(Boolean) as string[], remote: loc.is_remote === true ? true : null, employment: s(obj(j.type).name),
     });
-  });
-  return { jobs, company: s(obj(list[0]?.company).name) ?? titleCase(board) };
+  }, { need, maxNew });
+  return { ...read, complete: true, company: s(obj(list[0]?.company).name) ?? titleCase(board) };
 }
 
-async function rippling(board: string, { get, wanted }: ReadOpts): Promise<Read> {
+async function rippling(board: string, { get, wanted, need, maxNew }: ReadOpts): Promise<Read> {
   const api = `https://api.rippling.com/platform/api/ats/v1/board/${encodeURIComponent(board)}/jobs`;
   const list = arr(await get(api));
   let company: string | null = null;
-  const jobs = await details(list.filter((j) => wanted(s(j.name) ?? "")), async (j) => {
+  const read = await openJobs(list.filter((j) => wanted(s(j.name) ?? "")), (j) => String(j.uuid), async (j) => {
     const d = obj(await get(`${api}/${j.uuid}`));
     company ??= s(d.companyName);
     const desc = obj(d.description);
@@ -178,8 +221,8 @@ async function rippling(board: string, { get, wanted }: ReadOpts): Promise<Read>
       html: [s(desc.role), s(desc.company)].filter(Boolean).join("") || (typeof d.description === "string" ? d.description : null),
       salary: pay ? { min: num(pay.rangeStart), max: num(pay.rangeEnd), currency: s(pay.currency), period: period(pay.frequency) } : null,
     });
-  });
-  return { jobs, company: company ?? titleCase(board) };
+  }, { need, maxNew });
+  return { ...read, complete: true, company: company ?? titleCase(board) };
 }
 
 async function pinpoint(board: string, { get, wanted }: ReadOpts): Promise<Read> {
@@ -196,7 +239,7 @@ async function pinpoint(board: string, { get, wanted }: ReadOpts): Promise<Read>
       salary: visible ? { min: num(j.compensation_minimum), max: num(j.compensation_maximum), currency: s(j.compensation_currency), period: period(j.compensation_frequency) } : null,
     });
   });
-  return { jobs, company: titleCase(board) };
+  return { ...whole(jobs), company: titleCase(board) };
 }
 
 const tag = (xml: string, name: string) => {
@@ -219,7 +262,7 @@ async function teamtailor(board: string, { get, wanted }: ReadOpts): Promise<Rea
       html: decode(tag(i, "description")) || null,
     });
   });
-  return { jobs, company: decode(tag(items[0] ?? "", "company_name")) || decode(tag(rss, "title")) || titleCase(board) };
+  return { ...whole(jobs), company: decode(tag(items[0] ?? "", "company_name")) || decode(tag(rss, "title")) || titleCase(board) };
 }
 
 async function personio(board: string, { get, wanted }: ReadOpts): Promise<Read> {
@@ -235,53 +278,66 @@ async function personio(board: string, { get, wanted }: ReadOpts): Promise<Read>
       salary: sal ? { min: num(tag(sal, "min")), max: num(tag(sal, "max")), currency: tag(sal, "currencyCode") || null, period: period(tag(sal, "type")) } : null,
     });
   });
-  return { jobs, company: titleCase(board) };
+  return { ...whole(jobs), company: titleCase(board) };
 }
 
-async function jobvite(board: string, { get, wanted }: ReadOpts): Promise<Read> {
-  const html = String(await get(`https://jobs.jobvite.com/${encodeURIComponent(board)}/jobs`, { text: true }));
-  const rows = [...html.matchAll(/<td class="jv-job-list-name">\s*<a href="([^"]+)">([\s\S]*?)<\/a>[\s\S]*?<td class="jv-job-list-location">([\s\S]*?)<\/td>/gi)]
+// A category with many jobs shows only the first few, and a "Show More" link to its own pages of 50.
+async function jobvite(board: string, { get, wanted, need, maxNew }: ReadOpts): Promise<Read> {
+  const rowsIn = (html: string) => [...html.matchAll(/<td class="jv-job-list-name">\s*<a href="([^"]+)">([\s\S]*?)<\/a>[\s\S]*?<td class="jv-job-list-location">([\s\S]*?)<\/td>/gi)]
     .map(([, href, title, where]) => ({ url: new URL(href, "https://jobs.jobvite.com").toString(), title: strip(title), where: strip(where) }));
-  const jobs = await details(rows.filter((r) => wanted(r.title)), (r) => fromPage(get, r.url, r.url.split("/").pop()!, r.title, { places: [r.where] }));
-  return { jobs, company: pageTitle(html)?.replace(/\s*(careers?|jobs?)$/i, "") || titleCase(board) };
+  const idOf = (r: { url: string }) => new URL(r.url).pathname.split("/").pop()!;
+  const html = String(await get(`https://jobs.jobvite.com/${encodeURIComponent(board)}/jobs`, { text: true }));
+  const rows = new Map(rowsIn(html).map((r) => [idOf(r), r]));
+  let complete = true;
+  for (const c of new Set([...html.matchAll(/href="[^"]*\/search\?c=([^"&]+)/gi)].map((m) => m[1]))) {
+    for (let p = 0, more = true; more; p++) {
+      if (p >= 100) { complete = false; break; }
+      const found = rowsIn(String(await get(`https://jobs.jobvite.com/${encodeURIComponent(board)}/search?c=${c}&p=${p}`, { text: true })));
+      for (const r of found) rows.set(idOf(r), r);
+      more = found.length >= 50;
+    }
+  }
+  const read = await openJobs([...rows.values()].filter((r) => wanted(r.title)), idOf, (r) => fromPage(get, r.url, idOf(r), r.title, { places: [r.where] }), { need, maxNew });
+  return { ...read, complete, company: pageTitle(html)?.replace(/\s*(careers?|jobs?)$/i, "") || titleCase(board) };
 }
 
-async function jazzhr(board: string, { get, wanted }: ReadOpts): Promise<Read> {
+async function jazzhr(board: string, { get, wanted, need, maxNew }: ReadOpts): Promise<Read> {
   const html = String(await get(`https://${board}.applytojob.com/apply`, { text: true }));
   const rows = [...html.matchAll(/<li class="list-group-item">[\s\S]*?<a href="(https:\/\/[^"]+\/apply\/([A-Za-z0-9]+)\/[^"]*)">([\s\S]*?)<\/a>([\s\S]*?)<\/li>/gi)]
     .map(([, url, id, title, rest]) => ({ url, id, title: strip(title), where: strip(rest.replace(/<i[^>]*><\/i>/g, "")) }));
   let company: string | null = null;
-  const jobs = await details(rows.filter((r) => wanted(r.title)), async (r) => {
+  const read = await openJobs(rows.filter((r) => wanted(r.title)), (r) => r.id, async (r) => {
     const page = String(await get(r.url, { text: true }));
     company ??= jobFromPage(page)?.company ?? null;
     const p = jobFromPage(page);
     return p ? blank({ externalId: r.id, title: p.title ?? r.title, applyUrl: r.url, places: p.places?.length ? p.places : [r.where], countries: p.countries ?? [],
       remote: p.remote ?? null, employment: p.employment ?? null, html: p.html ?? null, salary: p.salary ?? null }) : null;
-  });
-  return { jobs, company: company ?? titleCase(board) };
+  }, { need, maxNew });
+  return { ...read, complete: true, company: company ?? titleCase(board) };
 }
 
 // iCIMS boards are the careers host itself (careers-acme.icims.com).
-async function icims(board: string, { get, wanted }: ReadOpts): Promise<Read> {
+async function icims(board: string, { get, wanted, need, maxNew }: ReadOpts): Promise<Read> {
   if (!/^[a-z0-9-]+\.icims\.com$/.test(board)) throw new Error("This iCIMS board link isn't complete.");
-  const rows: { url: string; id: string; title: string }[] = [];
-  for (let pr = 0; pr < 10; pr++) {
+  const rows = new Map<string, { url: string; id: string; title: string }>();
+  let complete = false;
+  for (let pr = 0; !complete && pr < 200; pr++) {
     const html = String(await get(`https://${board}/jobs/search?pr=${pr}&in_iframe=1`, { text: true }));
     const found = [...html.matchAll(/<a[^>]+href="(https:\/\/[^"]+\/jobs\/(\d+)\/[^"?]+\/job)[^"]*"[^>]*>([\s\S]*?)<\/a>/gi)]
       .map(([, url, id, t]) => ({ url, id, title: strip(t).replace(/^job title\s*/i, "") }));
-    const fresh = found.filter((f) => !rows.some((r) => r.id === f.id));
-    rows.push(...fresh);
-    if (!fresh.length) break;
+    // Past the last page there's nothing new.
+    complete = found.every((f) => rows.has(f.id));
+    for (const f of found) rows.set(f.id, f);
   }
   let company: string | null = null;
-  const jobs = await details(rows.filter((r) => wanted(r.title)), async (r) => {
+  const read = await openJobs([...rows.values()].filter((r) => wanted(r.title)), (r) => r.id, async (r) => {
     const page = String(await get(`${r.url}?in_iframe=1`, { text: true }));
     const p = jobFromPage(page);
     company ??= p?.company ?? null;
     return p ? blank({ externalId: r.id, title: p.title ?? r.title, applyUrl: r.url, places: p.places ?? [], countries: p.countries ?? [],
       remote: p.remote ?? null, employment: p.employment ?? null, html: p.html ?? null, salary: p.salary ?? null }) : null;
-  });
-  return { jobs, company: company ?? titleCase(board.split(".")[0].replace(/^(careers|jobs)-/, "")) };
+  }, { need, maxNew });
+  return { ...read, complete, company: company ?? titleCase(board.split(".")[0].replace(/^(careers|jobs)-/, "")) };
 }
 
 export const READERS: Record<MoreProvider, (board: string, o: ReadOpts) => Promise<Read>> = {

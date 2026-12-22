@@ -1,0 +1,223 @@
+// The real sync code on a real database (scripts/test-sync.sh), reading stand-in boards this file serves.
+import { after, before, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { execFileSync } from "node:child_process";
+import type { AddressInfo } from "node:net";
+
+const REST = new URL(process.env.TEST_REST!);
+const sql = (q: string) => execFileSync("psql", [process.env.TEST_DB!, "-qtAX", "-v", "ON_ERROR_STOP=1", "-c", q], { encoding: "utf8" }).trim();
+const count = (where: string) => Number(sql(`select count(*) from jobs where ${where}`));
+
+type Item = { id: number; title: string; place: string; broken?: boolean };
+let items: Item[] = [];
+let opened: string[] = [];
+let limited = false;
+const job = (id: number, over: Partial<Item> = {}): Item => ({ id, title: `Account Executive ${id}`, place: "Austin, TX", ...over });
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => job(from + i));
+
+const reply = (res: ServerResponse, body: unknown, status = 200) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
+const read = async (req: IncomingMessage) => { let b = ""; for await (const c of req) b += c; return b; };
+
+// Newest first, 20 a page, the total on the first page only, and page one again after the end: what Workday does.
+async function workday(req: IncomingMessage, res: ServerResponse, path: string) {
+  if (req.method === "POST") {
+    const { offset } = JSON.parse(await read(req));
+    const from = offset >= items.length ? 0 : offset;
+    return reply(res, { total: offset === 0 || offset >= items.length ? items.length : 0, jobPostings: items.slice(from, from + 20).map((i) => ({ title: i.title, externalPath: `/job/Austin/AE_${i.id}`, locationsText: i.place })) });
+  }
+  const id = Number(path.split("_").pop());
+  const it = items.find((i) => i.id === id);
+  opened.push(String(id));
+  if (!it || it.broken) return reply(res, { error: "busy" }, 500);
+  reply(res, { jobPostingInfo: { id: `wd-${id}`, title: it.title, location: it.place, jobDescription: `<p>Sell things, job ${id}.</p>`, externalUrl: `https://acme.wd1.myworkdayjobs.com/Jobs/job/Austin/AE_${id}` }, hiringOrganization: { name: "Acme" } });
+}
+function smart(res: ServerResponse, url: URL) {
+  const id = url.pathname.split("/")[3];
+  if (id) { opened.push(id); return reply(res, { jobAd: { sections: { jobDescription: { text: `<p>Text of ${id}</p>` } } }, applyUrl: `https://jobs.smartrecruiters.com/acme/${id}` }); }
+  const offset = Number(url.searchParams.get("offset") ?? 0);
+  reply(res, { offset, limit: 100, totalFound: items.length, content: items.slice(offset, offset + 100).map((i) => ({ id: String(i.id), name: i.title, company: { identifier: "acme", name: "Acme" }, location: { city: "Austin", fullLocation: i.place } })) });
+}
+
+let board: Server, rest: Server;
+let sync: typeof import("../../src/lib/ats/sync.ts");
+before(async () => {
+  board = createServer((req, res) => {
+    const url = new URL(req.url!, "http://x");
+    if (limited) { res.writeHead(429, { "Retry-After": "60" }); return res.end(); }
+    if (url.pathname.startsWith("/web/acme.wd1.")) return void workday(req, res, url.pathname);
+    if (url.pathname.startsWith("/smartrecruiters/")) return smart(res, url);
+    if (url.pathname.startsWith("/greenhouse/")) return reply(res, { jobs: items.map((i) => ({ id: i.id, title: i.title, absolute_url: `https://boards.greenhouse.io/acme/jobs/${i.id}`, location: { name: i.place }, content: `Job ${i.id}`, company_name: "Acme" })) });
+    reply(res, {}, 404);
+  }).listen(0);
+  // supabase-js asks for /rest/v1/x; PostgREST answers at /x.
+  rest = createServer((req, res) => {
+    const headers = { ...req.headers, host: REST.host };
+    delete headers.authorization;
+    req.pipe(request({ host: REST.hostname, port: REST.port, method: req.method, path: req.url!.replace("/rest/v1", ""), headers }, (r) => { res.writeHead(r.statusCode!, r.headers); r.pipe(res); }));
+  }).listen(0);
+  const at = (s: Server) => `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+  process.env.ATS_TEST_URL = at(board);
+  process.env.NEXT_PUBLIC_SUPABASE_URL = at(rest);
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
+  sync = await import("../../src/lib/ats/sync.ts");
+});
+after(() => { board.close(); rest.close(); });
+
+type Source = Parameters<typeof sync.syncSource>[0];
+let src: Source;
+const use = (provider: string, name: string) => {
+  sql("delete from job_sources; delete from jobs; delete from orgs where slug = 'acme'");
+  sql("insert into orgs (name, slug) values ('Acme', 'acme')");
+  sql(`insert into job_sources (org_id, provider, board) select id, '${provider}', '${name}' from orgs where slug = 'acme'`);
+  src = again();
+};
+const again = (): Source => JSON.parse(sql("select row_to_json(s) from job_sources s limit 1"));
+const run = async () => { opened = []; const r = await sync.syncSource(src); src = again(); return r; };
+beforeEach(() => { items = []; opened = []; limited = false; });
+
+test("a big Workday board comes in whole", async () => {
+  use("workday", "acme.wd1.Jobs");
+  items = range(1, 105);
+  await run();
+  assert.equal(count("status = 'published'"), 105);
+});
+
+test("a job pushed down the list by newer ones stays open", async () => {
+  use("workday", "acme.wd1.Jobs");
+  items = range(1, 40);
+  await run();
+  items = [...range(100, 109), ...items];
+  await run();
+  assert.equal(count("status = 'closed'"), 0, "nothing left the board, so nothing closes");
+  items = items.filter((i) => i.id !== 5);
+  await run();
+  assert.equal(sql("select external_id from jobs where status = 'closed'"), "wd-5", "only the job that left closes");
+});
+
+test("a job page that won't load doesn't close the job", async () => {
+  use("workday", "acme.wd1.Jobs");
+  items = range(1, 5);
+  await run();
+  items = items.map((i) => (i.id === 3 ? { ...i, broken: true } : i));
+  await run();
+  assert.equal(count("status = 'published'"), 5);
+});
+
+test("a board with over 1,000 jobs keeps syncing", async () => {
+  use("greenhouse", "acme");
+  items = range(1, 1300);
+  await run();
+  assert.equal(count("status = 'published'"), 1300);
+  items = [...items.slice(0, 1200), job(5000)];
+  await run();
+  assert.equal(count("status = 'published'"), 1201);
+  assert.equal(count("status = 'closed'"), 100);
+});
+
+test("every SmartRecruiters job gets its text and keeps it", async () => {
+  use("smartrecruiters", "acme");
+  items = range(1, 70);
+  await run();
+  assert.equal(count("description <> ''"), 70);
+  items = [...range(200, 270), ...items];
+  await run();
+  assert.equal(count("description <> ''"), 141);
+});
+
+test("saved jobs aren't opened again, and new ones are", async () => {
+  use("workday", "acme.wd1.Jobs");
+  items = range(1, 30);
+  await run();
+  assert.equal(opened.length, 30);
+  items = [job(100), ...items];
+  await run();
+  assert.ok(opened.includes("100"));
+  // Each saved job has one day in 14 when it's looked at again.
+  assert.ok(opened.length <= 9, `opened ${opened.length} of 31`);
+});
+
+test("jobs in places Ocelot doesn't cover are opened once", async () => {
+  use("workday", "acme.wd1.Jobs");
+  items = [...range(1, 5), ...Array.from({ length: 20 }, (_, i) => job(50 + i, { place: "Nuuk, Greenland" }))];
+  await run();
+  assert.equal(count("status = 'published'"), 5);
+  assert.equal(src.refused.length, 20);
+  await run();
+  assert.ok(opened.length <= 9, `opened ${opened.length} of 25`);
+  items = items.slice(0, 10);
+  await run();
+  assert.equal(src.refused.length, 5, "forgotten once they leave the board");
+});
+
+test("a feed that hasn't changed writes no jobs, and a changed one is read again", async () => {
+  use("greenhouse", "acme");
+  items = range(1, 50);
+  await run();
+  sql("update jobs set updated_at = '2020-01-01', source_hash = 'stale'");
+  assert.equal((await run()).imported, 50, "still says how many jobs are here");
+  assert.equal(count("source_hash = 'stale'"), 50, "stopped at the feed's fingerprint");
+  items = [...items, job(51)];
+  await run();
+  assert.equal(count("source_hash = 'stale'"), 0);
+  assert.equal(count("status = 'published'"), 51);
+});
+
+test("an unchanged feed still keeps its jobs live", async () => {
+  use("greenhouse", "acme");
+  items = range(1, 3);
+  await run();
+  sql("update jobs set expires_at = now() + interval '12 days'");
+  await run();
+  assert.equal(count("expires_at > now() + interval '29 days'"), 3);
+});
+
+test("a job that comes back to the board opens again, one closed by its company doesn't", async () => {
+  use("greenhouse", "acme");
+  items = range(1, 3);
+  await run();
+  items = range(1, 1);
+  await run();
+  assert.equal(count("status = 'closed'"), 2);
+  sql("update jobs set closed_by_company = true where external_id = '2'");
+  items = range(1, 3);
+  const r = await run();
+  assert.equal(sql("select string_agg(external_id, ',' order by external_id) from jobs where status = 'published'"), "1,3");
+  assert.equal(r.imported, 2);
+  assert.equal(count("true"), 3, "no copies");
+});
+
+test("the cap holds, and the rest comes in once there's room", async () => {
+  use("greenhouse", "acme");
+  items = range(1, 30);
+  const room = { left: 12 };
+  await sync.syncSource(src, { room });
+  src = again();
+  assert.deepEqual([count("status = 'published'"), room.left], [12, 0]);
+  await run();
+  assert.equal(count("status = 'published'"), 30);
+});
+
+test("being told to slow down changes nothing and keeps the board's place in line", async () => {
+  use("greenhouse", "acme");
+  items = range(1, 3);
+  await run();
+  sql("update job_sources set last_synced_at = now() - interval '25 hours'");
+  src = again();
+  limited = true;
+  await assert.rejects(run(), /slow down/);
+  assert.equal(again().last_synced_at, src.last_synced_at);
+  assert.equal(count("status = 'published'"), 3);
+  assert.equal(sql("select count(*) from due_sources()"), "1");
+  assert.equal(sql("select count(*) from due_sources(10, now(), '{greenhouse}')"), "0");
+});
+
+test("the hourly run syncs every board that's due, once", async () => {
+  use("greenhouse", "acme");
+  sql("insert into job_sources (org_id, provider, board) select id, 'greenhouse', 'acme' || g from orgs, generate_series(1, 30) g where slug = 'acme'");
+  items = range(1, 2);
+  assert.equal(await sync.runSources(await sync.roomLeft()), 31);
+  assert.equal(count("status = 'published'"), 62);
+  assert.equal(await sync.runSources(await sync.roomLeft()), 0);
+});

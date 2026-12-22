@@ -423,6 +423,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "applications"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "interview_invites_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
     }
                   ]
                 },"interviews": {
@@ -487,14 +493,14 @@ isOneToOne: false
                   ]
                 },"job_sources": {
                   Row: {
-                    "active": boolean,"board": string,"countries": (string)[],"created_at": string,"created_by": string | null,"id": string,"last_error": string | null,"last_imported": number | null,"last_seen": number | null,"last_synced_at": string | null,"niche_only": boolean,"org_id": string,"provider": string,"sync_hours": number
+                    "active": boolean,"board": string,"countries": (string)[],"created_at": string,"created_by": string | null,"feed_hash": string | null,"id": string,"last_error": string | null,"last_imported": number | null,"last_seen": number | null,"last_synced_at": string | null,"niche_only": boolean,"org_id": string,"provider": string,"refused": (string)[],"sync_hours": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"board": string,"countries"?: (string)[],"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_error"?: string | null,"last_imported"?: number | null,"last_seen"?: number | null,"last_synced_at"?: string | null,"niche_only"?: boolean,"org_id": string,"provider": string,"sync_hours"?: number
+                    "active"?: boolean,"board": string,"countries"?: (string)[],"created_at"?: string,"created_by"?: string | null,"feed_hash"?: string | null,"id"?: string,"last_error"?: string | null,"last_imported"?: number | null,"last_seen"?: number | null,"last_synced_at"?: string | null,"niche_only"?: boolean,"org_id": string,"provider": string,"refused"?: (string)[],"sync_hours"?: number
                   }
                   Update: {
-                    "active"?: boolean,"board"?: string,"countries"?: (string)[],"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_error"?: string | null,"last_imported"?: number | null,"last_seen"?: number | null,"last_synced_at"?: string | null,"niche_only"?: boolean,"org_id"?: string,"provider"?: string,"sync_hours"?: number
+                    "active"?: boolean,"board"?: string,"countries"?: (string)[],"created_at"?: string,"created_by"?: string | null,"feed_hash"?: string | null,"id"?: string,"last_error"?: string | null,"last_imported"?: number | null,"last_seen"?: number | null,"last_synced_at"?: string | null,"niche_only"?: boolean,"org_id"?: string,"provider"?: string,"refused"?: (string)[],"sync_hours"?: number
                   }
                   Relationships: [
                     {
@@ -765,14 +771,14 @@ isOneToOne: false
                   ]
                 },"resume_builds": {
                   Row: {
-                    "created_at": string,"data": Json,"document_id": string | null,"id": string,"name": string,"saved_at": string | null,"template": string,"updated_at": string,"user_id": string
+                    "created_at": string,"data": NonNullable<Json>,"document_id": string | null,"id": string,"name": string,"saved_at": string | null,"template": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"data"?: Json,"document_id"?: string | null,"id"?: string,"name"?: string,"saved_at"?: string | null,"template"?: string,"updated_at"?: string,"user_id": string
+                    "created_at"?: string,"data"?: NonNullable<Json>,"document_id"?: string | null,"id"?: string,"name"?: string,"saved_at"?: string | null,"template"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"data"?: Json,"document_id"?: string | null,"id"?: string,"name"?: string,"saved_at"?: string | null,"template"?: string,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"data"?: NonNullable<Json>,"document_id"?: string | null,"id"?: string,"name"?: string,"saved_at"?: string | null,"template"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1099,8 +1105,14 @@ isOneToOne: false
 "can_write_logo":
 { Args: { "p_name": string }; Returns: boolean
                            },
+"cancel_interview_invite":
+{ Args: { "p_invite": string }; Returns: undefined
+                           },
 "check_places":
 { Args: { "p_cities": (string)[],"p_countries": (string)[] }; Returns: undefined
+                           },
+"choose_interview_slot":
+{ Args: { "p_invite": string,"p_slot": string }; Returns: string
                            },
 "claim_queue":
 { Args: { "p_limit"?: number }; Returns: {
@@ -1127,6 +1139,9 @@ isOneToOne: false
                            },
 "company_key":
 { Args: { "n": string }; Returns: string
+                           },
+"count_job_view":
+{ Args: { "p_job": string }; Returns: undefined
                            },
 "create_agency":
 { Args: { "p_name": string,"p_slug": string }; Returns: string
@@ -1155,7 +1170,7 @@ isOneToOne: false
             }[]
                            },
 "due_candidates":
-{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
+{ Args: { "p_limit"?: number,"p_now"?: string,"p_skip"?: (string)[] }; Returns: {
               "board": string | null,
 "checked_at": string | null,
 "created_at": string,
@@ -1188,12 +1203,13 @@ isOneToOne: false
             }[]
                            },
 "due_sources":
-{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
+{ Args: { "p_limit"?: number,"p_now"?: string,"p_skip"?: (string)[] }; Returns: {
               "active": boolean,
 "board": string,
 "countries": (string)[],
 "created_at": string,
 "created_by": string | null,
+"feed_hash": string | null,
 "id": string,
 "last_error": string | null,
 "last_imported": number | null,
@@ -1202,6 +1218,7 @@ isOneToOne: false
 "niche_only": boolean,
 "org_id": string,
 "provider": string,
+"refused": (string)[],
 "sync_hours": number
             }[]
                           SetofOptions: {
@@ -1267,6 +1284,11 @@ isOneToOne: false
 "job_ready":
 { Args: { "p_job": string }; Returns: string
                            },
+"job_stats":
+{ Args: { "p_org": string }; Returns: {
+              "applies": number,"job_id": string,"new_applies": number,"views": number,"views_week": number
+            }[]
+                           },
 "job_title_key":
 { Args: { "t": string }; Returns: string
                            },
@@ -1278,23 +1300,11 @@ isOneToOne: false
               "name": string,"slug": string
             }[]
                            },
-"cancel_interview_invite":
-{ Args: { "p_invite": string }; Returns: undefined
-                           },
-"choose_interview_slot":
-{ Args: { "p_invite": string,"p_slot": string }; Returns: string
-                           },
-"count_job_view":
-{ Args: { "p_job": string }; Returns: undefined
-                           },
-"job_stats":
-{ Args: { "p_org": string }; Returns: { "applies": number,"job_id": string,"new_applies": number,"views": number,"views_week": number }[]
+"mark_applied":
+{ Args: { "p_job": string,"p_resume"?: string }; Returns: string
                            },
 "mark_jobs_seen":
 { Args: Record<PropertyKey, never>; Returns: string
-                           },
-"mark_applied":
-{ Args: { "p_job": string,"p_resume"?: string }; Returns: string
                            },
 "my_email":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1329,6 +1339,9 @@ isOneToOne: false
 "refund_order":
 { Args: { "p_order": string }; Returns: undefined
                            },
+"reject_with_note":
+{ Args: { "p_app": string,"p_note": string }; Returns: undefined
+                           },
 "remove_agency_client":
 { Args: { "p_org": string }; Returns: undefined
                            },
@@ -1348,7 +1361,7 @@ isOneToOne: false
 { Args: { "p_job": string }; Returns: string
                            },
 "search_jobs":
-{ Args: { "agency"?: string,"category"?: string,"categories"?: (string)[],"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"p_limit"?: number,"p_offset"?: number,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"sort"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: {
+{ Args: { "agency"?: string,"categories"?: (string)[],"category"?: string,"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"p_limit"?: number,"p_offset"?: number,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"sort"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: {
               "apply_method": string,
 "apply_url": string | null,
 "category": string | null,
@@ -1393,10 +1406,10 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "search_jobs_count":
-{ Args: { "agency"?: string,"category"?: string,"categories"?: (string)[],"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: number
+{ Args: { "agency"?: string,"categories"?: (string)[],"category"?: string,"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: number
                            },
 "search_matches":
-{ Args: { "agency"?: string,"category"?: string,"categories"?: (string)[],"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: {
+{ Args: { "agency"?: string,"categories"?: (string)[],"category"?: string,"city"?: string,"company"?: string,"countries"?: (string)[],"country"?: string,"industry"?: string,"min_pay"?: number,"no_agency"?: boolean,"pay_only"?: boolean,"posted_days"?: number,"q"?: string,"region"?: string,"role"?: string,"seniorities"?: (string)[],"since"?: string,"types"?: (string)[],"workplaces"?: (string)[] }; Returns: {
               "featured": boolean,"id": string,"org_id": string,"published_at": string,"rank": number
             }[]
                            },
@@ -1411,16 +1424,13 @@ isOneToOne: false
 "send_back_job":
 { Args: { "p_job": string,"p_note": string }; Returns: undefined
                            },
+"send_interview_invite":
+{ Args: { "p_app": string,"p_message"?: string,"p_minutes"?: number,"p_slots": (string)[],"p_url"?: string }; Returns: string
+                           },
 "seo_counts":
 { Args: Record<PropertyKey, never>; Returns: {
               "area": string,"jobs": number,"place": string
             }[]
-                           },
-"reject_with_note":
-{ Args: { "p_app": string,"p_note": string }; Returns: undefined
-                           },
-"send_interview_invite":
-{ Args: { "p_app": string,"p_message"?: string,"p_minutes"?: number,"p_slots": (string)[],"p_url"?: string }; Returns: string
                            },
 "set_default_resume":
 { Args: { "p_doc": string }; Returns: undefined

@@ -241,7 +241,7 @@ export async function addSource(_: SourceState, form: FormData): Promise<SourceS
   await audit(user.id, "board.add", { table: "job_sources", id: src.id }, { provider: link.provider, board: link.board });
   revalidatePath("/admin/sources");
   try {
-    const r = await syncSource(src);
+    const r = await syncSource(src, { openNew: 40 }); // a person is waiting: the hourly run opens the rest
     return { done: `${PROVIDERS[link.provider].name} board added. ${r.imported} of ${r.seen} jobs came in.` };
   } catch (e) {
     return { done: `Board added, but the first sync failed: ${e instanceof Error ? e.message : "unknown error"}` };
@@ -253,7 +253,7 @@ export async function syncSourceNow(id: string): Promise<Result & { line?: strin
   const { data: src } = await createAdmin().from("job_sources").select("*").eq("id", id).single();
   if (!src) return { ok: false, message: "Board not found." };
   try {
-    const r = await syncSource(src);
+    const r = await syncSource(src, { openNew: 40 }); // a person is waiting: the hourly run opens the rest
     await audit(user.id, "board.sync", { table: "job_sources", id }, { ...r });
     revalidatePath("/admin/sources");
     return { ok: true, line: `${r.imported} of ${r.seen} jobs: ${r.added} new, ${r.closed} closed` };

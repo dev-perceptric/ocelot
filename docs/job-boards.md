@@ -6,10 +6,10 @@ Ocelot pulls jobs from companies' public job boards so Find jobs fills up withou
    - Company names (about 1,300, mostly companies hiring in the US and Canada, plus every company that joins Ocelot), checked once a week against every board type whose address is the company's name. The board's company name must match.
    - About 44,600 boards of the 16 kinds below, found in three months of the public web crawl (Common Crawl, October 2026; `supabase/migrations/029_more_boards.sql`), checked once a month.
 
-   A board with jobs that pass the filters is added under the company's name and synced at once. Discovery stops adding boards once the cap of imported jobs is live (`app_settings.max_imported_jobs`, 300,000 since migration 057; 100,000 from migration 044, when Ocelot opened up to every role and country; 25,000 from migration 036; 9,000 before, while Ocelot shared a Supabase Free plan. It was lowered to 10,000 in November 2026 while the Hostinger VPS was near its CPU limit, and migration 038 raised it back after the move to OVH). Search stays fast at this size on the same 2 GB database: one copy of each job is picked ahead of time (`jobs.shown`), search reads a short row per shown job (`private.search_rows`), a page reads only the companies on it, and the site keeps each search for 5 minutes. Measured on 300,000 jobs with one CPU core and 2 GB: first page 0.03 s, count 0.03 s, a keyword in 2% of jobs 0.09 s, suggestions 0.09 s (all numbers in `deploy/README.md`, "Server size").
-2. **Syncing boards.** Boards on the name list or added by Ocelot sync every 6 hours. Boards found in the crawl sync once a day. Each hourly run syncs for up to 10 minutes, eight boards at a time (4 minutes and six before migration 044). (In November 2026 every board synced twice a week while the Hostinger VPS was near its CPU limit; migration 038 put this back after the move to OVH.) Each imported job keeps a fingerprint of what the board said, so a sync writes only the jobs that changed, adds new ones in one batch and tops up the 30 live days in one go.
+   A board with jobs that pass the filters is added under the company's name and synced at once. Discovery stops adding boards once the cap of imported jobs is live (`app_settings.max_imported_jobs`, 500,000 since migration 064, and it now holds for new jobs on boards already added too; 300,000 from migration 057; 100,000 from migration 044, when Ocelot opened up to every role and country; 25,000 from migration 036; 9,000 before, while Ocelot shared a Supabase Free plan. It was lowered to 10,000 in November 2026 while the Hostinger VPS was near its CPU limit, and migration 038 raised it back after the move to OVH). Search stays fast at this size on the same 2 GB database: one copy of each job is picked ahead of time (`jobs.shown`), search reads a short row per shown job (`private.search_rows`), a page reads only the companies on it, and the site keeps each search for 5 minutes. Measured on 300,000 jobs with one CPU core and 2 GB: first page 0.03 s, count 0.03 s, a keyword in 2% of jobs 0.09 s, suggestions 0.09 s (all numbers in `deploy/README.md`, "Server size").
+2. **Syncing boards.** Boards on the name list or added by Ocelot sync every 6 hours. Boards found in the crawl sync once a day. Each hourly run syncs for up to 33 minutes, twelve boards at a time and at most four of one system. (In November 2026 every board synced twice a week while the Hostinger VPS was near its CPU limit; migration 038 put this back after the move to OVH.) Each imported job keeps a fingerprint of what the board said, so a sync writes only the jobs that changed, adds new ones in one batch and tops up the 30 live days in one go.
 
-The hourly call goes to `ocelot-jobs`, a copy of the app with no public address and at most one CPU core (`deploy/ocelot-jobs`), so board work never slows the public site. The call answers at once; board work runs after it: syncing for up to 10 minutes (eight boards at a time), finding for up to 4 minutes (up to 1,000 checks, ten at a time), then logos.
+The hourly call goes to `ocelot-jobs`, a copy of the app with no public address and at most one CPU core (`deploy/ocelot-jobs`), so board work never slows the public site. The call answers at once; board work runs after it: syncing for up to 33 minutes, finding for up to 8 minutes (up to 1,000 checks, ten at a time), then logos. How boards are read without doing the same work twice: `docs/m15-full-job-sync.md`.
 
 When the name list was built (October 2026), a test run found 398 boards and about 4,600 live US and Canadian jobs within three hourly runs. A test of 30 random crawl boards of each kind found US and Canadian jobs on a third of them, which points to roughly 40,000 to 50,000 more jobs across the crawl list (before the cap).
 
@@ -27,7 +27,7 @@ Admin → Job boards shows every board, its live jobs and last error, and has Sy
 | Workable | apply.workable.com/company | `apply.workable.com/api/v1/widget/accounts/{board}?details=true` (not yet tried on a live board: it was rate limited when this was built) |
 
 All are public feeds made for career pages. No keys.
-| Workday | company.wd5.myworkdayjobs.com/Site | `{tenant}.{wdN}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs` (searches for sales, marketing and customer success), plus one call per job |
+| Workday | company.wd5.myworkdayjobs.com/Site | `{tenant}.{wdN}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs` (every job, or searches for sales, marketing and customer success on a board that keeps to those), plus one call per new job |
 | BambooHR | company.bamboohr.com/careers | `{board}.bamboohr.com/careers/list`, plus one call per job |
 | Breezy | company.breezy.hr | `{board}.breezy.hr/json`, plus each job's page |
 | Rippling | ats.rippling.com/company/jobs | `api.rippling.com/platform/api/ats/v1/board/{board}/jobs`, plus one call per job |
@@ -38,7 +38,7 @@ All are public feeds made for career pages. No keys.
 | JazzHR | company.applytojob.com | the jobs page, plus each job's page |
 | iCIMS | careers-company.icims.com/jobs | the search pages, plus each job's page |
 
-Boards read through several calls (`src/lib/ats/readers.ts`) only open jobs whose title Ocelot wants, up to 40 per board. Job pages are read from the JobPosting data they carry for search engines.
+Boards read through several calls (`src/lib/ats/readers.ts`) list every job but open only new ones whose title Ocelot wants, up to 1,000 per sync, and each saved one again every two weeks. Job pages are read from the JobPosting data they carry for search engines.
 
 ## Rules
 
@@ -72,9 +72,9 @@ Boards read through several calls (`src/lib/ats/readers.ts`) only open jobs whos
 | Item | Beta | Growth |
 |---|---:|---:|
 | Feeds: public, free | $0 | $0 |
-| Sync and discovery: the hourly run on `ocelot-jobs` (VPS, already paid), up to about 12 minutes an hour | $0 | $0 |
+| Sync and discovery: the hourly run on `ocelot-jobs` (VPS, already paid), up to about 50 minutes an hour | $0 | $0 |
 | Logos: public pages and icons, looked up by the same hourly run | $0 | $0 |
 | `ocelot-jobs` memory, up to 1 GB on the VPS | $0 | $0 |
-| Database: up to 300,000 imported jobs (about 1.2 GB) in Ocelot's own Postgres on the VPS (2 GB memory limit, already paid) | $0 | $0 |
+| Database: up to 500,000 imported jobs (about 6 GB on disk) in Ocelot's own Postgres on the VPS (2 GB memory limit, already paid) | $0 | $0 |
 | Logos: about 10 KB each in Supabase Storage (under 20 MB for 2,000 companies, inside the plan's 100 GB) | $0 | $0 |
 | **Adds** | **$0** | **$0** |
