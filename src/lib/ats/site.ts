@@ -6,7 +6,7 @@ import { COMMON_WORDS } from "./commonWords.ts";
 
 // Job board systems (every one Ocelot reads, and others jobs link to), and sites that host everyone's pages and files.
 // An address on one of these is never the company's own website.
-const ATS_HOSTS = /(^|\.)(greenhouse\.(io|com)|lever\.co|ashbyhq\.com|smartrecruiters\.com|recruitee\.com|workable\.com|myworkdayjobs\.com|myworkdaysite\.com|bamboohr\.com|breezy\.hr|rippling\.com|rippling-ats\.com|pinpointhq\.com|teamtailor\.com|personio\.(de|com)|jobvite\.com|applytojob\.com|jazzhr\.com|jazz\.co|icims\.com|careerpuck\.com|clinchtalent\.com|cloudfront\.net|amazonaws\.com|googleapis\.com|gstatic\.com|google\.com|linkedin\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|youtube\.com|glassdoor\.com|tiktok\.com|github\.com|medium\.com|apple\.com)$/i;
+const ATS_HOSTS = /(^|\.)(greenhouse\.(io|com)|lever\.co|ashbyhq\.com|smartrecruiters\.com|recruitee\.com|workable\.com|myworkdayjobs\.com|myworkdaysite\.com|bamboohr\.com|breezy\.hr|rippling\.com|rippling-ats\.com|pinpointhq\.com|teamtailor\.com|personio\.(de|com)|jobvite\.com|applytojob\.com|jazzhr\.com|jazz\.co|icims\.com|careerpuck\.com|oktopost\.com|clinchtalent\.com|cloudfront\.net|amazonaws\.com|googleapis\.com|gstatic\.com|google\.com|linkedin\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|youtube\.com|glassdoor\.com|tiktok\.com|github\.com|medium\.com|apple\.com)$/i;
 // Where unused addresses end up: website hosts' own addresses and shops that sell domain names.
 const HOSTING = /(^|\.)(netlify\.app|vercel\.app|herokuapp\.com|github\.io|pages\.dev|web\.app|webflow\.io|framer\.(app|website)|wixsite\.com|squarespace\.com|myshopify\.com|wordpress\.com|notion\.site|carrd\.co|godaddy\.com|godaddysites\.com|atom\.com|mediaoptions\.com|hugedomains\.com|dan\.com|sedo\.com|sedoparking\.com|afternic\.com|dynadot\.com|namecheap\.com|spaceship\.com|bodis\.com|above\.com|parkingcrew\.net|brandbucket\.com|squadhelp\.com|efty\.com|undeveloped\.com|porkbun\.com)$/i;
 const SUBDOMAIN = /^(www|careers|career|jobs|job|work|join|apply|team|about|en|us|go|hire|talent)\./i;
@@ -55,6 +55,13 @@ export function looksLikeCompany(host: string, company: string): boolean {
 // Page data often holds HTML as text (\" or &quot; for quotes, \u003c for <). This turns it back, so links in it can be read.
 const plainMarkup = (html: string) => html.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
   .replace(/\\(["/])/g, "$1").replace(/&quot;|&#34;/g, '"').replace(/&amp;/g, "&");
+
+// Is this address a system's or website host's, and so not the company's? "acme.applytojob.com" is Acme's page on JazzHR;
+// only the system's own company (Rippling at rippling.com) has its website there.
+export function nobodysSite(host: string, company: string): boolean {
+  if (!isAtsHost(host) && !isHostingSite(host)) return false;
+  return siteHost(host).split(".").length > 2 || !looksLikeCompany(host, company);
+}
 
 // The company's website named on its job board page, from the shapes the boards use.
 export function websiteFromBoardPage(page: string, company: string): string | null {

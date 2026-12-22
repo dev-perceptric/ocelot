@@ -6,7 +6,7 @@ import { createAdmin } from "@/lib/supabase/server";
 import { isClassic, linksToBoard, type Provider } from "./boards";
 import { boardHome } from "./readers";
 import {
-  forSale, guessLabels, iconsFromHome, imageKind, isAtsHost, isHostingSite, LOGO_TYPES, logosFromBoardPage, looksLikeCompany, pngFromIco,
+  forSale, guessLabels, iconsFromHome, imageKind, isAtsHost, LOGO_TYPES, logosFromBoardPage, looksLikeCompany, nobodysSite, pngFromIco,
   privateAddress, safeUrl, siteFits, siteFromLinks, siteFromText, siteHost, siteInName, websiteFromBoardPage,
 } from "./site";
 
@@ -133,7 +133,7 @@ async function homePage(site: string, company: string, fetchImpl: typeof fetch, 
   const page = await get(site, MAX_PAGE, fetchImpl, true, blocked);
   if (!page || !page.type.includes("html")) return null;
   const html = text(page.body);
-  if (((isAtsHost(page.url.hostname) || isHostingSite(page.url.hostname)) && !looksLikeCompany(page.url.hostname, company)) || forSale(html, new URL(site).hostname)) return "parked" as const;
+  if (nobodysSite(page.url.hostname, company) || forSale(html, new URL(site).hostname)) return "parked" as const;
   if (needTitle) {
     const title = slugify(html.match(/<title[^>]*>([^<]{1,300})/i)?.[1] ?? "").replace(/-/g, "");
     const names = guessLabels(company).slice(0, 2).map((l) => l.replace(/-/g, "")).filter((n) => n.length >= 4);

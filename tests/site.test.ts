@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { forSale, iconsFromHome, imageKind, isAtsHost, isHostingSite, looksLikeCompany, privateAddress, safeUrl, siteFits, siteFromLinks, siteFromText, siteHost, websiteFromBoardPage } from "../src/lib/ats/site.ts";
+import { forSale, iconsFromHome, imageKind, isAtsHost, isHostingSite, looksLikeCompany, nobodysSite, privateAddress, safeUrl, siteFits, siteFromLinks, siteFromText, siteHost, websiteFromBoardPage } from "../src/lib/ats/site.ts";
 
 test("only public https addresses are fetched", () => {
   assert.ok(safeUrl("https://stripe.com/x"));
@@ -105,6 +105,13 @@ test("every job board system is known as one, so its address is never taken for 
   }
   for (const h of ["ats.rippling.com", "www.jobvite.com", "acme.jobs.personio.com", "dashboard.careerpuck.com", "app.jazz.co", "acme.bamboohr.com", "www.greenhouse.com"]) assert.ok(isAtsHost(h), h);
   assert.deepEqual(siteFromLinks(["https://ats.rippling.com/acme/jobs/1", "https://careers.acme.com/1"]), ["https://acme.com"]);
+});
+
+test("a company's page on a job board system isn't its website, but the system's own site is its own", () => {
+  assert.ok(nobodysSite("delawareparkcasinoracing.applytojob.com", "Delaware Park Casino & Racing"));
+  assert.ok(nobodysSite("acme.netlify.app", "Acme") && nobodysSite("ats.rippling.com", "Rippling Pets"));
+  assert.ok(!nobodysSite("www.rippling.com", "Rippling") && !nobodysSite("acme.com", "Acme"));
+  assert.ok(isAtsHost("ifs.oktopost.com"), "a tool for sharing job links");
 });
 
 test("the company's website is read from links inside page data too", () => {
