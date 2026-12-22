@@ -38,3 +38,12 @@ test("the slider's list matches what the API really allows", () => {
   assert.match(read("supabase/migrations/069_data_api.sql"), /v_paid or u\.calls < 500/);
   assert.match(read("supabase/migrations/068_data_accounts.sql"), /revoked_at is null\) >= 5/);
 });
+
+test("the example on the home page uses a real call and fields the API sends", () => {
+  const example = read("src/components/home/Example.tsx").split("export function InYourProduct")[1];
+  const fields = [...example.matchAll(/&quot;([a-z_]+)&quot;<\/span>:/g)].map((m) => m[1]);
+  const sent = read("src/lib/dataApi/shape.ts").split("export const toJob")[1];
+  assert.equal(fields.length, 4);
+  for (const f of fields) assert.match(sent, new RegExp(`\\b${f}:`), `the API sends ${f}`);
+  assert.ok(example.includes("POST /v1/jobs/search") && !example.includes("Planned API"));
+});

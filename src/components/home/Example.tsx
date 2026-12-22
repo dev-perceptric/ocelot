@@ -74,24 +74,24 @@ export function PostSignals() {
   );
 }
 
-// How the same post could show up inside someone else's product. The API doesn't send tools or topics yet, and the page says so.
+// How the same post could show up inside someone else's product. The call and the field names are the API's own (tests/pricing.test.ts).
 export function InYourProduct({ logo }: { logo: string | null }) {
   return (
     <div className="bx em">
       <div className="l">
-        <div className="hd"><code>GET /api/v1/jobs</code><span className="g">Planned API</span></div>
+        <div className="hd"><code>POST /v1/jobs/search</code><span className="g">Ocelot API</span></div>
         <div className="rw k1"><code><span className="k">&quot;title&quot;</span>: &quot;Senior Demand Gen…&quot;</code></div>
-        <div className="rw k2"><code><span className="k">&quot;tools&quot;</span>: [&quot;HubSpot&quot;, &quot;Salesforce&quot;]</code></div>
-        <div className="rw k4"><code><span className="k">&quot;salary&quot;</span>: [140000, 165000]</code></div>
-        <div className="rw k3"><code><span className="k">&quot;topics&quot;</span>: [&quot;Demand generation&quot;]</code></div>
+        <div className="rw k2"><code><span className="k">&quot;workplace&quot;</span>: &quot;remote&quot;</code></div>
+        <div className="rw k4"><code><span className="k">&quot;pay&quot;</span>: {"{"} &quot;min&quot;: 140000, … {"}"}</code></div>
+        <div className="rw k3"><code><span className="k">&quot;posted_at&quot;</span>: &quot;2026-08-29&quot;</code></div>
       </div>
       <div className="ln" aria-hidden><i className="k1" /><i className="k2" /><i className="k4" /><i className="k3" /></div>
       <div className="r">
         <div className="hd"><b><Logo name="DataGrail" src={logo} />DataGrail</b><span className="g">Your product</span></div>
         <div className="rw k1"><span>Hiring</span><b className="k">Senior Demand Gen Manager</b></div>
-        <div className="rw k2"><span>Uses</span><span className="g"><Name>HubSpot</Name></span><span className="g"><Name>Salesforce</Name></span></div>
+        <div className="rw k2"><span>Where</span><b className="k">Remote</b></div>
         <div className="rw k4"><span>Salary</span><b className="k">$140k to $165k</b></div>
-        <div className="rw k3"><span>Working on</span><b className="k">Demand generation</b></div>
+        <div className="rw k3"><span>Posted</span><b className="k">August 29, 2026</b></div>
       </div>
     </div>
   );

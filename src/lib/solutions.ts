@@ -76,7 +76,7 @@ export const SOLUTIONS: Solution[] = [
     title: ["Put live hiring data", "inside your product"], about: "Show live jobs inside your own software with the Ocelot API, which is open to a few testers. Tools and buying signals are planned.",
     lede: "Your customers want to know what other companies are doing. Our API lets your software ask Ocelot for live jobs and show them as part of your app. A few testers are using it now, and we plan to add tools and topics later.",
     photo: "engineering", alt: "A woman writing code at a desk with two screens", panel: "api",
-    panelTitle: "From a job post to your screen", panelText: "This is how a real post from DataGrail could look inside another product. The API gives you the job today, while tools and topics are still planned, so the details may change.",
+    panelTitle: "From a job post to your screen", panelText: "This is how a real post from DataGrail could look inside another product. The code uses the API's own field names, so you can see what your software would work with. Tools and topics are planned for later.",
     steps: [
       ["Tell us what you're building", "The more we know about your product, the better we can shape the API around it."],
       ["Try the data on this site", "The lookups here show the kind of data the API would return, so you can check the quality before you write any code."],
