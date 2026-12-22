@@ -14,3 +14,12 @@
   interval: 60s
   conditions:
     - "[STATUS] < 500"
+# Without a key the API answers 401, which shows that it runs and that its key check works.
+- name: api
+  group: ocelot
+  url: https://api.joinocelot.com/v1/credits
+  interval: 60s
+  conditions:
+    - "[STATUS] == 401"
+    - "[RESPONSE_TIME] < 3000"
+    - "[CERTIFICATE_EXPIRATION] > 168h"

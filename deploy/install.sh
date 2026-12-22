@@ -158,28 +158,12 @@ else
 fi
 
 say "6. autodeploy"
-# autodeploy's project list sits in its compose file as a base64 script: decode it, add Ocelot's projects, encode it.
-AD=$D/autodeploy/docker-compose.yml
-old=$(grep -oE 'echo [A-Za-z0-9+/=]{100,}' "$AD" 2>/dev/null | head -1 | cut -d' ' -f2 || true)
-if [ -z "$old" ]; then
-  warn "Couldn't read the project list in $AD. Add 'ocelot-web ocelot-jobs ocelot-worker' to it by hand."
+# autodeploy (ops/ovh-autodeploy.sh in the blazed-kitty repo) looks through /docker itself, and updates every folder whose
+# compose file uses one of our ghcr.io images. So there's no list to add Ocelot to.
+if docker ps --format '{{.Names}}' | grep -qx autodeploy; then
+  echo "autodeploy is running, and it finds Ocelot's folders by itself."
 else
-  script=$(echo "$old" | base64 -d)
-  list=$(grep -m1 -E '^\s*for p in ' <<<"$script")
-  newlist=$list
-  for p in ocelot-web ocelot-jobs ocelot-worker; do
-    grep -qw -- "$p" <<<"$newlist" || newlist=$(sed "s/; do\$/ $p; do/" <<<"$newlist")
-  done
-  if [ "$newlist" = "$list" ]; then
-    echo "Ocelot is already on the autodeploy list."
-  else
-    cp "$AD" "$AD.bak-ocelot"
-    new=$(awk -v a="$list" -v b="$newlist" '$0 == a { print b; next } { print }' <<<"$script" | base64 -w0)
-    sed -i "s|$old|$new|" "$AD"
-    echo "$new" | base64 -d | grep -m1 'for p in'
-    (cd "$D/autodeploy" && docker compose up -d) >/dev/null 2>&1 && echo "Added and restarted autodeploy (backup: $AD.bak-ocelot)." \
-      || warn "Added; restart autodeploy by hand: cd $D/autodeploy && docker compose up -d"
-  fi
+  warn "autodeploy isn't running, so Ocelot won't get updates. deploy/README.md says how to start it."
 fi
 
 say "Done on the server."

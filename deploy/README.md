@@ -42,7 +42,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/dev-perceptric/ocelot/main/d
 It checks memory and the shared Supabase files, copies these folders to `/docker`, makes fresh secrets for
 `sb-ocelot` (matching `sb-arrowsterr`'s key format), asks for the Resend key, starts the stack, waits for Storage,
 starts `db.joinocelot.com`, the migrate runner (and waits for every migration), the backup, and the jobs copy, web app
-and worker once their images are on ghcr.io, and adds `ocelot-web ocelot-jobs ocelot-worker` to the autodeploy list. It keeps every
+and worker once their images are on ghcr.io, and checks that autodeploy is running. It keeps every
 `.env` that already exists, so it is safe to run again. At the end it prints the public anon key for GitHub.
 
 ### The jobs API
@@ -54,7 +54,7 @@ On the server as root, once `api.joinocelot.com` points at it:
 bash <(curl -fsSL https://raw.githubusercontent.com/dev-perceptric/ocelot/main/deploy/add-api.sh)
 ```
 
-It starts the container, checks it, and adds it to autodeploy. To take it down: `cd /docker/ocelot-api && docker compose down`.
+It starts the container and checks it. autodeploy finds the folder by itself. To take it down: `cd /docker/ocelot-api && docker compose down`.
 
 ## 6. Move the data from Supabase Cloud (once)
 
@@ -124,10 +124,15 @@ To turn it off, remove the key and run `docker compose up -d` again. Saved resul
 
 ## Undo
 
-`docker compose down` in each folder (add `-v` on `sb-ocelot` only to delete the database too), take
-`ocelot-web ocelot-jobs ocelot-worker` off the autodeploy list (the install left a `.bak-ocelot` copy of
-`/docker/autodeploy/docker-compose.yml`), and point
-DNS elsewhere.
+`docker compose down` in each folder (add `-v` on `sb-ocelot` only to delete the database too), and point
+DNS elsewhere. autodeploy leaves stopped apps alone.
+
+## How updates reach the server
+
+autodeploy (`/docker/autodeploy`, written by `ops/ovh-autodeploy.sh` in the blazed-kitty repo) looks through `/docker` and
+`/opt` every 5 minutes, and updates each running app whose compose file uses a `ghcr.io/dev-perceptric` image. A new folder
+is covered as soon as it runs, so there's no list to keep. An empty file named `.no-autodeploy` leaves a folder out.
+If it isn't running, start it with `cd /docker/autodeploy && docker compose up -d`. Its log is `docker logs autodeploy`.
 
 ## Server size
 

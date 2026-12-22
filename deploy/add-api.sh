@@ -3,7 +3,7 @@
 #
 #   bash <(curl -fsSL https://raw.githubusercontent.com/dev-perceptric/ocelot/main/deploy/add-api.sh)
 #
-# It touches only /docker/ocelot-api and autodeploy's list, and it's safe to run again. To undo it:
+# It touches only /docker/ocelot-api, and it's safe to run again. To undo it:
 #   cd /docker/ocelot-api && docker compose down
 set -euo pipefail
 D=${D:-/docker}
@@ -39,21 +39,12 @@ done
 echo "The API is running and asks for a key."
 
 say "3. Automatic updates"
-# The same way deploy/install.sh does it: the project list sits in autodeploy's compose file as a base64 script.
-AD=$D/autodeploy/docker-compose.yml
-old=$(grep -oE 'echo [A-Za-z0-9+/=]{100,}' "$AD" 2>/dev/null | head -1 | cut -d' ' -f2 || true)
-script=$(echo "$old" | base64 -d 2>/dev/null || true)
-list=$(grep -m1 -E '^\s*for p in .*; do$' <<<"$script" || true)
-if [ -z "$list" ]; then
-  echo "Couldn't read the project list in $AD. Add ocelot-api to it by hand, or the API won't get updates."
-elif grep -qw -- ocelot-api <<<"$list"; then
-  echo "Already on the list."
+# autodeploy (ops/ovh-autodeploy.sh in the blazed-kitty repo) looks through /docker itself, and updates every folder whose
+# compose file uses one of our ghcr.io images. So there's no list to add the API to.
+if docker ps --format '{{.Names}}' | grep -qx autodeploy; then
+  echo "autodeploy is running, and it finds $A by itself."
 else
-  cp "$AD" "$AD.bak-ocelot-api"
-  new=$(awk -v a="$list" -v b="${list%; do} ocelot-api; do" '$0 == a { print b; next } { print }' <<<"$script" | base64 -w0)
-  sed -i "s|$old|$new|" "$AD"
-  echo "$new" | base64 -d | grep -m1 'for p in'
-  (cd "$D/autodeploy" && docker compose up -d) >/dev/null 2>&1 && echo "Added. The old file is $AD.bak-ocelot-api" || echo "Added. Restart it by hand: cd $D/autodeploy && docker compose up -d"
+  echo "autodeploy isn't running, so the API won't get updates. deploy/README.md says how to start it."
 fi
 
 say "4. From the internet"
