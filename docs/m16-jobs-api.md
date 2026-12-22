@@ -2,7 +2,7 @@
 
 Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
 
-**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is built. The API itself doesn't answer calls yet.**
+**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is built.**
 
 ## Who it's for
 
@@ -33,8 +33,8 @@ The second way can grow into the third later without customers noticing, because
 |---|---|---:|
 | `POST /v1/jobs/search` | Full jobs, newest first, up to 100 at a time | 1 per job |
 | `POST /v1/jobs/count` | How many jobs a search finds, so people know the cost first | Free |
-| `GET /v1/jobs/{id}` | One job | 1 |
-| `POST /v1/jobs/status` | Open or closed, with the closing date, for up to 1,000 jobs the customer already has | Free |
+| `GET /v1/jobs/{id}` | One job, open or closed | 1 |
+| `POST /v1/jobs/status` | Open, closed (with the date) or removed, for up to 1,000 jobs the customer already has | Free |
 | `GET /v1/companies?q=` | Find a company and its id | Free |
 | `GET /v1/lists` | The words filters accept: countries, job areas, roles | Free |
 | `GET /v1/credits` | Credits left, when they end, and use by day | Free |
@@ -51,10 +51,10 @@ Authorization: Bearer ocelot_live_...
 ```
 {
   "jobs": [{
-    "id": "...", "title": "Salesforce Administrator", "status": "open",
+    "id": "...", "title": "Salesforce Administrator", "status": "open", "url": "https://...",
     "posted_at": "2026-12-14", "first_seen_at": "2026-12-16T09:12:00Z", "closed_at": null,
     "company": { "id": "...", "name": "...", "website": "...", "industry": null },
-    "workplace": "hybrid", "places": ["..."], "countries": ["CA"],
+    "workplace": "hybrid", "places": ["Toronto"], "regions": ["CA-ON"], "countries": ["CA"],
     "area": "sales", "role": null, "level": "mid", "type": "full_time",
     "pay": { "min": 80000, "max": 95000, "currency": "CAD", "period": "year" },
     "description": "...", "apply_url": "https://..."
@@ -65,7 +65,8 @@ Authorization: Bearer ocelot_live_...
 
 - Filters are the ones job search has: words, company, countries, city, region, workplace, area, role, level, type, pay and dates.
 - `next` starts the following page exactly where the last one ended, so new jobs coming in don't cause repeats or gaps.
-- A daily pull is one search with `first_seen_after`.
+- A daily pull is one search with `first_seen_after`, going back two days. A board's jobs are dated from when its reading started and show up some minutes later, so asking only for "newer than my last job" would miss some. The overlap is free.
+- Search and count cover open jobs. A filter Ocelot doesn't know is an error, because ignoring a typo would send, and charge for, the wrong jobs.
 - Mistakes get a plain sentence and a fixed code, for example `not_enough_credits: This page has 25 new jobs and you have 13 credits. Ask for 13 or fewer, or add credits.`
 
 ## Credits
@@ -136,6 +137,28 @@ About part 2 (`supabase/migrations/068_data_accounts.sql`):
 - Admin → Jobs API lists the accounts, with a button to give credits and one to suspend.
 - Deleting a login deletes its data account, with any credits left. Part 4 has to say so before someone with bought credits does that.
 - `tests/db/race.sh` holds one call open while a second one arrives, to prove the same credit can't be spent twice.
+
+About part 3 (`supabase/migrations/069_data_api.sql`, `src/lib/dataApi/`, `src/app/v1/`):
+- The container is `ocelot-api` (`deploy/ocelot-api/`). `deploy/add-api.sh` sets it up with one command, and gives it only the three database settings. Every other copy of the app answers `/v1` with a 404.
+- Admin → Jobs API invites people by email, turns job text on or off for everyone, and shows calls per account. Invited people can make an account while `data_open` is off. Taking an invite back doesn't close an account.
+- Testers read `/data/account/start`, a short guide. `tests/e2e/api.cjs` runs every example and filter in it.
+- Search is `api_search`: the website's own search, newest first, with companies' own posts and left-out companies never found. `api_count` is written from the same text, so the two can't disagree.
+- The jobs are read first and paid for last, so a hiccup in between costs nobody a credit.
+- "Paid" for the speed limits means bought credits that haven't ended. Credits Ocelot gives don't lift the limit of 500 calls a day.
+- At most 3 searches run at the same moment for all customers together, and 12 more wait their turn, because the website uses the same database.
+- `removed` in a status answer means the company asked to be left out, was suspended, or the job is gone.
+- The filter for phone numbers was tried on 600 real posts: it found the numbers and left pay, dates and links alone. A number written in an unusual way can still slip through.
+
+Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a page, without the time to send them):
+
+| Search | Time |
+|---|---:|
+| No words, or a page deep in the list | under 0.01 s |
+| A country, an area, or posted since yesterday | 0.01 to 0.03 s |
+| A tool ("salesforce") | 0.09 s |
+| A word in most jobs ("experience") | 0.48 s |
+| Counting: a country, a tool, a word in most jobs | 0.24 s, 0.07 s, 0.44 s |
+| The website's first page while 3 of the slowest API searches run non-stop | 0.15 s (0.04 s when quiet) |
 
 ## Tests
 

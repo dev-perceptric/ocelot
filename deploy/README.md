@@ -45,6 +45,17 @@ starts `db.joinocelot.com`, the migrate runner (and waits for every migration), 
 and worker once their images are on ghcr.io, and adds `ocelot-web ocelot-jobs ocelot-worker` to the autodeploy list. It keeps every
 `.env` that already exists, so it is safe to run again. At the end it prints the public anon key for GitHub.
 
+### The jobs API
+
+`api.joinocelot.com` runs in `/docker/ocelot-api`: the website's image, answering only `/v1` (`docs/m16-jobs-api.md`).
+On the server as root, once `api.joinocelot.com` points at it:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/dev-perceptric/ocelot/main/deploy/add-api.sh)
+```
+
+It starts the container, checks it, and adds it to autodeploy. To take it down: `cd /docker/ocelot-api && docker compose down`.
+
 ## 6. Move the data from Supabase Cloud (once)
 
 1. Restore the paused project: https://supabase.com/dashboard/project/tqvtkdftgzlteayzbqvj → **Restore**.

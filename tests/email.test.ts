@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { EMAIL_COLORS } from "../src/lib/email/colors.ts";
 import { esc, layout, optionalFooter } from "../src/lib/email/layout.ts";
-import { applicationSent, newApplicant, stageUpdate, STAGE_EMAIL, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered } from "../src/lib/email/templates.ts";
+import { applicationSent, newApplicant, stageUpdate, STAGE_EMAIL, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered, dataInvite } from "../src/lib/email/templates.ts";
 import { oneClickUrl, sign, signingKey, unsubscribeUrl, verify } from "../src/lib/email/unsubscribe.ts";
 
 test("email colors match the brand tokens", () => {
@@ -21,6 +21,7 @@ test("templates fill every value and escape what people typed", () => {
   assert.match(e.text, /Accept invite: https:\/\/joinocelot.com\/invite\/abc/);
   for (const m of [
     e,
+    dataInvite({ url: "https://joinocelot.com/data/account" }),
     inviteAccepted({ company: "Acme", member: "Ben", teamUrl: "https://joinocelot.com/employer/team" }),
     agencyInvite({ agency: "Hire Co", inviter: "Ana", role: "recruiter", url: "https://joinocelot.com/invite/abc", expiresDays: 7 }),
     agencyJoined({ agency: "Hire Co", member: "Ben", teamUrl: "https://joinocelot.com/employer/agency/team" }),

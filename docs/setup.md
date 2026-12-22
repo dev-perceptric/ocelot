@@ -82,10 +82,13 @@ npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,rea
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable> NEXT_PUBLIC_SITE_URL=http://localhost:3100 npm run build
 cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/
 (cd .next/standalone && PORT=3100 HOSTNAME=localhost SUPABASE_SERVICE_ROLE_KEY=<secret> STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local STRIPE_API_URL=http://127.0.0.1:4243 ATS_TEST_URL=http://127.0.0.1:4244 node server.js) &
+# The jobs API: the same build, answering only /v1 (tests/e2e/api.cjs and data.cjs).
+(cd .next/standalone && PORT=3101 HOSTNAME=localhost API_ONLY=1 CRON_DISABLED=1 SUPABASE_SERVICE_ROLE_KEY=<secret> node server.js) &
 node tests/e2e/team.cjs
 node tests/e2e/agency.cjs
 node tests/e2e/admin.cjs
 node tests/e2e/data.cjs
+node tests/e2e/api.cjs
 node tests/e2e/agency-admin.cjs
 node tests/e2e/auth.cjs
 node tests/e2e/jobs.cjs

@@ -36,6 +36,24 @@ export function inviteAccepted(o: { company: string; member: string; teamUrl: st
   };
 }
 
+// To someone an admin invited to try the jobs API before it opens (docs/m16-jobs-api.md).
+export function dataInvite(o: { url: string }): Email {
+  return {
+    subject: "You're invited to try the Ocelot jobs API",
+    pref: null,
+    ...layout({
+      title: "Try the Ocelot jobs API",
+      preview: "Live jobs from company career pages, in your own app.",
+      blocks: [
+        { p: "You're one of the first people to try it. The API lets your own app or spreadsheet ask Ocelot for live jobs, read from companies' career pages." },
+        { p: "Log in with this email address and name your account. You'll get 250 free credits every month, and one credit is one job. A short guide shows you how to get your first jobs." },
+        { button: { label: "Set up your account", url: o.url } },
+        { small: "Got a question, or something isn't working? Reply to this email. What you tell us now helps shape it for everyone." },
+      ],
+    }),
+  };
+}
+
 const AGENCY_ROLE: Record<string, string> = { owner: "an owner", admin: "an admin", recruiter: "a recruiter" };
 
 export function agencyInvite(o: { agency: string; inviter: string; role: string; url: string; expiresDays: number }): Email {

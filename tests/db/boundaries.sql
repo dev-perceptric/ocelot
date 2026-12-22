@@ -1936,6 +1936,96 @@ reset role;
 select pg_temp.fails(format($$select * from api_take(%L, (select array_agg(gen_random_uuid()) from generate_series(1, 1001)))$$, :'eli'), 'at most 1,000 jobs in one go');
 delete from auth.users where id = '00000000-0000-0000-0000-000000000071';
 select pg_temp.expect(not exists (select 1 from data_accounts where id = :'dana') and not exists (select 1 from data_taken where account_id = :'dana'), 'deleting a login deletes its data account');
+-- ---------- The jobs API, part 3: invited testers, limits, search and status (069_data_api.sql) ----------
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-000000000081', 'gus@data.test', now()),
+  ('00000000-0000-0000-0000-000000000082', 'hal@data.test', null);
+insert into data_invites (email) values ('gus@data.test'), ('hal@data.test');
+update app_settings set data_open = false;
+select pg_temp.act('00000000-0000-0000-0000-000000000082');
+select pg_temp.expect(not can_create_data_account(), 'an invited person has to confirm their email first');
+select pg_temp.act('00000000-0000-0000-0000-000000000072');
+select pg_temp.expect(not can_create_data_account(), 'someone who wasn''t invited has to wait');
+select pg_temp.fails($$select * from data_invites$$, 'who was invited stays on the server');
+select pg_temp.fails($$insert into data_invites (email) values ('eli@data.test')$$, 'nobody invites themselves');
+select pg_temp.fails($$select * from api_call(repeat('a', 64))$$, 'signed-in people can''t reach the API''s functions: calls');
+select pg_temp.fails($$select * from api_search()$$, 'search');
+select pg_temp.fails($$select api_count()$$, 'count');
+select pg_temp.fails(format($$select * from api_status(%L, '{}')$$, :'eli'), 'status');
+select pg_temp.fails($$select * from api_companies('data')$$, 'companies');
+select pg_temp.act('00000000-0000-0000-0000-000000000081');
+select pg_temp.expect(can_create_data_account(), 'an invited person can start before the API opens');
+select create_data_account('Gus Data') as gus \gset
+select create_data_key('Gus key') as gus_key \gset
+reset role;
+select encode(sha256(convert_to(:'gus_key', 'UTF8')), 'hex') as gus_hash \gset
+
+-- Calls: 500 a day until someone buys credits.
+select pg_temp.expect((select account_id = :'gus' and allowed and not paid and not suspended and calls = 1 and texts from api_call(:'gus_hash')), 'a call counts towards the day');
+select pg_temp.expect(not exists (select 1 from api_call(repeat('b', 64))), 'an unknown key gets nothing');
+update data_usage set calls = 499 where account_id = :'gus';
+select pg_temp.expect((select allowed and calls = 500 from api_call(:'gus_hash')), 'the 500th call of the day is answered');
+select pg_temp.expect((select not allowed and calls = 500 from api_call(:'gus_hash')), 'the next one isn''t');
+select grant_data_credits(:'gus', 100, 1, null);
+select pg_temp.expect((select not allowed from api_call(:'gus_hash')), 'given credits don''t lift the limit');
+insert into data_credits (account_id, kind, amount, expires_at) values (:'gus', 'bought', 1, now() + interval '1 year');
+select pg_temp.expect((select allowed and paid and calls = 501 from api_call(:'gus_hash')), 'bought ones do');
+update app_settings set data_texts = false;
+select pg_temp.expect((select not texts from api_call(:'gus_hash')), 'job text can be left out for everyone');
+update app_settings set data_texts = true;
+update data_accounts set suspended_at = now(), suspended_reason = 'x' where id = :'gus';
+select pg_temp.expect((select suspended and not allowed from api_call(:'gus_hash')), 'a suspended account is told so');
+update data_accounts set suspended_at = null, suspended_reason = null where id = :'gus';
+
+-- Search: newest first, every job once, only what's sold. Many jobs share a moment, as they do when a board is read.
+update jobs set published_at = timestamptz '2026-12-20 10:00:00.123456+00' - make_interval(hours => (substring(slug from 6)::int) / 40), posted_at = date '2026-12-01' + (substring(slug from 6)::int) % 10
+  where slug ~ '^data-[0-9]+$';
+create or replace function pg_temp.pages(p_size int, p_words text) returns uuid[] language plpgsql as $$
+declare got uuid[] := '{}'; r record; n int; at timestamptz; last uuid;
+begin
+  loop
+    n := 0;
+    for r in select * from api_search(p_words => p_words, p_company => (select id from orgs where slug = 'data-co'), p_limit => p_size, p_at => at, p_id => last) loop
+      got := got || r.id; at := r.first_seen; last := r.id; n := n + 1;
+    end loop;
+    exit when n < p_size;
+  end loop;
+  return got;
+end $$;
+select pg_temp.expect(pg_temp.pages(7, null) = (select array_agg(id order by published_at desc, id desc) from jobs where slug ~ '^data-[0-9]+$'), 'paging gives every job once, newest first');
+select pg_temp.expect(pg_temp.pages(33, 'data job') = pg_temp.pages(7, null), 'the same with words');
+select pg_temp.expect(not exists (select 1 from api_search(p_words => 'Hidden job', p_limit => 100)) and api_count(p_words => 'Hidden job') = 0, 'companies left out are never found');
+select pg_temp.expect(not exists (select 1 from api_search(p_words => 'Own post', p_limit => 100)) and api_count(p_words => 'Own post') = 0, 'or companies'' own posts');
+select pg_temp.expect(api_count(p_words => 'data job') = 300, 'the count is what search gives');
+select pg_temp.expect(api_count(p_words => 'data job', p_posted_after => '2026-12-10') = 30 and (select count(*) from api_search(p_words => 'data job', p_posted_after => '2026-12-10', p_limit => 100)) = 30, 'posted after a day');
+select pg_temp.expect(api_count(p_words => 'data job', p_seen_after => '2026-12-20 07:00:00+00') = 159, 'first seen after a time');
+select pg_temp.expect(api_count(p_words => 'data job', p_seen_before => '2026-12-20 04:00:00+00') = 21, 'first seen before a time');
+select pg_temp.expect(api_count(p_company => gen_random_uuid()) = 0, 'a company that doesn''t exist has no jobs, not all of them');
+update orgs set suspended_at = now() where id = :'dco';
+select pg_temp.expect(api_count(p_words => 'data job') = 0, 'a suspended company''s jobs are never sold');
+update orgs set suspended_at = null where id = :'dco';
+
+-- Status: only for jobs the account had, and 'removed' when they shouldn't be shown any more.
+select id as taken from jobs where slug = 'data-1' \gset
+select id as closed from jobs where slug = 'data-2' \gset
+select id as gone from jobs where slug = 'data-3' \gset
+select id as other from jobs where slug = 'data-4' \gset
+select ok from api_take(:'gus', array[:'taken', :'closed', :'gone']::uuid[]);
+select ok from api_take(:'eli', array[:'other']::uuid[]);
+update jobs set status = 'closed', closed_at = now() where id = :'closed';
+delete from jobs where id = :'gone';
+select pg_temp.expect((select array_agg(status order by status) from api_status(:'gus', array[:'taken', :'closed', :'gone', :'other']::uuid[])) = array['closed', 'open', 'removed'], 'status covers the account''s own jobs');
+select pg_temp.expect((select closed_at is not null from api_status(:'gus', array[:'closed']::uuid[])), 'with the closing date');
+insert into data_hidden_orgs (org_id, note) values (:'dco', 'Asked');
+select pg_temp.expect((select status = 'removed' and closed_at is null from api_status(:'gus', array[:'closed']::uuid[])), 'jobs of a company that asked to be left out come down');
+select pg_temp.expect(not exists (select 1 from api_companies('data co')), 'and it isn''t in the company list');
+delete from data_hidden_orgs where org_id = :'dco';
+select pg_temp.expect((select id = :'dco' and open_jobs = 298 from api_companies('data')), 'companies are found by name, with their open jobs');
+select pg_temp.expect(not exists (select 1 from api_companies('%')), 'a % is just a character');
+delete from auth.users where id in ('00000000-0000-0000-0000-000000000081', '00000000-0000-0000-0000-000000000082');
+delete from data_taken where account_id = :'eli'; delete from data_usage where account_id = :'eli'; delete from data_credits where account_id = :'eli';
+insert into jobs (org_id, slug, title, description, status, source, external_id, apply_method, apply_url, published_at)
+  values (:'dco', 'data-3', 'Data job 3', 'x', 'published', 'ats', 'd3', 'external', 'https://example.com/3', now());
 -- Eli's account and these jobs stay for tests/db/race.sh.
 
 select set_payments(false);

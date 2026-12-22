@@ -1,11 +1,12 @@
 // Sample data for each email, for /admin/emails. Add a sample whenever a template is added.
 
 import type { Email } from "./layout.ts";
-import { applicationSent, newApplicant, stageUpdate, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, reportReceived, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered, interviewInvite, interviewPicked } from "./templates.ts";
+import { applicationSent, newApplicant, stageUpdate, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, reportReceived, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered, interviewInvite, interviewPicked, dataInvite } from "./templates.ts";
 
 export function samples(siteUrl: string): { kind: string; name: string; email: Email }[] {
   return [
     { kind: "team_invite", name: "Team invite", email: teamInvite({ company: "Example Co", inviter: "Ana Tran", role: "admin", url: `${siteUrl}/invite/sample`, expiresDays: 7 }) },
+    { kind: "data_invite", name: "Invite to try the jobs API", email: dataInvite({ url: `${siteUrl}/data/account` }) },
     { kind: "invite_accepted", name: "Invite accepted", email: inviteAccepted({ company: "Example Co", member: "Ben Le", teamUrl: `${siteUrl}/employer/team` }) },
     { kind: "agency_invite", name: "Agency invite", email: agencyInvite({ agency: "Example Agency", inviter: "Ana Tran", role: "recruiter", url: `${siteUrl}/invite/sample`, expiresDays: 7 }) },
     { kind: "agency_joined", name: "Agency invite accepted", email: agencyJoined({ agency: "Example Agency", member: "Ben Le", teamUrl: `${siteUrl}/employer/agency/team` }) },

@@ -57,6 +57,32 @@ export function LeaveOut({ id, name, hidden }: { id: string; name: string; hidde
   );
 }
 
+export function InviteToApi() {
+  return (
+    <Act label="Invite someone" okText="Invited. The email is on its way." run={async () => {
+      const email = await askText({ title: "Invite someone to try the API", label: "Email address they log in with", confirm: "Send invite" });
+      return email ? A.inviteToApi(email) : null;
+    }} />
+  );
+}
+
+export function Uninvite({ email }: { email: string }) {
+  return (
+    <Act label="Remove" okText="Invite removed" run={async () =>
+      (await askConfirm({ title: `Remove the invite for ${email}?`, body: "If they already made an account, it keeps working. You can suspend it in the list above.", confirm: "Remove invite", danger: true })) ? A.uninviteFromApi(email) : null} />
+  );
+}
+
+export function ApiTexts({ on }: { on: boolean }) {
+  return on ? (
+    <Act label="Stop sending job text" okText="Job text is left out" run={async () =>
+      (await askConfirm({ title: "Leave job descriptions out of the API?", body: "Every customer stops getting them right away. Titles, places, pay, dates and links stay.", confirm: "Leave text out", danger: true })) ? A.setApiTexts(false) : null} />
+  ) : (
+    <Act label="Send job text" okText="Job text is sent again" run={async () =>
+      (await askConfirm({ title: "Send job descriptions through the API again?", confirm: "Send job text" })) ? A.setApiTexts(true) : null} />
+  );
+}
+
 export function DataAccountActions({ id, name, suspended }: { id: string; name: string; suspended: boolean }) {
   return (
     <div className="flex flex-wrap justify-end gap-2">

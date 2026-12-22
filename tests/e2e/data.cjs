@@ -1,5 +1,5 @@
 // End-to-end on a real local Supabase: the jobs API's accounts, keys and credits. Vi is an admin, Dana buys data.
-// Run the same way as tests/e2e/team.cjs (see "End-to-end tests" in docs/setup.md). Pass a folder to keep screenshots.
+// Run the same way as tests/e2e/api.cjs, with the API on port 3101 (see "End-to-end tests" in docs/setup.md). Pass a folder to keep screenshots.
 const { chromium } = require("playwright");
 const { execSync } = require("child_process");
 const APP = "http://localhost:3100", MAIL = "http://127.0.0.1:54324";
@@ -65,7 +65,10 @@ const dialog = async (page, open, text, confirm) => {
   await a.goto(`${APP}/data/account`);
   ok(await a.getByRole("button", { name: "Create account" }).isVisible(), "closed: an admin can already make an account");
 
-  sql("update app_settings set data_open = true");
+  await a.goto(`${APP}/admin/data`);
+  await dialog(a, "Invite someone", ` ${dana.toUpperCase()} `, "Send invite");
+  await a.getByText(dana).first().waitFor();
+  ok(sql(`select count(*) from jobs_queue where payload->>'to' = '${dana}' and payload->>'kind' = 'data_invite'`) === "1", "an admin invites Dana, and the email is queued");
   await d.reload();
   await snap(d, "create");
   await d.fill("#name", "Dana Data");
@@ -87,6 +90,21 @@ const dialog = async (page, open, text, confirm) => {
   ok(!(await d.content()).includes(key), "and never the key again");
   ok(sql(`select count(*) from api_key_account(encode(sha256(convert_to('${key}', 'UTF8')), 'hex'))`) === "1", "the key works on the server");
   await snap(d, "account");
+  await d.getByRole("link", { name: "first steps", exact: true }).click();
+  await d.getByRole("heading", { name: "Get your first jobs" }).waitFor();
+  await d.getByRole("button", { name: "Copy: Count jobs" }).click();
+  await d.getByText("Copied", { exact: true }).waitFor();
+  const example = await d.evaluate(() => navigator.clipboard.readText());
+  ok(/^curl https:\/\/api\.joinocelot\.com\/v1\/jobs\/count \\\n/.test(example), "the guide's examples copy");
+  // The copied command, run for real against the local API.
+  const run = JSON.parse(execSync(example.replace("https://api.joinocelot.com", "http://localhost:3101").replace("YOUR_KEY", key) + " -s").toString());
+  ok(typeof run.count === "number", "and run as they are");
+  await snap(d, "guide");
+  await d.setViewportSize({ width: 390, height: 844 });
+  await snap(d, "guide-phone");
+  ok(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the guide fits a phone");
+  await d.setViewportSize({ width: 1280, height: 900 });
+  await d.goto(`${APP}/data/account`);
   await d.setViewportSize({ width: 390, height: 844 });
   await snap(d, "account-phone");
   ok(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing runs off a phone screen");
@@ -123,6 +141,17 @@ const dialog = async (page, open, text, confirm) => {
   await d.locator("dialog[open]").getByRole("button", { name: "Switch off key" }).click();
   await d.getByText("No keys yet.").waitFor();
   ok(sql(`select count(*) from api_key_account(encode(sha256(convert_to('${key}', 'UTF8')), 'hex'))`) === "0", "a key that's switched off stops working");
+
+  await a.goto(`${APP}/admin/data`);
+  await dialog(a, "Stop sending job text", null, "Leave text out");
+  await a.getByRole("button", { name: "Send job text" }).waitFor();
+  ok(sql("select data_texts from app_settings") === "f", "an admin can leave job text out");
+  await dialog(a, "Send job text", null, "Send job text");
+  await a.getByRole("button", { name: "Stop sending job text" }).waitFor();
+  await a.getByRole("listitem").filter({ hasText: dana }).getByRole("button", { name: "Remove" }).click();
+  await a.locator("dialog[open]").getByRole("button", { name: "Remove invite" }).click();
+  await a.getByRole("listitem").filter({ hasText: dana }).waitFor({ state: "detached" });
+  ok(true, "and take an invite back");
 
   const org = sql(`with o as (insert into orgs (name, slug) values ('Quiet Co', 'quiet-${stamp}') returning id) select id from o`).split("\n")[0];
   await a.goto(`${APP}/admin/companies/${org}`);

@@ -1,0 +1,36 @@
+# /docker/ocelot-api on the OVH server. The jobs API at api.joinocelot.com (docs/m16-jobs-api.md): the same image as the
+# website, which with API_ONLY=1 answers only /v1. In its own container, so a busy customer never slows the website down.
+# deploy/add-api.sh sets it up. Its .env has three values and no payment or email keys. autodeploy keeps it on :latest.
+# Keep it at one copy: the limits per second are counted in memory (src/lib/dataApi/limits.ts).
+name: ocelot-api
+
+services:
+  api:
+    image: ghcr.io/dev-perceptric/ocelot-web:latest
+    env_file:
+      - .env
+    environment:
+      API_ONLY: "1"
+      CRON_DISABLED: "1"
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 168h
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+      start_interval: 5s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ocelot-api.rule=Host(`api.joinocelot.com`) && PathPrefix(`/v1`)
+      - traefik.http.routers.ocelot-api.entrypoints=websecure
+      - traefik.http.routers.ocelot-api.tls=true
+      - traefik.http.routers.ocelot-api.tls.certresolver=letsencrypt
+      - traefik.http.services.ocelot-api.loadbalancer.server.port=3000
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ButtonLink, Empty, Tag } from "@/components/ui";
 import { currentUser } from "@/lib/supabase/server";
 import { CreateAccount, Keys, Rename } from "./AccountParts";
@@ -15,10 +16,8 @@ export default async function DataAccount() {
   if (error) throw error;
 
   if (!account) {
-    const [{ data: settings }, { data: admin }] = await Promise.all([
-      supabase.from("app_settings").select("data_open").single(), supabase.rpc("is_admin"),
-    ]);
-    if (!settings?.data_open && !admin) {
+    const { data: may } = await supabase.rpc("can_create_data_account");
+    if (!may) {
       return <Empty title="The jobs API isn't open yet" line="Leave your email and we'll write to you when it is." action={<ButtonLink href="/early-access">Ask for early access</ButtonLink>} />;
     }
     return (
@@ -50,7 +49,7 @@ export default async function DataAccount() {
         </div>
         <p className="mt-2 max-w-[640px] text-body text-muted">
           {account.suspended_at ? "This account is suspended, so its keys don't work. Write to hello@joinocelot.com and we'll sort it out together."
-            : "The API doesn't answer calls yet. You can make your keys now, and they'll work the day it opens."}
+            : <>Make a key below, then follow the <Link href="/data/account/start" className="underline">first steps</Link> to get your first jobs.</>}
         </p>
       </div>
 

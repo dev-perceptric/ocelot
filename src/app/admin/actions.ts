@@ -6,6 +6,9 @@ import { createAdmin } from "@/lib/supabase/server";
 import { refundPayment, stripeEnv } from "@/lib/stripe";
 import { PROVIDERS, feedUrl, isClassic, parseBoardLink } from "@/lib/ats/boards";
 import { syncSource } from "@/lib/ats/sync";
+import { queueEmail } from "@/lib/email/send";
+import { dataInvite } from "@/lib/email/templates";
+import { SITE_URL } from "@/lib/env";
 import { slugify } from "@/lib/jobs";
 import { COUNTRIES } from "@/lib/places";
 
@@ -317,6 +320,35 @@ export async function suspendDataAccount(accountId: string, reason: string | nul
     .update({ suspended_at: reason ? new Date().toISOString() : null, suspended_reason: reason?.trim() ?? null }).eq("id", accountId);
   if (error) return { ok: false, message: error.message };
   await audit(user.id, reason ? "data.suspend" : "data.unsuspend", { table: "data_accounts", id: accountId }, reason ? { reason: reason.trim() } : {});
+  return done(["/admin/data"]);
+}
+
+// Lets someone make an account before the API opens, and writes to them. Asking again sends the email again.
+export async function inviteToApi(typed: string): Promise<Result> {
+  const { user } = await requireAdmin();
+  const email = typed.trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: "That doesn't look like an email address." };
+  const { error } = await createAdmin().from("data_invites").upsert({ email, created_by: user.id }, { onConflict: "email" });
+  if (error) return { ok: false, message: error.message };
+  await queueEmail({ to: email, kind: "data_invite", email: dataInvite({ url: `${SITE_URL}/data/account` }) });
+  await audit(user.id, "data.invite", { table: "data_invites", id: email });
+  return done(["/admin/data"]);
+}
+
+export async function uninviteFromApi(email: string): Promise<Result> {
+  const { user } = await requireAdmin();
+  const { error } = await createAdmin().from("data_invites").delete().eq("email", email);
+  if (error) return { ok: false, message: error.message };
+  await audit(user.id, "data.uninvite", { table: "data_invites", id: email });
+  return done(["/admin/data"]);
+}
+
+// Whether the API sends job descriptions, for everyone at once.
+export async function setApiTexts(on: boolean): Promise<Result> {
+  const { user } = await requireAdmin();
+  const { error } = await createAdmin().from("app_settings").update({ data_texts: on }).eq("id", true);
+  if (error) return { ok: false, message: error.message };
+  await audit(user.id, on ? "data.texts_on" : "data.texts_off", { table: "app_settings", id: "true" });
   return done(["/admin/data"]);
 }
 
