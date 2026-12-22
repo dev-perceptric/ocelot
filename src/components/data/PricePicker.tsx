@@ -18,12 +18,17 @@ const STOPS = [
 const LAST = STOPS.length - 1;
 const TABS = [{ key: "api", name: "Jobs API", icon: CodeXml }, { key: "datasets", name: "Datasets", icon: Database }] as const;
 
-export function PricePicker() {
+// open: anyone can make an account. sales: packs can be bought. Until then, the buttons ask for early access.
+export function PricePicker({ open, sales }: { open: boolean; sales: boolean }) {
   const [tab, setTab] = useState(0);
   const [at, setAt] = useState(1);
   const tabs = useRef<HTMLDivElement>(null);
   const pack = at > 0 && at < LAST ? DATA_PACKS[at - 1] : null;
   const free = at === 0;
+  const go = !free && !pack ? { href: "/early-access?use=datasets", label: "Tell us your plan" }
+    : free && open ? { href: "/data/account", label: "Start for free" }
+      : pack && sales ? { href: `/data/account/credits?pack=${pack.credits}`, label: "Buy credits" }
+        : { href: "/early-access?use=api", label: "Get early access" };
 
   const move = (e: KeyboardEvent) => {
     const to = e.key === "ArrowRight" ? (tab + 1) % TABS.length : e.key === "ArrowLeft" ? (tab + TABS.length - 1) % TABS.length : null;
@@ -75,8 +80,8 @@ export function PricePicker() {
           <div className="pcp">
             <p className="v"><b>{free ? "$0" : pack ? dollars(pack.cents) : "Let's talk"}</b> {free ? "a month" : pack ? "one time" : null}</p>
             <div>
-              <Link href={free || pack ? "/early-access?use=api" : "/early-access?use=datasets"} className="b p">{free || pack ? "Get early access" : "Tell us your plan"}</Link>
-              <p>{pack ? <><b>Not on sale yet.</b> You&apos;ll pay once, and credits last {PACK_MONTHS} months.</> : free ? "Open to invited testers first. No card needed." : null}</p>
+              <Link href={go.href} className="b p">{go.label}</Link>
+              <p>{pack ? <>{sales ? null : <b>Not on sale yet. </b>}You&apos;ll pay once, and credits last {PACK_MONTHS} months.</> : free ? open ? "No card needed." : "Open to invited testers first. No card needed." : null}</p>
             </div>
           </div>
         </div>

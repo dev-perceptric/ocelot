@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState } from "react";
 import { keepValues } from "@/components/forms";
 import { Button, RadioCards } from "@/components/ui";
 import { PACKAGES, dollars } from "@/lib/packages";
@@ -22,18 +21,4 @@ export function BuyListing({ jobId, label, forAgency = false }: { jobId?: string
       <div><Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "Opening Stripe" : label}</Button></div>
     </form>
   );
-}
-
-// After Stripe sends people back, the webhook may take a few seconds. Check again until it lands.
-export function PaymentWait() {
-  const router = useRouter();
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (tries >= 20) return;
-    const t = setTimeout(() => { router.refresh(); setTries((n) => n + 1); }, 3000);
-    return () => clearTimeout(t);
-  }, [tries, router]);
-  return <p className="mt-4 border border-border bg-surface p-4 text-body rounded-[var(--radius-card)]" role="status">
-    {tries >= 20 ? "We haven't heard from Stripe yet. Reload this page in a minute." : "Payment received. Confirming with Stripe."}
-  </p>;
 }

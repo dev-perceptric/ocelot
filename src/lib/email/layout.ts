@@ -8,7 +8,7 @@ export type Email = {
   html: string;
   text: string;
   // Essential emails (invites, application updates) always send. Others need the person's choice to be on.
-  pref: null | "application_updates" | "new_applicants" | "job_alerts" | "task_reminders" | "weekly_digest" | "product_news";
+  pref: null | "application_updates" | "new_applicants" | "job_alerts" | "task_reminders" | "weekly_digest" | "product_news" | "api_credits";
 };
 
 export const esc = (s: string) =>

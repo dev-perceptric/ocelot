@@ -293,9 +293,12 @@ body:has(.hm) .site-header { position: sticky; top: 0; }
   .fqw .fq { max-width: none; width: 100%; }
   .ca .w { position: relative; }
   .ca .cl, .ca .cr { position: absolute; top: 10px; width: 220px; aspect-ratio: .78; border-radius: 18px; }
+  /* The words keep clear of the two photos: 220px and 32px of edge on each side, and a gap. */
+  .ca h2 { max-width: min(14em, 100% - 500px); }
   .ca .cl { left: 32px; }
   .ca .cr { right: 32px; }
   @media (max-width:1180px) {
+    .ca h2 { max-width: 14em; }
     .ca .cl, .ca .cr { position: static; display: inline-block; width: 112px; aspect-ratio: 1; margin: 0 6px 34px; border-radius: 16px; }
   }
   @media (max-width:900px) {

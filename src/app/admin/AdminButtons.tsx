@@ -83,6 +83,23 @@ export function ApiTexts({ on }: { on: boolean }) {
   );
 }
 
+export function DataSales({ on }: { on: boolean }) {
+  return on ? (
+    <Act label="Stop selling" okText="Packs are off sale" run={async () =>
+      (await askConfirm({ title: "Stop selling credits?", body: "Nobody can start a new purchase. Credits people already bought keep working.", confirm: "Stop selling", danger: true })) ? A.setDataSales(false) : null} />
+  ) : (
+    <Act label="Start selling" variant="secondary" okText="Packs are on sale" run={async () =>
+      (await askConfirm({ title: "Sell credits for the jobs API?", body: "Everyone with an account can buy a pack right away. Check first that the API terms are on the website and that you tried a purchase yourself.", confirm: "Start selling" })) ? A.setDataSales(true) : null} />
+  );
+}
+
+export function RefundPack({ id, what, credits }: { id: string; what: string; credits: string }) {
+  return (
+    <Act label="Refund" okText="Refunded" run={async () =>
+      (await askConfirm({ title: `Refund ${what}?`, body: `Stripe returns the money, and the ${credits} credits are taken back.`, confirm: "Refund", danger: true })) ? A.refundPack(id) : null} />
+  );
+}
+
 export function DataAccountActions({ id, name, suspended }: { id: string; name: string; suspended: boolean }) {
   return (
     <div className="flex flex-wrap justify-end gap-2">

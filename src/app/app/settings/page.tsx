@@ -26,6 +26,10 @@ export default async function SettingsPage() {
   const { data: teammates } = ids.length ? await supabase.from("org_members").select("org_id").in("org_id", ids) : { data: [] };
   const size = new Map<string, number>();
   (teammates ?? []).forEach((t) => size.set(t.org_id, (size.get(t.org_id) ?? 0) + 1));
+  // A jobs API account goes with the login, along with any credits that were paid for. The dialog says how many.
+  const { data: apiAccount } = await supabase.from("data_accounts").select("id").eq("owner_id", user.id).maybeSingle();
+  const { data: bought } = apiAccount
+    ? await supabase.from("data_credits").select("amount, used").eq("account_id", apiAccount.id).eq("kind", "bought").gt("expires_at", new Date().toISOString()) : { data: [] };
   const solo = (mine ?? []).filter((m) => (size.get(m.org_id) ?? 1) === 1).map((m) => (m.org as unknown as { name: string })?.name);
 
   return (
@@ -46,6 +50,7 @@ export default async function SettingsPage() {
             task_reminders: prefs?.task_reminders ?? true,
             weekly_digest: prefs?.weekly_digest ?? false,
             product_news: prefs?.product_news ?? false,
+            ...(apiAccount ? { api_credits: prefs?.api_credits ?? true } : {}),
           }} />
         </div>
       </section>
@@ -62,7 +67,7 @@ export default async function SettingsPage() {
         <h2 className="text-card font-bold">Your data</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <ButtonLink href="/api/me/export" variant="outline" prefetch={false}>Export my data</ButtonLink>
-          <DeleteAccount email={user.email ?? ""} companies={solo} />
+          <DeleteAccount email={user.email ?? ""} companies={solo} api={apiAccount ? { bought: (bought ?? []).reduce((n, c) => n + c.amount - c.used, 0) } : null} />
         </div>
       </section>
     </>

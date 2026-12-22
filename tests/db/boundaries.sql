@@ -2028,5 +2028,122 @@ insert into jobs (org_id, slug, title, description, status, source, external_id,
   values (:'dco', 'data-3', 'Data job 3', 'x', 'published', 'ats', 'd3', 'external', 'https://example.com/3', now());
 -- Eli's account and these jobs stay for tests/db/race.sh.
 
+-- ---------- The jobs API, part 4: buying credits (070_data_orders.sql) ----------
+-- Ivy and Jo have accounts. Only Stripe's payment, passed on by the server, turns an order into credits.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-000000000091', 'ivy@data.test', now()),
+  ('00000000-0000-0000-0000-000000000092', 'jo@data.test', now());
+insert into data_invites (email) values ('ivy@data.test'), ('jo@data.test');
+select pg_temp.act('00000000-0000-0000-0000-000000000091');
+select create_data_account('Ivy Data') as ivy \gset
+select pg_temp.act('00000000-0000-0000-0000-000000000092');
+select create_data_account('Jo Data') as jo \gset
+reset role;
+
+-- Who can start an order.
+\set ivy_id '00000000-0000-0000-0000-000000000091'
+\set jo_id '00000000-0000-0000-0000-000000000092'
+select pg_temp.expect((select not data_sales from app_settings), 'packs aren''t on sale until an admin says so');
+select pg_temp.fails(format($$select start_data_order(%L, 2000, 1900)$$, :'ivy_id'), 'so nobody can start an order');
+insert into platform_admins (user_id) values (:'jo_id');
+select pg_temp.expect(start_data_order(:'jo_id', 2000, 1900) is not null, 'except an admin, to try it first');
+delete from platform_admins where user_id = :'jo_id';
+update app_settings set data_sales = true;
+select pg_temp.fails($$select start_data_order('00000000-0000-0000-0000-00000000000c', 2000, 1900)$$, 'someone without an account can''t buy');
+update data_accounts set suspended_at = now(), suspended_reason = 'x' where id = :'ivy';
+select pg_temp.fails(format($$select start_data_order(%L, 2000, 1900)$$, :'ivy_id'), 'nor can a suspended account');
+update data_accounts set suspended_at = null, suspended_reason = null where id = :'ivy';
+select start_data_order(:'ivy_id', 2000, 1900) as o1 \gset
+update data_orders set stripe_session_id = 'cs_d1' where id = :'o1';
+select pg_temp.expect((select status = 'pending' and account_id = :'ivy' and account_name = 'Ivy Data' and credits = 2000 and amount_cents = 1900 and currency = 'USD' from data_orders where id = :'o1'), 'an order waits for its payment');
+select pg_temp.expect((select left_now = 250 from api_balance(:'ivy')), 'and gives nothing yet');
+
+-- Nobody but the server touches orders or payments.
+select pg_temp.act(:'ivy_id');
+select pg_temp.expect((select count(*) = 1 from (select id, credits, amount_cents, currency, status, receipt_url, created_at from data_orders) x), 'Ivy sees her own order');
+select pg_temp.fails($$select stripe_session_id from data_orders$$, 'Stripe''s ids stay on the server');
+select pg_temp.fails($$update data_orders set status = 'paid'$$, 'nobody marks their own order paid');
+select pg_temp.fails(format($$insert into data_orders (account_id, account_name, credits, amount_cents) values (%L, 'x', 1, 1)$$, :'ivy'), 'or adds one');
+select pg_temp.fails($$delete from data_orders$$, 'or deletes one');
+select pg_temp.fails(format($$select start_data_order(%L, 200000, 1)$$, :'ivy_id'), 'or names their own price');
+select pg_temp.fails(format($$select record_data_payment('evt_mine', 'checkout.session.completed', %L, 'cs_d1', 1900, 'usd', 'pi_x')$$, :'o1'), 'or records a payment');
+select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o1'), 'or refunds one');
+select pg_temp.fails(format($$select finish_data_refund(%L)$$, :'o1'), 'or finishes a refund');
+select pg_temp.fails($$update app_settings set data_sales = false$$, 'or turns sales on or off');
+select pg_temp.fails($$update data_accounts set low_mailed_at = now()$$, 'or changes when they were told about low credits');
+select pg_temp.act(:'jo_id');
+select pg_temp.expect((select count(*) = 1 and bool_and(account_id = :'jo') from (select account_id from data_orders) x), 'Jo sees only his own');
+select pg_temp.act(null);
+select pg_temp.fails($$select id from data_orders$$, 'visitors see none');
+reset role;
+
+-- The payment.
+select pg_temp.expect(record_data_payment('evt_d1', 'checkout.session.completed', :'o1', 'cs_other', 1900, 'usd', 'pi_d1') = 'no order', 'a payment from another checkout is ignored');
+select pg_temp.expect(record_data_payment('evt_d1', 'checkout.session.completed', :'o1', 'cs_d1', 1900, 'usd', 'pi_d1') = 'credits added', 'the right one adds the credits, even when Stripe sends the same event again');
+select pg_temp.expect(record_data_payment('evt_d1', 'checkout.session.completed', :'o1', 'cs_d1', 1900, 'usd', 'pi_d1') = 'repeat', 'the same event counts once');
+select pg_temp.expect(record_data_payment('evt_d1b', 'checkout.session.async_payment_succeeded', :'o1', 'cs_d1', 1900, 'usd', 'pi_d1') = 'already paid', 'and so does the same order');
+select pg_temp.expect((select left_now = 2250 and free_left = 250 from api_balance(:'ivy')) and (select left_now = 250 from api_balance(:'jo')), 'Ivy has 2,000 more credits, and Jo has none of them');
+select pg_temp.expect((select count(*) = 1 and bool_and(kind = 'bought' and expires_at between now() + interval '364 days' and now() + interval '367 days') from data_credits where order_id = :'o1'), 'they last 12 months');
+select start_data_order(:'ivy_id', 200000, 34900) as o2 \gset
+update data_orders set stripe_session_id = 'cs_d2' where id = :'o2';
+select pg_temp.expect(record_data_payment('evt_d2', 'checkout.session.completed', :'o2', 'cs_d2', 1900, 'usd', 'pi_d2') = 'amount mismatch', 'too little money buys nothing');
+select pg_temp.expect((select status = 'failed' from data_orders where id = :'o2') and (select left_now = 2250 from api_balance(:'ivy')), 'and the order fails');
+select start_data_order(:'ivy_id', 2000, 1900) as o3 \gset
+update data_orders set stripe_session_id = 'cs_d3' where id = :'o3';
+select pg_temp.expect(record_data_payment('evt_d3', 'checkout.session.completed', :'o3', 'cs_d3', 1900, 'sgd', 'pi_d3') = 'amount mismatch', 'nor does the right number in another currency');
+select pg_temp.expect(record_payment('evt_d4', 'checkout.session.completed', :'o3', 'cs_d3', 1900, 'usd', 'pi_d3') = 'no order', 'an API order never becomes a listing credit');
+select pg_temp.fails(format($$insert into data_credits (account_id, kind, amount, expires_at, order_id) values (%L, 'bought', 1, now() + interval '1 day', %L)$$, :'ivy', :'o1'), 'one order can only give credits once');
+select pg_temp.fails(format($$insert into data_credits (account_id, kind, amount, expires_at, order_id) values (%L, 'gift', 1, now() + interval '1 day', %L)$$, :'ivy', :'o2'), 'and only bought ones');
+
+-- Refunds: only while none of the pack is used.
+select start_data_order(:'ivy_id', 10000, 5900) as o5 \gset
+update data_orders set stripe_session_id = 'cs_d5' where id = :'o5';
+select record_data_payment('evt_d5', 'checkout.session.completed', :'o5', 'cs_d5', 5900, 'usd', 'pi_d5');
+select pg_temp.fails(format($$select finish_data_refund(%L)$$, :'o5'), 'a refund starts by taking the credits back');
+select pg_temp.expect(begin_data_refund(:'o5') = 'pi_d5', 'a refund gives back Stripe''s id for the payment');
+select pg_temp.expect((select status = 'refunding' from data_orders where id = :'o5'), 'and the credits go first');
+select pg_temp.expect((select left_now = 2250 from api_balance(:'ivy')), 'so they can''t be spent while Stripe sends the money back');
+select pg_temp.expect(begin_data_refund(:'o5') = 'pi_d5', 'and it can be tried again');
+select finish_data_refund(:'o5');
+select pg_temp.expect((select status = 'refunded' and refunded_at is not null from data_orders where id = :'o5'), 'then it''s refunded');
+select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o5'), 'once');
+select ok from api_take(:'ivy', pg_temp.dj(10, 260));
+select pg_temp.expect((select used = 1 from data_credits where order_id = :'o1'), 'the free credits went first');
+select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o1'), 'a pack someone started using isn''t refunded here');
+select pg_temp.expect((select status = 'paid' from data_orders where id = :'o1'), 'and stays as it was');
+select start_data_order(:'jo_id', 2000, 1900) as o6 \gset
+select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o6'), 'an order nobody paid has nothing to refund');
+
+-- Told once when credits run low: under a fifth left, or a page that costs more than what's left.
+update data_accounts set low_mailed_at = null where id = :'jo';
+select pg_temp.expect((select ok and not low from api_take(:'jo', pg_temp.dj(10, 209))), 'a fifth left isn''t low yet');
+select pg_temp.expect((select ok and charged = 1 and low from api_take(:'jo', pg_temp.dj(210, 210))), 'less than that is, and is said once');
+select pg_temp.expect((select ok and charged = 1 and not low from api_take(:'jo', pg_temp.dj(211, 211))), 'not again on the next call');
+select pg_temp.expect((select not ok and not low from api_take(:'jo', pg_temp.dj(10, 290))), 'or when a page is too big');
+select grant_data_credits(:'jo', 10, 12, null);
+select pg_temp.expect((select not ok and left_now = 58 and low from api_take(:'jo', pg_temp.dj(10, 290))), 'once more after new credits, when a page needs more than there is');
+update data_accounts set low_mailed_at = null where id = :'jo';
+select pg_temp.expect((select ok and charged = 0 and not low from api_take(:'jo', pg_temp.dj(10, 20))), 'jobs they already have don''t ask for it');
+
+-- A pack that's used up says nothing about the next one.
+update data_credits set used = amount where account_id = :'jo';
+insert into data_credits (account_id, kind, amount, used, expires_at) values (:'jo', 'bought', 200000, 200000, now() + interval '1 month');
+insert into data_credits (account_id, kind, amount, expires_at) values (:'jo', 'bought', 2000, now() + interval '1 year');
+select pg_temp.expect((select ok and charged = 1 and left_now = 1999 and not low from api_take(:'jo', pg_temp.dj(212, 212))), 'a new pack isn''t low because the last one is used up');
+update data_credits set used = amount - 1 where account_id = :'jo';
+update data_credits set used = amount where account_id = :'jo' and amount <> 2000;
+select pg_temp.expect((select ok and left_now = 0 and low from api_take(:'jo', pg_temp.dj(213, 213))), 'the last credit is');
+
+-- Leaving: the order stays as a record, without its owner. A payment that lands afterwards is kept for a refund.
+select start_data_order(:'jo_id', 2000, 1900) as o7 \gset
+update data_orders set stripe_session_id = 'cs_d7' where id = :'o7';
+delete from auth.users where id in (:'ivy_id', :'jo_id');
+select pg_temp.expect((select account_id is null and created_by is null and account_name = 'Ivy Data' and status = 'paid' and amount_cents = 1900 from data_orders where id = :'o1'), 'a paid order outlives its account');
+select pg_temp.expect(not exists (select 1 from data_credits where order_id = :'o1'), 'its credits don''t');
+select pg_temp.expect(record_data_payment('evt_d7', 'checkout.session.completed', :'o7', 'cs_d7', 1900, 'usd', 'pi_d7') = 'no account', 'a payment after that gives nobody credits');
+select pg_temp.expect((select status = 'paid' from data_orders where id = :'o7'), 'but it''s recorded');
+select pg_temp.expect(begin_data_refund(:'o7') = 'pi_d7', 'and can be refunded');
+update app_settings set data_sales = false;
+
 select set_payments(false);
 \echo 'All boundary tests passed.'

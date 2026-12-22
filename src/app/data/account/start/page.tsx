@@ -79,7 +79,7 @@ export default function FirstSteps() {
         <h2 id="s5" className="text-card font-bold">Good to know</h2>
         <ul className="mt-2 flex max-w-[640px] list-disc flex-col gap-2 pl-5 text-body">
           <li>Free accounts can make 2 calls a second and 500 a day. The headers of each answer say how many you have left.</li>
-          <li>When a page costs more than you have, nothing is sent and nothing is charged.</li>
+          <li>When a page costs more than you have, nothing is sent and nothing is charged. We&apos;ll email you when your <Link href="/data/account/credits" className="underline">credits</Link> run low, so it doesn&apos;t come as a surprise.</li>
           <li>Email addresses and phone numbers are taken out of the job text, to protect the people named in it.</li>
           <li><C>posted_at</C> is empty when the employer&apos;s job board doesn&apos;t give a date. <C>first_seen_at</C> is always there.</li>
           <li><C>GET /v1/jobs/ID</C> gives you one job, and <C>GET /v1/credits</C> shows your credits and your use by day.</li>

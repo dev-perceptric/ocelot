@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { Empty, Pagination, Table, Tag, Td, Th } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
+import { dollars } from "@/lib/packages";
 import { createAdmin } from "@/lib/supabase/server";
-import { ApiTexts, DataAccountActions, InviteToApi, Uninvite } from "../AdminButtons";
+import { ApiTexts, DataAccountActions, DataSales, InviteToApi, RefundPack, Uninvite } from "../AdminButtons";
 import { day } from "../format";
 
 export const dynamic = "force-dynamic";
 const PAGE = 50;
+const STATUS = {
+  paid: { label: "Paid", tone: "success" }, refunding: { label: "Refund not finished", tone: "warning" },
+  refunded: { label: "Refunded", tone: "neutral" }, failed: { label: "Failed", tone: "danger" },
+} as const;
 
 // Accounts for the jobs API (docs/m16-jobs-api.md), newest first, and the companies left out of it.
 export default async function DataAccounts({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
@@ -14,14 +19,16 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
   const page = Math.max(1, Number((await searchParams).page) || 1);
   const db = createAdmin();
   const now = new Date().toISOString();
-  const [{ data: settings }, { data, error }, { data: hidden }, { data: invites }] = await Promise.all([
-    db.from("app_settings").select("data_open, data_texts").single(),
+  const [{ data: settings }, { data, error }, { data: hidden }, { data: invites }, { data: orders, error: noOrders }] = await Promise.all([
+    db.from("app_settings").select("data_open, data_texts, data_sales").single(),
     db.from("data_accounts").select("id, name, owner_id, suspended_at, suspended_reason, created_at, data_keys(revoked_at), data_credits(amount, used, expires_at), data_usage(jobs, credits, calls)")
       .order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE),
     db.from("data_hidden_orgs").select("org_id, note, created_at, org:orgs(name)").order("created_at", { ascending: false }),
     db.from("data_invites").select("email, created_at").order("created_at", { ascending: false }),
+    db.from("data_orders").select("id, account_id, account_name, credits, amount_cents, currency, status, stripe_payment_intent, receipt_url, created_at, data_credits(used)")
+      .neq("status", "pending").order("created_at", { ascending: false }).limit(100),
   ]);
-  if (error) throw error;
+  if (error ?? noOrders) throw error ?? noOrders;
   const rows = data.slice(0, PAGE);
   const { data: people } = await db.from("profiles").select("id, email").in("id", rows.map((r) => r.owner_id));
   const email = new Map((people ?? []).map((p) => [p.id, p.email]));
@@ -75,6 +82,44 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
             ))}
           </ul>
         ) : <p className="mt-4 text-body">Nobody yet.</p>}
+      </section>
+      <section aria-labelledby="selling">
+        <h2 id="selling" className="text-card font-bold">Selling credits</h2>
+        <p className="mb-4 mt-2 max-w-[640px] text-body text-muted">{settings?.data_sales ? `On. Anyone with an account can buy a pack.${settings.data_open ? "" : " The pricing page still asks for early access, because only invited people can make an account."}` : "Off. Only admins can buy a pack, at joinocelot.com/data/account/credits, so you can try it with a real card."}</p>
+        <DataSales on={settings?.data_sales === true} />
+        {orders?.length ? (
+          <div className="mt-6">
+            <Table label="Orders">
+              <thead><tr><Th>Date</Th><Th>Account</Th><Th>Credits</Th><Th>Amount</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
+              <tbody>
+                {orders.map((o) => {
+                  const st = STATUS[o.status as keyof typeof STATUS];
+                  // One pack an order, so the database gives it as one record.
+                  const pack = o.data_credits as unknown as { used: number } | null;
+                  const paidFor = Boolean(o.stripe_payment_intent) && ["paid", "refunding", "failed"].includes(o.status);
+                  return (
+                    <tr key={o.id}>
+                      <Td className="whitespace-nowrap text-meta">{day(o.created_at)}</Td>
+                      <Td>{o.account_name}{o.account_id ? null : <span className="block text-meta text-muted">Account deleted</span>}</Td>
+                      <Td>{o.credits.toLocaleString("en-US")}{pack?.used ? <span className="block text-meta text-muted">{pack.used.toLocaleString("en-US")} used</span> : null}</Td>
+                      <Td>{dollars(o.amount_cents, o.currency)}</Td>
+                      <Td>
+                        <Tag tone={st?.tone}>{st?.label ?? o.status}</Tag>
+                        {o.status === "failed" && o.stripe_payment_intent ? <span className="block text-meta">Money came in, but not the right amount</span> : null}
+                      </Td>
+                      <Td>
+                        <div className="flex items-center justify-end gap-3">
+                          {o.receipt_url ? <a href={o.receipt_url} target="_blank" rel="noopener" className="text-meta underline">Receipt</a> : null}
+                          {paidFor && !pack?.used ? <RefundPack id={o.id} what={`${dollars(o.amount_cents, o.currency)} to ${o.account_name}`} credits={o.credits.toLocaleString("en-US")} /> : null}
+                        </div>
+                      </Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          </div>
+        ) : null}
       </section>
       <section>
         <h2 className="text-card font-bold">Job text</h2>

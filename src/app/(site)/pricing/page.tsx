@@ -6,6 +6,7 @@ import { Head, Name } from "@/components/home/parts";
 import { Closing, Faq, More, type Question } from "@/components/home/sections";
 import "@/components/home/home.css";
 import "@/components/home/pages.css";
+import { apiDoors } from "@/lib/apiDoors";
 import { DATA_PACKS, FREE_JOBS, PACK_MONTHS, REPEAT_DAYS } from "@/lib/dataPacks";
 import { BOARDS } from "@/lib/home/signals";
 import { dollars, PACKAGES } from "@/lib/packages";
@@ -16,7 +17,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/pricing" },
 };
 
-// Every price on Ocelot. The API's packs can't be bought yet (part 4 of docs/m16-jobs-api.md), and the page says so.
+// Every price on Ocelot. Whether the API's packs can be bought is a switch in Admin (part 4 of docs/m16-jobs-api.md), which
+// also refreshes this page. In between, it checks every 5 minutes.
+export const revalidate = 300;
+
 const FREE_THINGS = [
   "Counting how many jobs match, so you know the cost before you search",
   `The same job again within ${REPEAT_DAYS} days, on every key you have`,
@@ -24,8 +28,9 @@ const FREE_THINGS = [
   "Looking up companies, countries, job areas and roles",
 ];
 
-const FAQ: Question[] = [
-  ["Can I buy credits today?", "Not yet. A small group of testers is using the API for free right now, and we'd like to fix what they find first. If you ask for early access, we'll email you when it opens."],
+const faq = (sales: boolean): Question[] => [
+  ["Can I buy credits today?", sales ? "Yes. Make an account, pick a pack and pay by card on Stripe's page. Your credits usually arrive within a minute."
+    : "Not yet. A small group of testers is using the API for free right now, and we'd like to fix what they find first. If you ask for early access, we'll email you when it opens."],
   ["What is an API?", "It's a way for your software to ask ours for data. For example, your website could ask Ocelot for new sales jobs in Canada each morning and show them on a page."],
   ["What do I get for one credit?", "One full job: the title, places, dates, the job text and a link to the original post, along with the company behind it. You'll also get the pay when the employer shares it."],
   ["Is this a subscription?", "No. You pay once for a pack, and nothing renews by itself. That way, you only come back when you need more."],
@@ -36,14 +41,15 @@ const FAQ: Question[] = [
   ["What about files, alerts and the other ways to use the data?", "Those are still plans, so they don't have prices yet. Let us know which one you'd use through early access, because it helps us decide what to build next."],
 ];
 
-export default function Pricing() {
+export default async function Pricing() {
+  const { open, sales } = await apiDoors();
   return (
     <div className="hm">
       <section className="dh"><div className="w">
         <h1>Jobs API <mark>pricing</mark></h1>
         <p className="lede">Bring live job posts into your own software. Pick how many you need to see what it costs.</p>
 
-        <PricePicker />
+        <PricePicker open={open} sales={sales} />
         <p className="ask">Prices are in US dollars. Want to post a job instead? <Link href="#posting">See job board prices</Link></p>
         <p className="ask">Already invited? <Link href="/data/account">Open your account</Link></p>
       </div></section>
@@ -71,7 +77,7 @@ export default function Pricing() {
         <p className="ask ce">Founding employers post for free during the beta.</p>
       </div></section>
 
-      <Faq items={FAQ} />
+      <Faq items={faq(sales)} />
       <Closing use="api" title="Would you like to try it early?" text="Tell us what you're building, and we'll email you when there's a place for you. We'd love to see what you make with it." />
     </div>
   );

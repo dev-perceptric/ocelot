@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PaymentWait } from "@/components/PaymentWait";
 import { Table, Tag, Td, Th } from "@/components/ui";
 import { myTimeZone } from "@/lib/myTz";
 import { minutesAgo } from "@/lib/when";
 import { myOrgs } from "@/lib/org";
 import { PACKAGE_LABEL, dollars } from "@/lib/packages";
-import { BuyListing, PaymentWait } from "./BuyListing";
+import { BuyListing } from "./BuyListing";
 
 export const metadata: Metadata = { title: "Billing" };
 export const dynamic = "force-dynamic";

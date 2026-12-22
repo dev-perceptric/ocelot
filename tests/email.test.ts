@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { EMAIL_COLORS } from "../src/lib/email/colors.ts";
 import { esc, layout, optionalFooter } from "../src/lib/email/layout.ts";
-import { applicationSent, newApplicant, stageUpdate, STAGE_EMAIL, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered, dataInvite } from "../src/lib/email/templates.ts";
+import { applicationSent, newApplicant, stageUpdate, STAGE_EMAIL, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered, dataInvite, lowCredits } from "../src/lib/email/templates.ts";
 import { oneClickUrl, sign, signingKey, unsubscribeUrl, verify } from "../src/lib/email/unsubscribe.ts";
 
 test("email colors match the brand tokens", () => {
@@ -22,6 +22,7 @@ test("templates fill every value and escape what people typed", () => {
   for (const m of [
     e,
     dataInvite({ url: "https://joinocelot.com/data/account" }),
+    lowCredits({ account: "Dana <Data>", left: 49, sales: true, free: "1 January", url: "https://joinocelot.com/data/account/credits", siteUrl: "https://joinocelot.com" }),
     inviteAccepted({ company: "Acme", member: "Ben", teamUrl: "https://joinocelot.com/employer/team" }),
     agencyInvite({ agency: "Hire Co", inviter: "Ana", role: "recruiter", url: "https://joinocelot.com/invite/abc", expiresDays: 7 }),
     agencyJoined({ agency: "Hire Co", member: "Ben", teamUrl: "https://joinocelot.com/employer/agency/team" }),
@@ -93,4 +94,17 @@ test("emails about agency jobs name the agency and the company", () => {
   const stage = stageUpdate({ company: "Acme", agency: "Hire Co", job: "SDR", stage: "interviewing", cardUrl: "https://joinocelot.com/app/tracker/1", siteUrl: "https://joinocelot.com" });
   assert.match(stage.text, /Hire Co, a recruiting agency, handles this hiring for Acme/);
   assert.ok(!/agency/i.test(applicationSent({ job: "SDR", company: "Acme", cardUrl: "x" }).text), "no agency, no agency line");
+});
+
+test("low credits: how many are left, what still works, and a way to get more only when there is one", () => {
+  const base = { account: "Dana Data", free: "1 January", url: "https://joinocelot.com/data/account/credits", siteUrl: "https://joinocelot.com" };
+  const low = lowCredits({ ...base, left: 1200, sales: true });
+  assert.equal(low.subject, "You have 1,200 job credits left");
+  assert.equal(low.pref, "api_credits");
+  assert.ok(low.text.includes("Add credits: https://joinocelot.com/data/account/credits") && low.text.includes("1 January"));
+  assert.ok(low.html.includes("{{unsubscribe}}"), "people can turn it off");
+  assert.equal(lowCredits({ ...base, left: 1, sales: true }).subject, "You have 1 job credit left");
+  const out = lowCredits({ ...base, left: 0, sales: false });
+  assert.equal(out.subject, "You're out of job credits");
+  assert.ok(!/add credits|buy|pack/i.test(out.text), "nothing to buy while packs aren't on sale");
 });

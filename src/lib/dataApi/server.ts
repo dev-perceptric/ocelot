@@ -1,10 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { createAdmin } from "@/lib/supabase/server";
 import { CITIES, COUNTRIES } from "@/lib/places";
 import { REGIONS } from "@/lib/regions";
 import { CATEGORIES, INDUSTRIES, ROLES } from "@/lib/taxonomy";
 import { Gate, Rate } from "./limits";
+import { tellLow } from "./low";
 import { isId, LEVEL_WORDS, readIds, readSearch, TYPE_WORDS, WORKPLACE_WORDS, writeNext, type Read } from "./request";
 import { JOB_COLUMNS, seconds, toJob, type JobRow } from "./shape";
 
@@ -65,10 +67,15 @@ async function sell(db: Db, who: Caller, ids: string[]) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const paid = must(await db.rpc("api_take", { p_account: who.account, p_jobs: ids.filter((id) => byId.has(id)) }).single());
   if (paid.reason === "suspended") throw suspended();
+  // Written after the answer has gone, so the customer never waits for it.
+  if (paid.low) after(() => tellLow(who.account, paid.left_now));
   if (!paid.ok) {
-    throw new Refusal(402, "not_enough_credits", paid.left_now
-      ? `This page has ${n(paid.fresh)} new ${paid.fresh === 1 ? "job" : "jobs"} and you have ${n(paid.left_now)} ${paid.left_now === 1 ? "credit" : "credits"}. Ask for ${n(paid.left_now)} or fewer, or add credits.`
-      : `This page has ${n(paid.fresh)} new ${paid.fresh === 1 ? "job" : "jobs"} and you have no credits left. 250 free ones arrive on the 1st of each month.`);
+    const page = `This page has ${n(paid.fresh)} new ${paid.fresh === 1 ? "job" : "jobs"} and you have`;
+    const { data: settings } = await db.from("app_settings").select("data_sales").maybeSingle();
+    const more = settings?.data_sales ? " You can add credits at https://joinocelot.com/data/account/credits." : "";
+    throw new Refusal(402, "not_enough_credits", (paid.left_now
+      ? `${page} ${n(paid.left_now)} ${paid.left_now === 1 ? "credit" : "credits"}. Ask for ${n(paid.left_now)} or fewer.`
+      : `${page} no credits left. 250 free ones arrive on the 1st of each month.`) + more);
   }
   const sent = new Set(paid.jobs);
   return { jobs: ids.flatMap((id) => (sent.has(id) ? [toJob(byId.get(id)!, who.texts)] : [])), credits: { used: paid.charged, left: paid.left_now } };

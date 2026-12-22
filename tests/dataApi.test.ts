@@ -4,6 +4,7 @@ import { withoutContacts } from "../src/lib/dataApi/contacts.ts";
 import { Gate, Rate } from "../src/lib/dataApi/limits.ts";
 import { readIds, readSearch, writeNext } from "../src/lib/dataApi/request.ts";
 import { toJob } from "../src/lib/dataApi/shape.ts";
+import { lastDays, topOf } from "../src/lib/dataApi/usage.ts";
 
 const ID = "0019c568-e005-4724-8ec4-3895f74f9d6e";
 const bad = (body: unknown) => { const r = readSearch(body); return r.ok ? "accepted" : r.message; };
@@ -132,4 +133,15 @@ test("gate: a few at once per account, a few in all, the rest wait their turn", 
   await Promise.all([a2, b1, b2]);
   await assert.rejects(gate.run("a", async () => { throw new Error("x"); }), { message: "x" });
   assert.equal(await gate.run("a", async () => "free again"), "free again");
+});
+
+test("use by day: every day has a place, also the quiet ones", () => {
+  const rows = [{ day: "2026-12-01", credits: 5, jobs: 9, calls: 3 }, { day: "2026-11-29", credits: 0, jobs: 2, calls: 1 }, { day: "2026-10-01", credits: 99, jobs: 99, calls: 99 }];
+  const days = lastDays(rows, 4, new Date("2026-12-01T23:59:00Z"));
+  assert.deepEqual(days.map((d) => [d.day, d.credits, d.jobs, d.calls]), [["2026-11-28", 0, 0, 0], ["2026-11-29", 0, 2, 1], ["2026-11-30", 0, 0, 0], ["2026-12-01", 5, 9, 3]]);
+});
+
+test("the chart's top line is a round number that fits the busiest day", () => {
+  for (const [most, top] of [[0, 4], [1, 4], [4, 4], [5, 10], [47, 50], [50, 50], [51, 100], [101, 200], [1999, 2000], [2100, 5000], [180_000, 200_000]]) assert.equal(topOf(most), top, String(most));
+  for (const n of [1, 7, 33, 512, 9_999]) assert.ok(Number.isInteger(topOf(n) / 2), "and half of it is a whole number");
 });

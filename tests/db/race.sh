@@ -28,4 +28,18 @@ AS_ELI="set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000072'; set 
 sql "$AS_ELI; select create_data_key('k' || g) from generate_series(2, 4) g" >/dev/null
 overlap "$AS_ELI; select create_data_key('fifth')" "$AS_ELI; select create_data_key('sixth')" >/dev/null
 check "five keys at most, also at the same moment" "$(sql "select count(*) from data_keys where account_id = '$ACCOUNT' and revoked_at is null")" "5"
+
+# Buying credits: Stripe can send two events for one payment at once, and a refund can start while a search is running.
+OWNER=00000000-0000-0000-0000-000000000072
+sql "update app_settings set data_sales = true" >/dev/null
+order() { local o; o=$(sql "select start_data_order('$OWNER', 2000, 1900)"); sql "update data_orders set stripe_session_id = 'cs_$1' where id = '$o'" >/dev/null; echo "$o"; }
+paid() { echo "select record_data_payment('evt_$2', 'checkout.session.completed', '$1', 'cs_$3', 1900, 'usd', 'pi_$3')"; }
+O=$(order r1)
+check "two payment events at the same moment give credits once" "$(overlap "$(paid "$O" r1a r1)" "$(paid "$O" r1b r1)")" "already paid"
+check "so there's one pack" "$(sql "select left_now from api_balance('$ACCOUNT')")" "2060"
+check "a refund that starts first leaves nothing to spend" "$(overlap "select begin_data_refund('$O')" "$(take 191 290)")" "f|0|60"
+O=$(order r2); sql "$(paid "$O" r2 r2)" >/dev/null
+sql "delete from data_credits where account_id = '$ACCOUNT' and kind = 'free'; insert into data_credits (account_id, kind, month, amount, used, expires_at) values ('$ACCOUNT', 'free', date_trunc('month', now() at time zone 'utc')::date, 250, 250, now() + interval '30 days')" >/dev/null
+check "a search that starts first keeps its credits" "$(overlap "$(take 191 290)" "select begin_data_refund('$O')" | grep -c "Some of these credits were used")" "1"
+check "and the order stays paid" "$(sql "select status from data_orders where id = '$O'")" "paid"
 echo "Race tests passed."

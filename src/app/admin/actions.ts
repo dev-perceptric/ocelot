@@ -169,6 +169,35 @@ export async function setPayments(on: boolean): Promise<Result> {
   return done(["/admin/billing"]);
 }
 
+// Opens or closes the sale of credits for the jobs API to everyone. The pricing page follows it.
+export async function setDataSales(on: boolean): Promise<Result> {
+  const { user } = await requireAdmin();
+  if (on && (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET)) {
+    return { ok: false, message: "Set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET first (docs/setup.md)." };
+  }
+  const { error } = await createAdmin().from("app_settings").update({ data_sales: on }).eq("id", true);
+  if (error) return { ok: false, message: error.message };
+  await audit(user.id, on ? "data.sales_on" : "data.sales_off", { table: "app_settings", id: null });
+  return done(["/admin/data", "/pricing"]);
+}
+
+// Takes the credits back first, so they can't be spent while Stripe returns the money. When Stripe doesn't answer, the
+// order waits on "refunding" and the same button tries again.
+export async function refundPack(orderId: string): Promise<Result> {
+  const { user } = await requireAdmin();
+  const db = createAdmin();
+  const { data: payment, error } = await db.rpc("begin_data_refund", { p_order: orderId });
+  if (error || !payment) return { ok: false, message: error?.message ?? "This order can't be refunded." };
+  try { await refundPayment(stripeEnv(), payment); } catch (e) {
+    revalidatePath("/admin/data");
+    return { ok: false, message: `The credits are taken back, but Stripe didn't return the money yet (${e instanceof Error ? e.message : "no answer"}). Press Refund again.` };
+  }
+  const { error: notDone } = await db.rpc("finish_data_refund", { p_order: orderId });
+  if (notDone) return { ok: false, message: `Stripe returned the money, but the order didn't update. Press Refund again. ${notDone.message}` };
+  await audit(user.id, "data.refund", { table: "data_orders", id: orderId });
+  return done(["/admin/data"]);
+}
+
 export async function grantCredits(orgId: string, count: number): Promise<Result> {
   const { user } = await requireAdmin();
   if (!Number.isInteger(count) || count < 1 || count > 20) return { ok: false, message: "Give between 1 and 20 credits." };

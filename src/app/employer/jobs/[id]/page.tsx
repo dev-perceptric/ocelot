@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PaymentWait } from "@/components/PaymentWait";
 import { Tag } from "@/components/ui";
 import { JOB_STATUS } from "@/lib/jobStatus";
 import { myOrgs } from "@/lib/org";
 import { screeningOf } from "@/lib/jobForm";
 import { JobForm } from "../JobForm";
 import { JobActions } from "./JobActions";
-import { BuyListing, PaymentWait } from "../../billing/BuyListing";
+import { BuyListing } from "../../billing/BuyListing";
 import { PACKAGE_LABEL } from "@/lib/packages";
 
 export const metadata: Metadata = { title: "Job" };

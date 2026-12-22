@@ -9,6 +9,7 @@ export const PREF_LABEL: Record<Pref, string> = {
   job_alerts: "alerts for searches you saved",
   weekly_digest: "the weekly jobs digest",
   product_news: "news about Ocelot",
+  api_credits: "emails when your jobs API credits run low",
 };
 
 export function checkLink(u: string | null, p: string | null, t: string | null): Pref | null {

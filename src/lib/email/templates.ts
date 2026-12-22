@@ -54,6 +54,31 @@ export function dataInvite(o: { url: string }): Email {
   };
 }
 
+// To the owner of a jobs API account, once each time credits run low (070_data_orders.sql decides when).
+// sales: whether packs can be bought. free: the day the next free credits arrive.
+export function lowCredits(o: { account: string; left: number; sales: boolean; free: string; url: string; siteUrl: string }): Email {
+  const left = o.left.toLocaleString("en-US");
+  const title = o.left ? `You have ${left} job ${o.left === 1 ? "credit" : "credits"} left` : "You're out of job credits";
+  const what = o.left
+    ? `${o.account} has ${left} ${o.left === 1 ? "credit" : "credits"} left for the Ocelot jobs API. If a search finds more new jobs than that, you'll get an error in place of the jobs, and nothing is charged.`
+    : `${o.account} has used all of its credits for the Ocelot jobs API. Until more arrive, a search that finds new jobs gives you an error, and nothing is charged.`;
+  return {
+    subject: title,
+    pref: "api_credits",
+    ...layout({
+      title,
+      preview: what,
+      blocks: [
+        { p: what },
+        { p: "Counting matches and checking on jobs you already have stay free, so those keep working." },
+        { p: `Your next 250 free credits arrive on ${o.free}. ${o.sales ? "If you need more jobs before then, you can add a pack. You pay once, and it lasts 12 months." : "If you need more before then to keep testing, reply to this email and we'll help."}` },
+        { button: { label: o.sales ? "Add credits" : "See your credits", url: o.url } },
+      ],
+      footer: optionalFooter(o.siteUrl),
+    }),
+  };
+}
+
 const AGENCY_ROLE: Record<string, string> = { owner: "an owner", admin: "an admin", recruiter: "a recruiter" };
 
 export function agencyInvite(o: { agency: string; inviter: string; role: string; url: string; expiresDays: number }): Email {

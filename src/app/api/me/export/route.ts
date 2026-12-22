@@ -12,12 +12,15 @@ export async function GET() {
     const { data } = await supabase.from(table).select("*").eq(col, user.id);
     return data ?? [];
   };
-  const [profile, prefs, applications, memberships, agencies] = await Promise.all([
+  const [profile, prefs, applications, memberships, agencies, api] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     supabase.from("notification_prefs").select("*").eq("user_id", user.id).maybeSingle(),
     supabase.from("applications").select("id, job_id, submitted_at, hiring_stage, snapshot, job:jobs(title), org:orgs(name), events:application_events(kind, to_stage, created_at)").eq("candidate_id", user.id),
     supabase.from("org_members").select("role, created_at, org:orgs(name, slug)").eq("user_id", user.id),
     supabase.from("agency_members").select("role, created_at, agency:agencies(name, slug)").eq("user_id", user.id),
+    // The jobs API account. Keys show their name and last characters only; nobody can read a key again.
+    supabase.from("data_accounts").select(`name, created_at, keys:data_keys(name, hint, created_at, last_used_at, revoked_at), credits:data_credits(kind, amount, used, expires_at, created_at),
+      payments:data_orders(credits, amount_cents, currency, status, receipt_url, created_at, paid_at, refunded_at), use_by_day:data_usage(day, calls, jobs, credits)`).eq("owner_id", user.id).maybeSingle(),
   ]);
 
   const data = {
@@ -35,6 +38,7 @@ export async function GET() {
     applications: applications.data ?? [],
     companies: memberships.data ?? [],
     agencies: agencies.data ?? [],
+    jobs_api: api.data,
     reports: await own("reports", "reporter_id"),
   };
 

@@ -28,6 +28,11 @@ Where it stands (1 December 2026): the account's details are in, and the live we
 5. To do: Settings → Customer emails → turn on receipts for successful payments.
 6. To do: turn payments on in Admin → Billing. Buy one Standard listing ($49) with a real card, check the job goes to review and the receipt arrives, then refund it from Admin → Billing.
 
+The same webhook and secrets also take payments for jobs API credits, so there's nothing more to set up at Stripe for those. Once steps 1 to 5 are done:
+
+7. To do: buy a 2,000 credit pack yourself at `/data/account/credits` (admins can buy before anyone else), check the credits and the receipt arrive, then refund it from Admin → Jobs API.
+8. To do: when the API terms are ready, turn on Admin → Jobs API → Selling credits.
+
 To try it first without real money, use test mode: its own API key and its own webhook (step 3), then card 4242 4242 4242 4242.
 
 ## Optional now, useful soon
@@ -106,7 +111,7 @@ SUPABASE_SECRET=<secret> node tests/e2e/boards.cjs
 SUPABASE_SECRET=<secret> node tests/e2e/account.cjs
 ```
 
-`billing.cjs` runs its own stand-in for the Stripe API on port 4243 and `boards.cjs` a stand-in job board on port 4244; the STRIPE_ and ATS_ values above are local test values, never real keys.
+`billing.cjs`, `agency-billing.cjs` and `packs.cjs` each run their own stand-in for the Stripe API on port 4243, so run them one after another. Start the site fresh before `packs.cjs`, because the pricing page is kept for 5 minutes. `boards.cjs` runs a stand-in job board on port 4244; the STRIPE_ and ATS_ values above are local test values, never real keys.
 
 Between runs, clear test data (companies first, so the "company needs an owner" rule doesn't block it):
 

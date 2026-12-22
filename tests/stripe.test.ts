@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dollars } from "../src/lib/packages.ts";
-import { createCheckout, formEncode, signStripePayload, verifyStripeSignature } from "../src/lib/stripe.ts";
+import { DATA_PACKS, packOf } from "../src/lib/dataPacks.ts";
+import { createCheckout, createPackCheckout, formEncode, refundPayment, signStripePayload, verifyStripeSignature } from "../src/lib/stripe.ts";
 
 test("form encoding follows Stripe's nested keys", () => {
   assert.equal(formEncode({ mode: "payment", metadata: { order_id: "o1" }, line_items: [{ quantity: 1, price_data: { unit_amount: 4900 } }], skip: undefined }),
@@ -31,6 +32,30 @@ test("checkout sends the order id, the price and the return addresses", async ()
   assert.equal(p.get("line_items[0][price_data][unit_amount]"), "9900");
   assert.equal(p.get("success_url"), "https://x/ok");
   await assert.rejects(createCheckout({}, { orderId: "o1", pkg: "standard", successUrl: "a", cancelUrl: "b" }), /aren't set up/);
+});
+
+test("a pack for the jobs API says what it is, so the webhook can tell it from a listing", async () => {
+  let sent = "";
+  const fetchImpl = (async (_url: string, init: { body: string }) => { sent = init.body; return new Response(JSON.stringify({ id: "cs_2", url: "https://checkout.test/cs_2" })); }) as unknown as typeof fetch;
+  await createPackCheckout({ secretKey: "sk_test", fetchImpl }, { orderId: "o2", pack: DATA_PACKS[1], email: "dana@data.test", successUrl: "https://x/ok", cancelUrl: "https://x/no" });
+  const p = new URLSearchParams(sent);
+  assert.equal(p.get("client_reference_id"), "o2");
+  assert.equal(p.get("metadata[for]"), "jobs_api");
+  assert.equal(p.get("mode"), "payment", "once, never a subscription");
+  assert.equal(p.get("line_items[0][price_data][unit_amount]"), "5900");
+  assert.equal(p.get("line_items[0][price_data][product_data][name]"), "10,000 credits for the Ocelot jobs API");
+  await assert.rejects(createPackCheckout({}, { orderId: "o2", pack: DATA_PACKS[0], successUrl: "a", cancelUrl: "b" }), /aren't set up/);
+});
+
+test("only a pack on the price list can be bought", () => {
+  assert.deepEqual(packOf("10000"), { credits: 10_000, cents: 5900 });
+  for (const bad of ["", "9999", "10,000", "1e4", "-2000", null, undefined, "2000 "]) assert.equal(packOf(bad), null, String(bad));
+});
+
+test("trying a refund again is fine when Stripe already sent the money back", async () => {
+  const answers = (code: string) => (async () => new Response(JSON.stringify({ error: { code, message: "Charge has already been refunded." } }), { status: 400 })) as unknown as typeof fetch;
+  await refundPayment({ secretKey: "sk_test", fetchImpl: answers("charge_already_refunded") }, "pi_1");
+  await assert.rejects(refundPayment({ secretKey: "sk_test", fetchImpl: answers("charge_disputed") }, "pi_1"), /stripe 400/);
 });
 
 test("prices read as dollars", () => {

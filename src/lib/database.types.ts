@@ -93,14 +93,14 @@ isOneToOne: false
                   ]
                 },"app_settings": {
                   Row: {
-                    "data_open": boolean,"data_texts": boolean,"id": boolean,"last_cron_at": string | null,"last_cron_result": string | null,"max_imported_jobs": number,"payments_on": boolean,"resume_check_daily_limit": number,"resume_check_monthly_usd": number,"shown_checked_at": string | null,"updated_at": string
+                    "data_open": boolean,"data_sales": boolean,"data_texts": boolean,"id": boolean,"last_cron_at": string | null,"last_cron_result": string | null,"max_imported_jobs": number,"payments_on": boolean,"resume_check_daily_limit": number,"resume_check_monthly_usd": number,"shown_checked_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "data_open"?: boolean,"data_texts"?: boolean,"id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
+                    "data_open"?: boolean,"data_sales"?: boolean,"data_texts"?: boolean,"id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "data_open"?: boolean,"data_texts"?: boolean,"id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
+                    "data_open"?: boolean,"data_sales"?: boolean,"data_texts"?: boolean,"id"?: boolean,"last_cron_at"?: string | null,"last_cron_result"?: string | null,"max_imported_jobs"?: number,"payments_on"?: boolean,"resume_check_daily_limit"?: number,"resume_check_monthly_usd"?: number,"shown_checked_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -273,28 +273,28 @@ isOneToOne: false
                   ]
                 },"data_accounts": {
                   Row: {
-                    "created_at": string,"id": string,"name": string,"owner_id": string,"suspended_at": string | null,"suspended_reason": string | null
+                    "created_at": string,"id": string,"low_mailed_at": string | null,"name": string,"owner_id": string,"suspended_at": string | null,"suspended_reason": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string,"owner_id": string,"suspended_at"?: string | null,"suspended_reason"?: string | null
+                    "created_at"?: string,"id"?: string,"low_mailed_at"?: string | null,"name": string,"owner_id": string,"suspended_at"?: string | null,"suspended_reason"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string,"owner_id"?: string,"suspended_at"?: string | null,"suspended_reason"?: string | null
+                    "created_at"?: string,"id"?: string,"low_mailed_at"?: string | null,"name"?: string,"owner_id"?: string,"suspended_at"?: string | null,"suspended_reason"?: string | null
                   }
                   Relationships: [
                     
                   ]
                 },"data_credits": {
                   Row: {
-                    "account_id": string,"amount": number,"created_at": string,"expires_at": string,"granted_by": string | null,"id": string,"kind": string,"month": string | null,"used": number
+                    "account_id": string,"amount": number,"created_at": string,"expires_at": string,"granted_by": string | null,"id": string,"kind": string,"month": string | null,"order_id": string | null,"used": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"amount": number,"created_at"?: string,"expires_at": string,"granted_by"?: string | null,"id"?: string,"kind": string,"month"?: string | null,"used"?: number
+                    "account_id": string,"amount": number,"created_at"?: string,"expires_at": string,"granted_by"?: string | null,"id"?: string,"kind": string,"month"?: string | null,"order_id"?: string | null,"used"?: number
                   }
                   Update: {
-                    "account_id"?: string,"amount"?: number,"created_at"?: string,"expires_at"?: string,"granted_by"?: string | null,"id"?: string,"kind"?: string,"month"?: string | null,"used"?: number
+                    "account_id"?: string,"amount"?: number,"created_at"?: string,"expires_at"?: string,"granted_by"?: string | null,"id"?: string,"kind"?: string,"month"?: string | null,"order_id"?: string | null,"used"?: number
                   }
                   Relationships: [
                     {
@@ -302,6 +302,12 @@ isOneToOne: false
       columns: ["account_id"]
 isOneToOne: false
       referencedRelation: "data_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "data_credits_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: true
+      referencedRelation: "data_orders"
       referencedColumns: ["id"]
     }
                   ]
@@ -353,6 +359,26 @@ isOneToOne: true
                   Relationships: [
                     {
       foreignKeyName: "data_keys_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "data_accounts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"data_orders": {
+                  Row: {
+                    "account_id": string | null,"account_name": string,"amount_cents": number,"created_at": string,"created_by": string | null,"credits": number,"currency": string,"id": string,"paid_at": string | null,"receipt_url": string | null,"refunded_at": string | null,"status": string,"stripe_payment_intent": string | null,"stripe_session_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id"?: string | null,"account_name": string,"amount_cents": number,"created_at"?: string,"created_by"?: string | null,"credits": number,"currency"?: string,"id"?: string,"paid_at"?: string | null,"receipt_url"?: string | null,"refunded_at"?: string | null,"status"?: string,"stripe_payment_intent"?: string | null,"stripe_session_id"?: string | null
+                  }
+                  Update: {
+                    "account_id"?: string | null,"account_name"?: string,"amount_cents"?: number,"created_at"?: string,"created_by"?: string | null,"credits"?: number,"currency"?: string,"id"?: string,"paid_at"?: string | null,"receipt_url"?: string | null,"refunded_at"?: string | null,"status"?: string,"stripe_payment_intent"?: string | null,"stripe_session_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "data_orders_account_id_fkey"
       columns: ["account_id"]
 isOneToOne: false
       referencedRelation: "data_accounts"
@@ -687,14 +713,14 @@ isOneToOne: false
                   ]
                 },"notification_prefs": {
                   Row: {
-                    "application_updates": boolean,"digest_sent_at": string | null,"job_alerts": boolean,"new_applicants": boolean,"product_news": boolean,"task_reminders": boolean,"updated_at": string,"user_id": string,"weekly_digest": boolean
+                    "api_credits": boolean,"application_updates": boolean,"digest_sent_at": string | null,"job_alerts": boolean,"new_applicants": boolean,"product_news": boolean,"task_reminders": boolean,"updated_at": string,"user_id": string,"weekly_digest": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "application_updates"?: boolean,"digest_sent_at"?: string | null,"job_alerts"?: boolean,"new_applicants"?: boolean,"product_news"?: boolean,"task_reminders"?: boolean,"updated_at"?: string,"user_id": string,"weekly_digest"?: boolean
+                    "api_credits"?: boolean,"application_updates"?: boolean,"digest_sent_at"?: string | null,"job_alerts"?: boolean,"new_applicants"?: boolean,"product_news"?: boolean,"task_reminders"?: boolean,"updated_at"?: string,"user_id": string,"weekly_digest"?: boolean
                   }
                   Update: {
-                    "application_updates"?: boolean,"digest_sent_at"?: string | null,"job_alerts"?: boolean,"new_applicants"?: boolean,"product_news"?: boolean,"task_reminders"?: boolean,"updated_at"?: string,"user_id"?: string,"weekly_digest"?: boolean
+                    "api_credits"?: boolean,"application_updates"?: boolean,"digest_sent_at"?: string | null,"job_alerts"?: boolean,"new_applicants"?: boolean,"product_news"?: boolean,"task_reminders"?: boolean,"updated_at"?: string,"user_id"?: string,"weekly_digest"?: boolean
                   }
                   Relationships: [
                     
@@ -1258,7 +1284,7 @@ isOneToOne: false
                            },
 "api_take":
 { Args: { "p_account": string,"p_jobs": (string)[] }; Returns: {
-              "charged": number,"fresh": number,"jobs": (string)[],"left_now": number,"ok": boolean,"reason": string
+              "charged": number,"fresh": number,"jobs": (string)[],"left_now": number,"low": boolean,"ok": boolean,"reason": string
             }[]
                            },
 "apply_to_job":
@@ -1266,6 +1292,9 @@ isOneToOne: false
                            },
 "attach_credit":
 { Args: { "p_job": string,"p_package"?: string }; Returns: string
+                           },
+"begin_data_refund":
+{ Args: { "p_order": string }; Returns: string
                            },
 "can_create_data_account":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1412,6 +1441,9 @@ isOneToOne: false
 "expire_jobs":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"finish_data_refund":
+{ Args: { "p_order": string }; Returns: undefined
+                           },
 "finish_queue":
 { Args: { "p_error"?: string,"p_final"?: boolean,"p_id": number }; Returns: undefined
                            },
@@ -1511,6 +1543,9 @@ isOneToOne: false
                            },
 "publish_job":
 { Args: { "p_job": string }; Returns: undefined
+                           },
+"record_data_payment":
+{ Args: { "p_amount": number,"p_currency": string,"p_event": string,"p_order": string,"p_payment_intent": string,"p_session": string,"p_type": string }; Returns: string
                            },
 "record_payment":
 { Args: { "p_amount": number,"p_currency": string,"p_event": string,"p_order": string,"p_payment_intent": string,"p_session": string,"p_type": string }; Returns: string
@@ -1647,6 +1682,9 @@ isOneToOne: false
 { Args: { "p_after_at"?: string,"p_after_slug"?: string,"p_limit"?: number }; Returns: {
               "published_at": string,"slug": string
             }[]
+                           },
+"start_data_order":
+{ Args: { "p_cents": number,"p_credits": number,"p_owner": string }; Returns: string
                            },
 "suspend_agency":
 { Args: { "p_agency": string,"p_reason": string }; Returns: undefined

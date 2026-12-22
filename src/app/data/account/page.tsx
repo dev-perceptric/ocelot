@@ -1,19 +1,18 @@
 import Link from "next/link";
 import { ButtonLink, Empty, Tag } from "@/components/ui";
-import { currentUser } from "@/lib/supabase/server";
+import { buying, myDataAccount, utcDay } from "@/lib/dataAccount";
+import { lastDays } from "@/lib/dataApi/usage";
 import { CreateAccount, Keys, Rename } from "./AccountParts";
+import { UseByDay } from "./UseByDay";
 
 export const dynamic = "force-dynamic";
 const MAX_KEYS = 5;
-// Months and days are counted in UTC, so the dates here are too.
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
-const KIND: Record<string, string> = { free: "Free this month", bought: "Bought", gift: "From Ocelot" };
+const DAYS = 30;
 
 export default async function DataAccount() {
-  const { supabase, user } = await currentUser();
-  if (!user) return null;
-  const { data: account, error } = await supabase.from("data_accounts").select("id, name, suspended_at").eq("owner_id", user.id).maybeSingle();
-  if (error) throw error;
+  const mine = await myDataAccount();
+  if (!mine) return null;
+  const { supabase, account } = mine;
 
   if (!account) {
     const { data: may } = await supabase.rpc("can_create_data_account");
@@ -29,15 +28,14 @@ export default async function DataAccount() {
     );
   }
 
-  // The balance first: asking for it adds this month's free credits, which the list below then shows.
-  const { data: balance, error: noBalance } = await supabase.rpc("data_balance").single();
-  if (noBalance) throw noBalance;
-  const [{ data: keys, error: noKeys }, { data: lots, error: noLots }] = await Promise.all([
+  const since = lastDays([], DAYS)[0].day;
+  const [{ data: balance, error: noBalance }, { data: keys, error: noKeys }, { data: days, error: noDays }, sale] = await Promise.all([
+    supabase.rpc("data_balance").single(),
     supabase.from("data_keys").select("id, name, hint, created_at, last_used_at").is("revoked_at", null).order("created_at"),
-    supabase.from("data_credits").select("id, kind, amount, used, expires_at").gt("expires_at", new Date().toISOString()).order("expires_at").order("created_at"),
+    supabase.from("data_usage").select("day, credits, jobs, calls").gte("day", since),
+    buying(supabase),
   ]);
-  if (noKeys ?? noLots) throw noKeys ?? noLots;
-  const open = (lots ?? []).filter((l) => l.used < l.amount || l.kind === "free");
+  if (noBalance ?? noKeys ?? noDays) throw noBalance ?? noKeys ?? noDays;
 
   return (
     <div className="flex flex-col gap-10">
@@ -53,23 +51,18 @@ export default async function DataAccount() {
         </p>
       </div>
 
-      <section aria-labelledby="credits">
-        <h2 id="credits" className="text-card font-bold">Credits</h2>
-        <p className="mt-2 text-title font-bold">{balance.left_now.toLocaleString("en-US")} left</p>
-        <p className="mt-1 max-w-[640px] text-body text-muted">One credit is one job, with its company. A job you already have is free for 90 days. The credits that end first are used first.</p>
-        <ul className="mt-4 max-w-[640px] divide-y divide-border border border-border bg-surface rounded-[var(--radius-card)]">
-          {open.map((l) => (
-            <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4">
-              <span className="text-body font-bold">{KIND[l.kind] ?? l.kind}</span>
-              <span className="text-body">{(l.amount - l.used).toLocaleString("en-US")} of {l.amount.toLocaleString("en-US")} left</span>
-              <span className="w-full text-meta text-muted">{l.kind === "free" ? `250 new ones arrive on ${day(l.expires_at)}` : `Use them by ${day(l.expires_at)}`}</span>
-            </li>
-          ))}
-        </ul>
+      <section aria-labelledby="credits" className="flex max-w-[640px] flex-wrap items-center justify-between gap-4 border border-border bg-surface p-5 rounded-[var(--radius-card)]">
+        <div>
+          <h2 id="credits" className="text-meta font-bold text-muted">Credits</h2>
+          <p className="text-title font-bold">{balance.left_now.toLocaleString("en-US")} left</p>
+        </div>
+        <ButtonLink href="/data/account/credits" variant="outline">{sale === "off" || account.suspended_at ? "See your credits" : "Add credits"}</ButtonLink>
       </section>
 
       <Keys max={MAX_KEYS} canCreate={!account.suspended_at}
-        keys={(keys ?? []).map((k) => ({ id: k.id, name: k.name, hint: k.hint, created: day(k.created_at), used: k.last_used_at ? day(k.last_used_at) : null }))} />
+        keys={keys.map((k) => ({ id: k.id, name: k.name, hint: k.hint, created: utcDay(k.created_at), used: k.last_used_at ? utcDay(k.last_used_at) : null }))} />
+
+      <UseByDay days={lastDays(days, DAYS)} />
     </div>
   );
 }

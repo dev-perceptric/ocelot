@@ -12,4 +12,6 @@ export const DATA_PACKS: DataPack[] = [
   { credits: 50_000, cents: 13900 },
   { credits: 200_000, cents: 34900 },
 ];
+// The pack someone picked, or null. The browser sends only the number of credits, so the price is always this list's.
+export const packOf = (credits: unknown): DataPack | null => DATA_PACKS.find((p) => String(p.credits) === credits) ?? null;
 export const perThousand = (p: DataPack) => dollars(Math.round((p.cents / p.credits) * 1000));

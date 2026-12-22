@@ -2,7 +2,7 @@
 
 Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
 
-**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is live. The pricing page went up before part 5, and says that packs aren't on sale yet.**
+**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is live. Part 4 (buying credits by card) is built, with sales switched off until the list under "Before anyone pays" is done. The pricing page went up before part 5, and changes by itself when the API and sales are switched on.**
 
 ## Who it's for
 
@@ -116,7 +116,7 @@ Each part is tested and can go live by itself.
 | 2 | **Accounts, keys and credits**, with the tests that prove one account can't see or spend another's | Everything after it depends on it |
 | 3 | **The calls**, in their own container, open to a few invited people for free | Real use shows what's missing before anyone pays |
 | 4 | **Buying credits**, use by day, and an email when credits run low | |
-| 5 | **Docs, and an invitation** to everyone on the early access list. The pricing page is built already: take "Not on sale yet" off it when part 4 goes live | The launch |
+| 5 | **Docs, and an invitation** to everyone on the early access list. The pricing page is built already and follows the switches in Admin | The launch |
 | 6 | Later, by demand: a company's tools and buying signals (3 credits), webhooks (Ocelot calls the customer when a new job fits), a connection for AI assistants (MCP), whole datasets, monthly plans | The early access list says which ones people want |
 
 About part 1:
@@ -137,7 +137,7 @@ About part 2 (`supabase/migrations/068_data_accounts.sql`):
 - `api_take` pays for a page of jobs in one step, all or nothing. It only accepts jobs read from employers' boards, and leaves out suspended companies and those that asked to be left out.
 - A company that asks can be left out of the API on its page in Admin. Its jobs stay on the website.
 - Admin → Jobs API lists the accounts, with a button to give credits and one to suspend.
-- Deleting a login deletes its data account, with any credits left. Part 4 has to say so before someone with bought credits does that.
+- Deleting a login deletes its data account, with any credits left. Settings says how many bought credits would be lost before someone does that.
 - `tests/db/race.sh` holds one call open while a second one arrives, to prove the same credit can't be spent twice.
 
 About part 3 (`supabase/migrations/069_data_api.sql`, `src/lib/dataApi/`, `src/app/v1/`):
@@ -150,6 +150,15 @@ About part 3 (`supabase/migrations/069_data_api.sql`, `src/lib/dataApi/`, `src/a
 - At most 3 searches run at the same moment for all customers together, and 12 more wait their turn, because the website uses the same database.
 - `removed` in a status answer means the company asked to be left out, was suspended, or the job is gone.
 - The filter for phone numbers was tried on 600 real posts: it found the numbers and left pay, dates and links alone. A number written in an unusual way can still slip through.
+
+About part 4 (`supabase/migrations/070_data_orders.sql`):
+- Credits are bought at `/data/account/credits`, on Stripe's own payment page. `start_data_order` saves the order with today's price first, and `record_data_payment` adds the credits when Stripe says it was paid. A different amount adds nothing and is written to the log for someone to look at.
+- Two switches decide who can buy. `app_settings.data_sales` (Admin → Jobs API → Selling credits) opens it to everyone with an account. While it's off, only Ocelot's admins can buy, so a first real purchase can be tried before customers see it. The pricing page offers packs once both `data_open` and `data_sales` are on.
+- Refund from Admin → Jobs API and never from Stripe's own page, because the button takes the unused credits back first. If Stripe doesn't answer, the order waits on "refunding" and the same button tries again.
+- An order stays when its account is deleted, with the account's name, because payments have to be kept for the books.
+- The account page shows 30 days of use by day.
+- An email goes out when under a fifth of the credits are left, and again only after new ones arrive. People can turn it off in Settings.
+- `tests/e2e/packs.cjs` buys, uses and refunds packs against a stand-in for Stripe.
 
 Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a page, without the time to send them):
 
@@ -177,6 +186,8 @@ Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a 
 | The code and the app images made private | Both | The list of about 44,600 boards is public. The server's updater can already use a GitHub token, so this is a token and an image login on the server, tested before the switch |
 | `api.joinocelot.com` in the domain settings | The owner | One record that points at the server |
 | `hello@joinocelot.com` reaching a real inbox (check) | The owner | Customers will write there |
+| Stripe's own steps: an ID document, a bank account, the two secrets on the server (`docs/setup.md`) | The owner | Card payments stay off at Stripe until they're done |
+| Stripe named on the Privacy page | Me, with the API terms | It gets the buyer's email and card. The page doesn't mention it yet |
 
 Later, once real money comes in, before a big contract, or right away if a company sends a legal letter: a short call with a lawyer about selling job text and personal details inside it. Employers own the words in their posts, so full text carries more risk than titles, places, dates and links. Until then, these keep the risk down: emails and phone numbers taken out of the text, a link back to every original post, a way for companies to be left out, and the description switch.
 

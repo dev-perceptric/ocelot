@@ -11,7 +11,7 @@ export default async function DataLayout({ children }: { children: React.ReactNo
   if (!user) redirect("/login?next=/data/account");
   return (
     <Workspace email={user.email ?? ""} space="Jobs API" switchTo={{ href: "/dashboard", label: "Back to Ocelot" }}
-      nav={[{ href: "/data/account", label: "Keys and credits", icon: "key", exact: true }, { href: "/data/account/start", label: "First steps", icon: "guide" }]}>
+      nav={[{ href: "/data/account", label: "Keys and use", icon: "key", exact: true }, { href: "/data/account/credits", label: "Credits", icon: "billing" }, { href: "/data/account/start", label: "First steps", icon: "guide" }]}>
       {children}
     </Workspace>
   );
