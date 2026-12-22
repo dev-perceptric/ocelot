@@ -104,7 +104,7 @@ export const SIGNAL_PAGES: SignalPage[] = [
     why: "There's nothing to replace and nobody defending an old choice. The first person in a team usually picks the tools, the process and the outside help, and those choices tend to last for years.",
     act: [["Offer a starter kit", "A template or a simple plan helps someone who's building alone, and they'll remember where it came from."], ["Keep the first step small", "A new team often has a modest budget, so a low starting price or a trial is easier to accept."], ["Speak to the founder", "Before the hire is made, the founder is usually doing that job, and they know exactly what's missing."]],
     opener: "I saw you're hiring your first salesperson. We've helped other founders set up that first month, and I'm happy to share the plan we use.",
-    careful: "\"First\" sometimes means the first in one country or one product. The rest of the post usually makes it clear.",
+    careful: "Some posts ask for someone who has been a first hire before, and \"first\" can also mean the first in one country. Read the sentence to see which one it is.",
     photo: "hired", alt: "A smiling man resting his head on his hand", related: ["hires-your-buyer", "growing-team", "entering-new-markets"], solution: "agencies",
   },
   {

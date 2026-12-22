@@ -6,7 +6,7 @@ import { countJobs, hiringCompanies, searchJobs, type SearchInput } from "@/lib/
 import { createVisitor } from "@/lib/supabase/server";
 import { CATEGORIES } from "@/lib/taxonomy";
 import { SIGNAL_PAGES } from "@/lib/signalPages";
-import { asQuery, countLine, isSystem, pickByKey, pickSearch, quoteFor, stackOf, toolIn, toolLogo, toolsIn, TOOLS, TOPICS, type Pick, type Quote, type Stack } from "./signals";
+import { asQuery, countLine, isOwnFirst, isSystem, pickByKey, pickSearch, quoteFor, stackOf, toolIn, toolLogo, toolsIn, TOOLS, TOPICS, type Pick, type Quote, type Stack } from "./signals";
 
 // The live numbers and examples on the home page. Counts change slowly, so they're kept for a day and shared by every
 // visitor; the companies and jobs under them are at most 5 minutes old (searchJobs keeps those).
@@ -72,8 +72,10 @@ const cachedSignals = unstable_cache(async (key: string): Promise<Signals> => {
     }];
   });
   // Companies with a logo first, so the examples are easy to recognise.
-  return { total, rows: rows.sort((a, b) => Number(Boolean(b.logo)) - Number(Boolean(a.logo))).slice(0, 6) };
-}, ["home-signals-v3"], { revalidate: 3600 });
+  // For a first hire, the companies that say it about themselves come before that.
+  const own = (r: SignalRow) => Number(pick.key.startsWith("first-") && isOwnFirst(r.quote));
+  return { total, rows: rows.sort((a, b) => own(b) - own(a) || Number(Boolean(b.logo)) - Number(Boolean(a.logo))).slice(0, 6) };
+}, ["home-signals-v5"], { revalidate: 3600 });
 
 export async function signalsFor(pick: Pick): Promise<Signals> {
   if (!supabaseReady) return { total: 0, rows: [] };
@@ -144,7 +146,7 @@ const cachedExamples = unstable_cache(async (): Promise<Example[]> => {
   }
   if (out.length < SIGNAL_PAGES.length * 0.7) throw new Error("signal examples: too many empty");
   return out;
-}, ["signal-examples-v3"], { revalidate: 21_600 });
+}, ["signal-examples-v5"], { revalidate: 21_600 });
 // Several parts of a page ask for these at once, so one request looks them up only once.
 export const signalExamples = cache(async (): Promise<Example[]> => {
   if (!supabaseReady) return [];

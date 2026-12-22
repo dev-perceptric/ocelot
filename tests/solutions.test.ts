@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { countLine, pickByKey, pickHref, PICKS, pickSearch, stackOf, strength, suggest, TOOLS, TOPIC_GROUPS, TOPICS } from "../src/lib/home/signals.ts";
+import { countLine, isOwnFirst, pickByKey, pickHref, PICKS, pickSearch, stackOf, strength, suggest, TOOLS, TOPIC_GROUPS, TOPICS } from "../src/lib/home/signals.ts";
 import { FACES, facesFor, PLANNED, SIGNAL_GROUPS, SIGNAL_PAGES, signalPage } from "../src/lib/signalPages.ts";
 import { GROUPS, solutionBySlug, SOLUTIONS } from "../src/lib/solutions.ts";
 import { ROLES } from "../src/lib/taxonomy.ts";
@@ -55,6 +55,13 @@ test("a live count reads well for every kind of search", () => {
   assert.equal(countLine(pickByKey("role-devops")!, 12), "12 live DevOps and SRE jobs");
   assert.equal(countLine(pickByKey("leaders-sales")!, 40), "40 live jobs for sales leaders");
   assert.equal(countLine(pickByKey("soc-2")!, 0), null);
+});
+
+test("a company making its own first hire comes before one asking for the experience", () => {
+  const q = (before: string) => ({ before, match: "first sales hire", after: "" });
+  for (const s of ["Ownership: As our ", "You'll be the ", "You will be our very ", "This person will be "]) assert.ok(isOwnFirst(q(s)), s);
+  for (const s of ["Previous founder, early operator, or ", "Experience as a ", "Prior experience as the ", "You have been the ", "Experience being the ", "at a startup, ideally as the "]) assert.ok(!isOwnFirst(q(s)), s);
+  assert.equal(isOwnFirst(null), false);
 });
 
 test("no animation name is used by two style files", () => {

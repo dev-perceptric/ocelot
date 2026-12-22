@@ -110,6 +110,9 @@ export const pickHref = (p: Pick) => (p.q ? jobsHref(p.q)
   : `/jobs?${p.role ? `role=${p.role}` : `category=${p.category}`}${p.industry ? `&industry=${p.industry}` : ""}${p.level ? `&level=${p.level.join(",")}` : ""}`);
 // The same search for the server (searchJobs), so a count always matches the page it links to.
 export const pickSearch = (p: Pick) => ({ q: p.q ? asQuery(p.q) : undefined, category: p.category, role: p.role, industry: p.industry, level: p.level });
+// "As our first sales hire" is a company starting a team. "Experience as a first sales hire" is only asking for someone
+// who has done it before, so those posts come after.
+export const isOwnFirst = (q: Quote | null) => !!q && /\b(our|the|be|their|we.re hiring a|looking for a)(\s+(very|founding))?\s*$/i.test(q.before) && !/\b(experience|previous|prior|former|been|ideally)\b[^.]*$/i.test(q.before);
 // How many live jobs a search finds, in words. Null when there's no number to show.
 export function countLine(p: Pick, total: number): string | null {
   if (!total) return null;

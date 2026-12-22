@@ -110,6 +110,7 @@ async function Live({ s }: { s: SignalPage }) {
 }
 
 const called = (p: Pick) => (p.q && toolLogo(p.q) ? <Name>{p.q}</Name> : capital(p.label));
+const inText = (p: Pick) => (p.q ? <>mention {toolLogo(p.q) ? <Name>{p.q}</Name> : p.q}</> : <>for {called(p)}</>);
 // The live size of each clue, the first one in large type.
 async function Numbers({ s }: { s: SignalPage }) {
   let rows: { key: string; name: React.ReactNode; href: string; n: number }[], title = "Live jobs with this signal", under: React.ReactNode, cap = "Live jobs by clue";
@@ -123,7 +124,7 @@ async function Numbers({ s }: { s: SignalPage }) {
     const picks = s.clues.map((k) => pickByKey(k)!);
     const totals = await Promise.all(picks.map(async (p) => (await signalsFor(p)).total));
     rows = picks.map((p, i) => ({ key: p.key, name: called(p), href: pickHref(p), n: totals[i] })).filter((r) => r.n);
-    under = rows.length ? <>{pickByKey(rows[0].key)?.q ? "mention " : "for "}{rows[0].name}</> : null;
+    under = rows.length ? inText(pickByKey(rows[0].key)!) : null;
   }
   if (!rows.length) return <><h2 className="h3">{title}</h2><p className="p">The numbers didn&apos;t load this time. You can still see the companies above.</p></>;
   const top = Math.max(...rows.map((r) => r.n));
