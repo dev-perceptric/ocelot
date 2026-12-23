@@ -1,8 +1,51 @@
 -- Unlimited API accounts, for Ocelot's own products (Omniscient first), and finding companies by their website
--- (docs/m16-jobs-api.md, "Unlimited accounts"). Only an admin turns it on; the account's owner can see it and can't change it.
+-- (docs/m16-jobs-api.md, "Unlimited accounts"). Only Ocelot's owner turns it on, for one
+-- account at a time; the account's own person can see it and can't change it.
 
 alter table public.data_accounts add column unlimited boolean not null default false;
 comment on column public.data_accounts.unlimited is 'No credits and no daily limit. For Ocelot''s own products.';
+create unique index data_accounts_one_unlimited on public.data_accounts (unlimited) where unlimited;
+
+-- ---------- Ocelot's owner ----------
+-- One admin is the owner. This repo is public, so who that is isn't written here: it's set by hand in the database
+-- (docs/m16-jobs-api.md). Until then nobody is, and nobody can turn unlimited on. The app's own server key can read who
+-- the admins are and can't change it.
+alter table public.platform_admins add column owner boolean not null default false;
+create unique index platform_admins_one_owner on public.platform_admins (owner) where owner;
+revoke insert, update, delete, truncate on public.platform_admins from public, anon, authenticated, service_role;
+
+create function public.is_platform_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from platform_admins where user_id = auth.uid() and owner)
+$$;
+
+create function public.set_data_unlimited(p_account uuid, p_on boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_platform_owner() then raise exception 'Only Ocelot''s owner can change this.' using errcode = '42501'; end if;
+  if p_on and exists (select 1 from data_accounts where unlimited and id <> p_account) then
+    raise exception 'Another account is unlimited. Turn that one off first.' using errcode = 'P0001';
+  end if;
+  update data_accounts set unlimited = p_on where id = p_account and unlimited is distinct from p_on;
+  if found then
+    insert into audit_events (actor_id, action, target_table, target_id)
+    values (auth.uid(), case when p_on then 'data.unlimited' else 'data.limited' end, 'data_accounts', p_account);
+  end if;
+end $$;
+revoke execute on function public.is_platform_owner(), public.set_data_unlimited(uuid, boolean) from public, anon, service_role;
+grant execute on function public.is_platform_owner(), public.set_data_unlimited(uuid, boolean) to authenticated;
+
+-- The function above is the only way in, even for the app's own server key.
+create function public.data_accounts_keep_unlimited() returns trigger language plpgsql as $$
+begin
+  if current_user in ('anon', 'authenticated', 'service_role')
+    and new.unlimited is distinct from (case when tg_op = 'UPDATE' then old.unlimited else false end) then
+    raise exception 'Only Ocelot''s owner can change this.' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+create trigger data_accounts_keep_unlimited before insert or update on public.data_accounts
+  for each row execute function public.data_accounts_keep_unlimited();
 
 -- ---------- Each call ----------
 -- api_call as in 069_data_api.sql, with whether the account is unlimited. An unlimited account has no daily limit.

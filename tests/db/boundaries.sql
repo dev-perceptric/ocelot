@@ -2425,8 +2425,29 @@ select create_data_key('Omni key') as omni_key \gset
 reset role;
 select encode(sha256(convert_to(:'omni_key', 'UTF8')), 'hex') as omni_hash \gset
 select pg_temp.expect((select not unlimited and not paid from api_call(:'omni_hash')), 'an account starts with limits');
-update data_accounts set unlimited = true where id = :'omni';
+-- Only Ocelot's owner turns it on, one account at a time, and never the app's server key.
+insert into platform_admins (user_id) values (:'pat_id');
+select pg_temp.act(:'pat_id');
+select pg_temp.fails(format('select set_data_unlimited(%L, true)', :'omni'), 'an admin who isn''t the owner can''t make an account unlimited');
+select pg_temp.fails($$update platform_admins set owner = true$$, 'or make themselves the owner');
+reset role;
+set role service_role;
+select pg_temp.fails($$update data_accounts set unlimited = true$$, 'the server key can''t turn it on');
+select pg_temp.fails($$update platform_admins set owner = true$$, 'or pick the owner');
+select pg_temp.fails($$insert into platform_admins (user_id, owner) values (gen_random_uuid(), true)$$, 'or add one');
+reset role;
+update platform_admins set owner = true where user_id = :'pat_id';
+select pg_temp.fails(format('insert into platform_admins (user_id, owner) values (%L, true)', :'omni_id'), 'there is one owner');
+select pg_temp.act(null);
+select pg_temp.fails(format('select set_data_unlimited(%L, true)', :'omni'), 'someone signed out can''t turn it on');
+select pg_temp.act(:'pat_id');
+select set_data_unlimited(:'omni', true);
+select pg_temp.fails(format('select set_data_unlimited(%L, true)', :'pat'), 'a second account can''t be unlimited');
+reset role;
+select pg_temp.expect((select count(*) = 1 from audit_events where action = 'data.unlimited' and target_id = :'omni' and actor_id = :'pat_id'), 'and the owner''s change is in the audit log');
+delete from platform_admins where user_id = :'pat_id';
 select pg_temp.act(:'omni_id');
+select pg_temp.fails(format('select set_data_unlimited(%L, false)', :'omni'), 'the account itself can''t turn it off');
 select pg_temp.expect((select unlimited from data_accounts), 'the owner sees that it''s unlimited');
 select pg_temp.fails($$update data_accounts set unlimited = false$$, 'and can''t change it');
 select pg_temp.act(:'pat_id');

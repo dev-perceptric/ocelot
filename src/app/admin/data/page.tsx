@@ -16,10 +16,11 @@ const STATUS = {
 
 // Accounts for the jobs API (docs/m16-jobs-api.md), newest first, and the companies left out of it.
 export default async function DataAccounts({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  await requireAdmin();
+  const { supabase } = await requireAdmin();
   const page = Math.max(1, Number((await searchParams).page) || 1);
   const db = createAdmin();
   const now = new Date().toISOString();
+  const { data: owner } = await supabase.rpc("is_platform_owner");
   const [{ data: settings }, { data, error }, { data: hidden }, { data: invites }, { data: orders, error: noOrders }] = await Promise.all([
     db.from("app_settings").select("data_open, data_texts, data_sales").single(),
     db.from("data_accounts").select("id, name, owner_id, unlimited, suspended_at, suspended_reason, created_at, data_keys(revoked_at), data_credits(amount, used, expires_at), data_agreements(version), data_usage(jobs, companies, credits, calls)")
@@ -60,7 +61,7 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
                     <Td>{sum(r.data_usage.map((u) => u.calls))}</Td>
                     <Td>{r.data_keys.filter((k) => !k.revoked_at).length}</Td>
                     <Td className="whitespace-nowrap text-meta">{day(r.created_at)}</Td>
-                    <Td><DataAccountActions id={r.id} name={r.name} suspended={Boolean(r.suspended_at)} unlimited={r.unlimited} /></Td>
+                    <Td><DataAccountActions id={r.id} name={r.name} suspended={Boolean(r.suspended_at)} unlimited={r.unlimited} owner={Boolean(owner)} /></Td>
                   </tr>
                 ))}
               </tbody>

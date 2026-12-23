@@ -931,14 +931,14 @@ isOneToOne: false
                   ]
                 },"platform_admins": {
                   Row: {
-                    "user_id": string
+                    "owner": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "user_id": string
+                    "owner"?: boolean,"user_id": string
                   }
                   Update: {
-                    "user_id"?: string
+                    "owner"?: boolean,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -1638,6 +1638,9 @@ isOneToOne: false
 "is_org_member":
 { Args: { "p_org": string,"p_roles"?: (string)[] }; Returns: boolean
                            },
+"is_platform_owner":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "job_missing":
 { Args: { "j": Omit<Database["public"]['Tables']["jobs"]['Row'], Database["public"]['Tables']["jobs"]['ComputedFields']> }; Returns: string
                            },
@@ -1817,6 +1820,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "area": string,"jobs": number,"place": string
             }[]
+                           },
+"set_data_unlimited":
+{ Args: { "p_account": string,"p_on": boolean }; Returns: undefined
                            },
 "set_default_resume":
 { Args: { "p_doc": string }; Returns: undefined

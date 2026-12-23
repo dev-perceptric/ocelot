@@ -143,10 +143,11 @@ export function RefundUnused({ id, name, back, unused, credits }: { id: string; 
   );
 }
 
-export function DataAccountActions({ id, name, suspended, unlimited }: { id: string; name: string; suspended: boolean; unlimited: boolean }) {
+// owner: only Ocelot's owner sees the unlimited switch, and the database checks it again.
+export function DataAccountActions({ id, name, suspended, unlimited, owner }: { id: string; name: string; suspended: boolean; unlimited: boolean; owner: boolean }) {
   return (
     <div className="flex flex-wrap justify-end gap-2">
-      {unlimited ? (
+      {!owner ? null : unlimited ? (
         <Act label="Use credits" okText="It uses credits again" run={async () =>
           (await askConfirm({ title: `Stop unlimited use for ${name}?`, body: "It goes back to using credits and the usual limits right away, so whatever depends on it may stop working.", confirm: "Stop unlimited", danger: true })) ? A.setDataUnlimited(id, false) : null} />
       ) : (
