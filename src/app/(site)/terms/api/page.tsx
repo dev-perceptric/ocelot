@@ -22,7 +22,7 @@ export default function ApiTerms() {
             <>
               <p>These terms cover the Ocelot API at api.joinocelot.com, the keys you make for it, and everything you get from it.</p>
               <ul>
-                <li><strong>&quot;We&quot; and &quot;us&quot;</strong> mean Perceptric LLC, the company in Delaware, United States, that runs Ocelot.{ADDRESS ? ` Our address is ${ADDRESS}.` : null}</li>
+                <li><strong>&quot;We&quot; and &quot;us&quot;</strong> mean Perceptric LLC, the company in Delaware, United States, that runs Ocelot. Our address is {ADDRESS}.</li>
                 <li><strong>&quot;You&quot;</strong> means the business that has the API account.</li>
                 <li><strong>&quot;The data&quot;</strong> means anything the API sends you, such as jobs, company details and counts.</li>
               </ul>

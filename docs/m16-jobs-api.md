@@ -254,7 +254,7 @@ Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a 
 
 | Needed | Who | Why |
 |---|---|---|
-| API terms at `/terms/api`, with a box to agree to them | Built. The owner adds the registered address in `src/lib/apiTerms.ts` | They say what buyers may do, that the raw data can't be resold, and how refunds and tax work |
+| API terms at `/terms/api`, with a box to agree to them | Built | They say what buyers may do, that the raw data can't be resold, and how refunds and tax work |
 | The code and the app images made private | Both | The list of about 44,600 boards is public. The server's updater can already use a GitHub token, so this is a token and an image login on the server, tested before the switch |
 | `api.joinocelot.com` in the domain settings | The owner | One record that points at the server |
 | `hello@joinocelot.com` reaching a real inbox (check) | The owner | Customers will write there |

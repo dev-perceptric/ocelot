@@ -15,7 +15,7 @@
 | 9 | `hello@joinocelot.com` must reach a real inbox | Both pages give it as the contact. Set up forwarding in Namecheap or an inbox before launch |
 | 10 | Retention periods for email logs, server logs and backups | The Privacy page says "only as long as needed"; real numbers are better |
 | 11 | Résumé check wording on the Privacy page and in the check's dialog | It says the résumé text goes to Anthropic for the check, is not stored by Ocelot, and that only the result is saved. Under Decree 13/2023, check whether running the check counts as consent for the transfer |
-| 12 | API terms (`/terms/api`): liability limit, Delaware law and courts, and the rule against reselling the data | Written in plain words and not reviewed by a lawyer yet. The registered address is empty in `src/lib/apiTerms.ts` |
+| 12 | API terms (`/terms/api`): liability limit, Delaware law and courts, and the rule against reselling the data | Written in plain words and not reviewed by a lawyer yet. The registered address is in `src/lib/apiTerms.ts` |
 | 13 | People named in job posts we sell through the API | The Privacy page says how to have a name taken out, and Admin → Removals does it. Check whether the EU, UK or California rules ask for more |
 
 When the pages change, update the "Last updated" date at the top of each. When the API terms change, add a migration with the new `data_terms_version()`, change `TERMS_VERSION`, and email API customers 30 days before.

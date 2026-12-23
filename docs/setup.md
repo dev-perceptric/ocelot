@@ -31,7 +31,7 @@ Where it stands (22 December 2026): the account is verified, and the live webhoo
 The same webhook and secrets also take payments for API credits, so there's nothing more to set up at Stripe for those. Once steps 1 to 5 are done:
 
 7. To do: buy a 2,000 credit pack yourself at `/data/account/credits` (admins can buy before anyone else), check the credits and the receipt arrive, then refund it from Admin → API.
-8. To do: put the company's registered address in `src/lib/apiTerms.ts` (section 1 of `/terms/api` shows it), then turn on Admin → API → Selling credits.
+8. To do: once step 7 works, turn on Admin → API → Selling credits.
 
 To try it first without real money, use test mode: its own API key and its own webhook (step 3), then card 4242 4242 4242 4242.
 

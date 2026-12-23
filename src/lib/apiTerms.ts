@@ -5,8 +5,8 @@
 export const TERMS_VERSION = "2026-12-23";
 export const TERMS_DAY = new Date(TERMS_VERSION).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 
-// Perceptric LLC's registered address, for section 1. The terms leave the sentence out while this is empty.
-export const ADDRESS: string | null = null;
+// Perceptric LLC's registered address, for section 1.
+export const ADDRESS = "16192 Coastal Highway, Lewes, DE 19958, USA";
 
 // What the database gets: the version when the box is ticked, and nothing when it isn't. The form sends the version it
 // showed, so someone with an old page open is asked to look at the new terms.
