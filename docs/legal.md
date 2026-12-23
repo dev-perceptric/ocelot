@@ -1,15 +1,15 @@
 # Terms and Privacy: open points for legal review
 
-`/terms` and `/privacy` are first drafts written from how Ocelot actually works today. Before the public beta, a lawyer should review them and settle these points.
+`/terms` (a formal agreement) and `/privacy` are written from how Ocelot actually works today, and no lawyer has reviewed them yet. Before the public beta, a lawyer should review them and settle these points.
 
 | # | Point | Why it matters |
 |---|---|---|
-| 1 | The legal entity that runs Ocelot, its registered address and country | Both pages say "Ocelot"; they need the real company name. It also decides the governing law |
-| 2 | Governing law and where disputes are handled | Not in the Terms yet |
+| 1 | The legal entity that runs Ocelot, its registered address and country | The Terms name Perceptric LLC and its address. The Privacy page still says "Ocelot" |
+| 2 | Governing law and where disputes are handled | Not in the Terms yet. The API terms use Delaware law and courts. Adding it to `/terms` is an important change, so users need a notice first (Section 10.2) |
 | 3 | Vietnam Decree 13/2023 on personal data protection: consent wording, the data protection impact assessment, and the cross-border transfer filing (data is stored in Singapore) | Most candidates are in Vietnam (check) |
 | 4 | Singapore PDPA and other Southeast Asian laws for candidates and employers there | Launch market is Vietnam and Southeast Asia |
 | 5 | Minimum age (16 now) | Labour and data rules for minors differ by country |
-| 6 | Liability wording (section 9 of the Terms) | Plain-language placeholder |
+| 6 | Liability wording (section 9 of the Terms) | Formal wording, with no cap in dollars. Many candidates are consumers, and some countries (the EU and UK, check) want consumer terms to be easy to understand, so ask whether a plain summary is needed |
 | 7 | Paid listings: refund wording, tax and invoices | Needed before payments ship (Milestone 5) |
 | 8 | Data processing terms with OVHcloud, Resend, Google and Anthropic | The Privacy page lists them as service providers. Anthropic (Claude API) gets a résumé's text and a job post only when a candidate runs a résumé check (`docs/m12-resume-check.md`); confirm its commercial terms (no training on API data, how long it keeps requests) and the transfer to the US |
 | 9 | `hello@joinocelot.com` must reach a real inbox | Both pages give it as the contact. Set up forwarding in Namecheap or an inbox before launch |

@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 
+// The parts of a contract: a numbered clause, and a term where it's defined.
+export const Clause = ({ n, title, children }: { n: string; title: string; children: ReactNode }) => <p><strong>{n} {title}.</strong> {children}</p>;
+export const Term = ({ children }: { children: ReactNode }) => <strong>“{children}”</strong>;
+
 // Long-form pages (Terms, Privacy): Lora body at a readable width, numbered sections with anchors.
 export function LegalPage({ title, updated, intro, sections }: {
   title: string;

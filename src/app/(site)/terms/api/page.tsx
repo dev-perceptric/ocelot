@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { LegalPage } from "@/components/LegalPage";
+import { Clause, LegalPage, Term } from "@/components/LegalPage";
 import { ADDRESS, TERMS_DAY } from "@/lib/apiTerms";
 
 export const metadata: Metadata = {
@@ -14,8 +13,6 @@ export const metadata: Metadata = {
 // rule here changes, its version changes too, and customers get an email 30 days before (Section 16). Other pages and an
 // email name sections by number, so keep the order. docs/legal.md lists the points for a lawyer.
 const MAIL = <a href="mailto:hello@joinocelot.com">hello@joinocelot.com</a>;
-const Clause = ({ n, title, children }: { n: string; title: string; children: ReactNode }) => <p><strong>{n} {title}.</strong> {children}</p>;
-const Term = ({ children }: { children: ReactNode }) => <strong>“{children}”</strong>;
 
 export default function ApiTerms() {
   return (
