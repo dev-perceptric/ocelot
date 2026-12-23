@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 // One board run at a time on this machine; a run that's still going makes the next call skip boards.
 let boardsBusy = false;
 
-// The worker calls this every hour with its key. Emails are queued before answering. Job boards (sync,
-// discovery, then logos) and what posts say about companies run after the answer, for up to about 50 minutes, so the worker's call stays short.
+// The worker calls this every hour with its key. Emails are queued before answering. Job boards (sync
+// and discovery together, then logos) and what posts say about companies run after the answer, for up to about 50 minutes, so the worker's call stays short.
 export async function POST(req: NextRequest) {
   // The public web app on the VPS sets CRON_DISABLED=1: the hourly run happens on ocelot-jobs instead (deploy/ocelot-jobs).
   if (process.env.CRON_DISABLED === "1") return NextResponse.json({ error: "not here" }, { status: 404 });
@@ -41,8 +41,10 @@ export async function POST(req: NextRequest) {
         const terms = await runTerms().catch((e) => { console.error("cron terms failed", e); return -1; });
         // Sync and discovery share the space left under the cap. If it can't be read, nothing new comes in this hour.
         const room = await roomLeft().catch((e) => { console.error("cron cap failed", e); return { left: 0 }; });
-        const synced = await runSources(room).catch((e) => { console.error("cron sources failed", e); return -1; });
-        const found = await runDiscovery(room).catch((e) => { console.error("cron discovery failed", e); return -1; });
+        const [synced, found] = await Promise.all([
+          runSources(room).catch((e) => { console.error("cron sources failed", e); return -1; }),
+          runDiscovery(room).catch((e) => { console.error("cron discovery failed", e); return -1; }),
+        ]);
         const logos = await runLogos().catch((e) => { console.error("cron logos failed", e); return -1; });
         // A promotion can end with no change to the job, so the shown copy of each job is rechecked once an hour
         // (036_search_speed.sql), before the page counts.

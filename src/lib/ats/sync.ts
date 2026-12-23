@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { createAdmin } from "@/lib/supabase/server";
 import { detailUrl, feedCompany, feedUrl, isClassic, nextPageUrl, parseDetail, parseFeed, type Provider, type RawJob } from "./boards";
 import { guessRole, importedSlug, toJob } from "./normalize";
+import { runLanes } from "./lanes";
 import { paceKey, pacer, RateLimited } from "./pace";
 import { goneFrom, recheckNow, savedRef, type Live } from "./plan";
 import { openJobs, READERS, type Get, type Read, type ReadOpts } from "./readers";
@@ -25,8 +26,8 @@ const HOUR = 3_600_000;
 const WRITE_BATCH = 200;
 // Rows asked for by id or address in one call, so the web address stays short, and the most rows one answer holds.
 const ASK_BATCH = 100, PAGE = 1000;
-// New jobs opened on one board in one sync. A board with more comes back a few hours later for the next ones.
-const OPEN_NEW = 1000, MORE_LEFT = 20, COME_BACK_HOURS = 4;
+// New jobs opened on one board in one sync. A board with more comes back an hour later for the next ones.
+const OPEN_NEW = 500, MORE_LEFT = 20, COME_BACK_HOURS = 1;
 // Change this when jobs are read from feeds in a new way, so unchanged feeds are read again once.
 const READ_VERSION = 2;
 
@@ -114,8 +115,8 @@ async function savedJobs(db: ReturnType<typeof createAdmin>, src: Source, blankT
   }
 }
 
-// `read`: the board as just read, when the caller has it (discovery), so it isn't fetched twice. `openNew`: new job
-// pages opened now; the hourly run opens the rest.
+// `read`: a new board as discovery just read it, so it isn't fetched twice. Discovery opens only a few of its jobs; the
+// board is due again at once, and the hourly run opens the rest. `openNew`: new job pages opened now.
 export async function syncSource(src: Source, { fetchImpl = fetch, room = { left: Infinity }, read: had, openNew = OPEN_NEW }: { fetchImpl?: typeof fetch; room?: Room; read?: Read; openNew?: number } = {}): Promise<SyncResult> {
   const db = createAdmin();
   const provider = src.provider as Provider;
@@ -138,9 +139,9 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
     const wanted = src.niche_only ? ourTitle : anyTitle;
     const opens = opensPages(provider);
     let saved: Saved[] | null = null;
-    let read = had && !opens ? had : null;
+    let read = had ?? null;
     const refused = new Set(src.refused);
-    if (opens) {
+    if (opens && !had) {
       saved = await savedJobs(db, src);
       // A SmartRecruiters job saved without its text is opened as if it were new.
       const noText = new Set(provider === "smartrecruiters" ? (await savedJobs(db, src, true)).map((j) => j.ref) : []);
@@ -265,8 +266,8 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
 
     const imported = live.length - closed + added + reopened;
     // More to open: back in a few hours instead of at the next usual time.
-    const more = read.waiting.length > MORE_LEFT && read.jobs.length > 0 && room.left > 0;
-    const last = more ? now.getTime() - Math.max(0, src.sync_hours - COME_BACK_HOURS) * HOUR : now.getTime();
+    const more = read.waiting.length > (had ? 0 : MORE_LEFT) && read.jobs.length > 0 && room.left > 0;
+    const last = more ? now.getTime() - Math.max(0, src.sync_hours - (had ? 0 : COME_BACK_HOURS)) * HOUR : now.getTime();
     await save({ last_synced_at: new Date(last).toISOString(), last_error: null, last_seen: read.listed.length, last_imported: imported, feed_hash: left ? null : feed, refused: stillRefused });
     return { seen: read.listed.length, imported, added, updated, closed };
   } catch (e) {
@@ -290,36 +291,22 @@ export async function roomLeft(): Promise<Room> {
   return { left: Math.max(0, settings.max_imported_jobs - (count ?? 0)) };
 }
 
-// One hourly run: every board due a sync, twelve at a time and at most four of one system, for up to 33 minutes. A
+// One hourly run: every board due a sync, 24 at a time, the systems taking turns (lanes.ts), for up to 41 minutes. A
 // system that asked us to slow down is left alone, and its boards stay first in line.
-export async function runSources(room: Room, budgetMs = 33 * 60_000): Promise<number> {
+export const BOARD_MINUTES = 41;
+export async function runSources(room: Room, budgetMs = BOARD_MINUTES * 60_000): Promise<number> {
   const db = createAdmin();
-  const stopAt = Date.now() + budgetMs;
-  const tried = new Set<string>();
-  const active = new Map<string, number>();
-  const resting = () => [...active.keys()].filter((p) => p !== "workday" && pacer.paused(p));
   let ok = 0;
-  while (Date.now() < stopAt) {
-    const { data: due, error } = await db.rpc("due_sources", { p_limit: PAGE, p_skip: resting() });
-    if (error) throw error;
-    const queue = (due ?? []).filter((s) => !tried.has(s.id));
-    if (!queue.length) break;
-    await Promise.all(Array.from({ length: 12 }, async () => {
-      while (queue.length && Date.now() < stopAt) {
-        const skip = resting();
-        const i = queue.findIndex((s) => !skip.includes(s.provider) && (active.get(s.provider) ?? 0) < 4);
-        if (i < 0) {
-          if (queue.every((s) => skip.includes(s.provider))) return;
-          await new Promise((r) => setTimeout(r, 200));
-          continue;
-        }
-        const [s] = queue.splice(i, 1);
-        tried.add(s.id);
-        active.set(s.provider, (active.get(s.provider) ?? 0) + 1);
-        try { await syncSource(s, { room }); ok++; } catch (e) { if (!(e instanceof RateLimited)) console.error(`sync ${s.provider}/${s.board} failed`, e); }
-        finally { active.set(s.provider, active.get(s.provider)! - 1); }
-      }
-    }));
-  }
+  await runLanes({
+    refill: async (skip) => {
+      const { data, error } = await db.rpc("due_sources", { p_limit: PAGE, p_skip: skip });
+      if (error) throw error;
+      return data ?? [];
+    },
+    idOf: (s) => s.id, paused: pacer.paused, stopAt: Date.now() + budgetMs, workers: 24,
+    work: async (s) => {
+      try { await syncSource(s, { room }); ok++; } catch (e) { if (!(e instanceof RateLimited)) console.error(`sync ${s.provider}/${s.board} failed`, e); }
+    },
+  });
   return ok;
 }

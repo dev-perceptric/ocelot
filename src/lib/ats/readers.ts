@@ -1,9 +1,10 @@
 // Job boards read through more than one call: Workday, BambooHR, Breezy, Rippling, Pinpoint, Teamtailor, Personio,
-// Jobvite, JazzHR and iCIMS. Each reader lists the whole board, keeps the jobs whose title Ocelot wants, and opens the
+// Jobvite, JazzHR, iCIMS and Oracle. Each reader lists the whole board, keeps the jobs whose title Ocelot wants, and opens the
 // ones it's asked to (`need`: new jobs, and saved ones due another look) for their text and place. Pages that only show HTML are read from the JobPosting data
 // they carry for search engines. Plain functions with no app imports, so tests can run them on saved pages.
 
 import type { RawJob } from "./boards.ts";
+import { siteCompany } from "./names.ts";
 import { RateLimited } from "./pace.ts";
 import { workdayRef } from "./plan.ts";
 
@@ -18,7 +19,7 @@ export type ReadOpts = { get: Get; wanted: (title: string) => boolean; all?: boo
 // data. limited: the system asked for fewer requests before every job was opened.
 export type Read = { jobs: RawJob[]; company: string | null; listed: string[]; complete: boolean; waiting: string[]; blank: string[]; limited?: boolean };
 
-export const MORE_PROVIDERS = ["workday", "bamboohr", "breezy", "rippling", "pinpoint", "teamtailor", "personio", "jobvite", "jazzhr", "icims"] as const;
+export const MORE_PROVIDERS = ["workday", "bamboohr", "breezy", "rippling", "pinpoint", "teamtailor", "personio", "jobvite", "jazzhr", "icims", "oracle"] as const;
 export type MoreProvider = (typeof MORE_PROVIDERS)[number];
 // The most jobs listed from one board. Few companies have more, and the rest would crowd out everyone else.
 export const MAX_LISTED = 10_000;
@@ -354,8 +355,55 @@ async function icims(board: string, { get, wanted, need, maxNew }: ReadOpts): Pr
   return { ...read, complete, company: company ?? titleCase(board.split(".")[0].replace(/^(careers|jobs)-/, "")) };
 }
 
+// Oracle boards are "server.site" (eeho.fa.us2.CX_1): the start of the address, then the careers site's own number. A
+// company can have several sites with jobs in common; the list of boards holds the fewest that cover them.
+export function oracleParts(board: string) {
+  const m = board.match(/^([a-z0-9-]+\.fa(?:\.[a-z0-9-]+)*)\.([\w-]+)$/i);
+  if (!m) return null;
+  const host = `${m[1].toLowerCase()}.oraclecloud.com`;
+  return { site: m[2], api: `https://${host}/hcmRestApi/resources/latest`, home: `https://${host}/hcmUI/CandidateExperience/en/sites/${m[2]}` };
+}
+// Oracle lists up to 200 jobs at a time, and none past the first 10,000, so the newest come first.
+const ORACLE_PAGE = 200;
+async function oracle(board: string, { get, wanted, need, maxNew, name = true }: ReadOpts): Promise<Read> {
+  const o = oracleParts(board);
+  if (!o) throw new Error("This Oracle board link isn't complete.");
+  const rows = new Map<string, O>();
+  let total = 0, read = 0, still = true;
+  for (let offset = 0; offset === 0 || offset < Math.min(total, MAX_LISTED); offset += ORACLE_PAGE) {
+    const page = arr(obj(await get(`${o.api}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber=${o.site},limit=${ORACLE_PAGE},offset=${offset},sortBy=POSTING_DATES_DESC`)).items)[0];
+    if (!page) throw new Error("Oracle didn't answer with a list for this careers site.");
+    const now = num(page.TotalJobsCount) ?? 0;
+    if (offset === 0) total = now;
+    // A job that left while the list was read moved the others up, so one was missed.
+    else if (now !== total) still = false;
+    const list = arr(page.requisitionList);
+    read += list.length;
+    for (const j of list) if (s(j.Id) && s(j.Title)) rows.set(String(j.Id), j);
+  }
+  // The total counts a few jobs Oracle never lists, on about one board in fourteen. More missing than that isn't whole.
+  const complete = still && total <= MAX_LISTED && total - read <= Math.max(5, total * 0.02);
+  const company = name && rows.size ? siteCompany(decode(String(await get(o.home, { text: true })).match(/og:site_name"\s+content="([^"]*)"/i)?.[1] ?? "")) : null;
+  const opened = await openJobs([...rows.values()].filter((j) => wanted(String(j.Title))), (j) => String(j.Id), async (row) => {
+    const j = arr(obj(await get(`${o.api}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22${encodeURIComponent(String(row.Id))}%22,siteNumber=${o.site}`)).items)[0];
+    if (!j) return null;
+    const more = arr(j.secondaryLocations);
+    const where = String(s(j.WorkplaceType) ?? s(row.WorkplaceType) ?? "");
+    const part = (title: string, text: unknown) => (s(text) ? `<h3>${title}</h3>${s(text)}` : "");
+    return blank({
+      externalId: String(row.Id), title: s(j.Title) ?? String(row.Title), applyUrl: `${o.home}/job/${encodeURIComponent(String(row.Id))}`,
+      places: [s(j.PrimaryLocation) ?? s(row.PrimaryLocation), ...more.map((l) => s(l.Name))].filter(Boolean) as string[],
+      countries: [s(j.PrimaryLocationCountry) ?? s(row.PrimaryLocationCountry), ...more.map((l) => s(l.CountryCode))].filter(Boolean) as string[],
+      remote: where ? /remote/i.test(where) : null, hybrid: where ? /hybrid/i.test(where) : null, employment: s(j.JobSchedule),
+      html: `${s(j.ExternalDescriptionStr) ?? ""}${part("Responsibilities", j.ExternalResponsibilitiesStr)}${part("Qualifications", j.ExternalQualificationsStr)}${part("About us", j.CorporateDescriptionStr)}` || s(row.ShortDescriptionStr),
+      postedAt: postedDay(row.PostedDate) ?? postedDay(j.ExternalPostedStartDate),
+    });
+  }, { need, maxNew });
+  return { ...opened, complete, company };
+}
+
 export const READERS: Record<MoreProvider, (board: string, o: ReadOpts) => Promise<Read>> = {
-  workday, bamboohr, breezy, rippling, pinpoint, teamtailor, personio, jobvite, jazzhr, icims,
+  workday, bamboohr, breezy, rippling, pinpoint, teamtailor, personio, jobvite, jazzhr, icims, oracle,
 };
 
 // Where people see each board, for Admin and for finding the company's logo.
@@ -371,6 +419,7 @@ export function boardHome(p: MoreProvider, board: string): string | null {
     case "jobvite": return `https://jobs.jobvite.com/${board}/jobs`;
     case "jazzhr": return `https://${board}.applytojob.com/apply`;
     case "icims": return `https://${board}/jobs`;
+    case "oracle": return oracleParts(board)?.home ?? null;
   }
 }
 
@@ -393,5 +442,6 @@ export function parseMoreLink(u: URL): { provider: MoreProvider; board: string }
   if (host === "jobs.jobvite.com" && parts[0]) return { provider: "jobvite", board: parts[0] };
   if (host.endsWith(".applytojob.com")) return { provider: "jazzhr", board: sub };
   if (/^[a-z0-9-]+\.icims\.com$/.test(host) && !["www", "cdn01", "cdn02", "images"].includes(sub)) return { provider: "icims", board: host };
+  if ((m = `${host}${u.pathname}`.match(/^([a-z0-9-]+\.fa(?:\.[a-z0-9-]+)*)\.oraclecloud\.com\/hcmui\/candidateexperience\/[a-z-]+\/sites\/([\w-]+)/i))) return { provider: "oracle", board: `${m[1]}.${m[2]}` };
   return null;
 }

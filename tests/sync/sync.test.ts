@@ -39,13 +39,24 @@ function smart(res: ServerResponse, url: URL) {
   reply(res, { offset, limit: 100, totalFound: items.length, content: items.slice(offset, offset + 100).map((i) => ({ id: String(i.id), name: i.title, company: { identifier: "acme", name: "Acme" }, location: { city: "Austin", fullLocation: i.place } })) });
 }
 
+function oracle(res: ServerResponse, url: URL) {
+  const finder = decodeURIComponent(url.search);
+  const id = finder.match(/Id="(\d+)"/)?.[1];
+  if (id) { opened.push(id); const it = items.find((i) => String(i.id) === id); return reply(res, { items: it ? [{ Id: id, Title: it.title, PrimaryLocation: it.place, PrimaryLocationCountry: "US", ExternalDescriptionStr: `<p>Job ${id}</p>` }] : [] }); }
+  if (!finder.includes("findReqs")) return res.end('<meta property="og:site_name" content="Acme"/>');
+  const offset = Number(finder.match(/offset=(\d+)/)![1]);
+  reply(res, { items: [{ TotalJobsCount: items.length, requisitionList: items.slice(offset, offset + 200).map((i) => ({ Id: String(i.id), Title: i.title, PostedDate: i.posted, PrimaryLocation: i.place })) }] });
+}
+
 let board: Server, rest: Server;
 let sync: typeof import("../../src/lib/ats/sync.ts");
+let discover: typeof import("../../src/lib/ats/discover.ts");
 before(async () => {
   board = createServer((req, res) => {
     const url = new URL(req.url!, "http://x");
     if (limited) { res.writeHead(429, { "Retry-After": "60" }); return res.end(); }
     if (url.pathname.startsWith("/web/acme.wd1.")) return void workday(req, res, url.pathname);
+    if (url.pathname.startsWith("/web/acme.fa.us2.")) return oracle(res, url);
     if (url.pathname.startsWith("/smartrecruiters/")) return smart(res, url);
     if (url.pathname.startsWith("/greenhouse/")) return reply(res, { jobs: items.map((i) => ({ id: i.id, title: i.title, absolute_url: `https://boards.greenhouse.io/acme/jobs/${i.id}`, location: { name: i.place }, content: `Job ${i.id}`, first_published: i.posted, company_name: "Acme" })) });
     reply(res, {}, 404);
@@ -62,6 +73,7 @@ before(async () => {
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
   sync = await import("../../src/lib/ats/sync.ts");
+  discover = await import("../../src/lib/ats/discover.ts");
 });
 after(() => { board.close(); rest.close(); });
 
@@ -286,4 +298,32 @@ test("the hourly run finds the tools and signals in a board's jobs, once a day",
   assert.equal(sql("select string_agg(t.kind || ' ' || t.term || ' ' || t.open_jobs, ', ' order by t.kind, t.term) from private.company_terms t join orgs o on o.id = t.org_id where o.slug = 'acme'"), "signal new_leader 1, tool salesforce 1");
   assert.equal(sql("select count(*) from private.term_runs where term = 'not_on_the_list'"), "0", "a term that left the list is forgotten");
   assert.equal(await runTerms(), 0, "an hour later there's nothing to do");
+});
+
+test("a board found on the list is added after a look, and the next sync opens the rest", async () => {
+  sql("delete from job_sources; delete from jobs; delete from orgs where slug like 'acme%'; update board_candidates set checked_at = now()");
+  sql("insert into board_candidates (slug, name, provider, board, found_by) values ('wd-acme.wd1.jobs', 'Acme', 'workday', 'acme.wd1.Jobs', 'crawl')");
+  items = range(1, 105);
+  assert.equal(await discover.runDiscovery(await sync.roomLeft()), 1);
+  assert.equal(opened.length, 12, "only a look");
+  assert.equal(count("status = 'published'"), 12);
+  opened = [];
+  assert.equal(await sync.runSources(await sync.roomLeft()), 1, "due at once");
+  assert.equal(opened.length, 93, "the ones already read aren't opened again");
+  assert.equal(count("status = 'published'"), 105);
+  assert.equal(sql("select count(*) from due_sources()"), "0");
+  sql("delete from board_candidates where slug = 'wd-acme.wd1.jobs'");
+});
+
+test("an Oracle board comes in whole, with dates, and a job that leaves it closes", async () => {
+  use("oracle", "acme.fa.us2.CX_1");
+  items = range(1, 230).map((i) => ({ ...i, posted: "2026-12-01" }));
+  await run();
+  assert.equal(count("status = 'published' and posted_at = '2026-12-01'"), 230);
+  assert.equal(sql("select apply_url from jobs where external_id = '7'"), "https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/7");
+  items = items.slice(1);
+  sql("update job_sources set last_synced_at = now() - interval '25 hours'");
+  src = again();
+  const r = await run();
+  assert.deepEqual([r.closed, r.added], [1, 0]);
 });

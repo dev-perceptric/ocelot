@@ -1,0 +1,57 @@
+{
+ "items": [
+  {
+   "SiteNumber": "CX_1",
+   "Offset": 0,
+   "Limit": 3,
+   "TotalJobsCount": 3,
+   "requisitionList": [
+    {
+     "Id": "342835",
+     "Title": "Principal Network Developer",
+     "PostedDate": "2026-12-23",
+     "PostingEndDate": null,
+     "PrimaryLocation": "Nashville, TN, United States",
+     "PrimaryLocationCountry": "US",
+     "WorkplaceType": "",
+     "WorkplaceTypeCode": null,
+     "ShortDescriptionStr": "Join Oracle Cloud Infrastructure\u2019s Network Region Build (NRB) organization and help build one of the world\u2019s largest AI ",
+     "secondaryLocations": [
+      {
+       "Name": "Abilene, TX, United States",
+       "CountryCode": "US"
+      },
+      {
+       "Name": "Austin, TX, United States",
+       "CountryCode": "US"
+      }
+     ]
+    },
+    {
+     "Id": "355009",
+     "Title": "Lead Principal Program Manager",
+     "PostedDate": "2026-12-23",
+     "PostingEndDate": null,
+     "PrimaryLocation": "United States",
+     "PrimaryLocationCountry": "US",
+     "WorkplaceType": "",
+     "WorkplaceTypeCode": null,
+     "ShortDescriptionStr": "Defines and leads complex, cross-organizational technical programs within OCI's Strategic Customer Engineering (SCE) org",
+     "secondaryLocations": []
+    },
+    {
+     "Id": "355004",
+     "Title": "Senior Director, Core Infrastructure Engineering",
+     "PostedDate": "2026-12-23",
+     "PostingEndDate": null,
+     "PrimaryLocation": "United States",
+     "PrimaryLocationCountry": "US",
+     "WorkplaceType": "",
+     "WorkplaceTypeCode": null,
+     "ShortDescriptionStr": "Provides strategic leadership for multiple teams or small group delivering interdependent, hyper-scale distributed syste",
+     "secondaryLocations": []
+    }
+   ]
+  }
+ ]
+}

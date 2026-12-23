@@ -2,7 +2,7 @@
 
 Goal: 2 million open jobs, read from employers' own job boards, with the database still quick. Done when `count(*)` of live imported jobs passes 2 million, every job system in use has been read in the last 48 hours, and search still answers in the times in `docs/m15-full-job-sync.md`.
 
-**Status: a plan, 23 December 2026. Nothing here is built.**
+**Status, 23 December 2026: steps 1 and 2 are built and tested on the branch, and not live yet. iCIMS (in step 1) still needs the server's own error. The rest is a plan.**
 
 Two numbers to keep apart: **live jobs** (what this milestone counts) and **shown jobs**, which leave out copies of the same job. On 23 December there were 415,380 live and 342,431 shown.
 
@@ -39,17 +39,19 @@ Steps 1 to 5 reach about 1.5 million, and somewhere from 1.3 to 1.7 million is r
 The server's database runs with 512 MB. The repo and every test use 2 GB. On 23 December it was at 100% of a processor core and 81% of its memory. Set it to 2 GB, in the running container and in `/docker/sb-ocelot/docker-compose.yml`, with `shared_buffers=512MB`. No other step goes live before this.
 
 ### 1. Let the waiting boards in
-- **The line.** `due_candidates` sorts by a name that starts with the system's two letters, so Workday (`wd-`) and Workable (`wk-`) wait behind every other system. 10,530 boards have never been checked. Take turns between systems.
-- **The first look.** `runDiscovery` has 8 minutes an hour, and each new board loads up to 1,000 jobs before the next one gets a turn, so the last run added 6. Add the board after a look at 12 jobs, and leave the rest to the normal sync.
-- **Workday counts as one system** in `runSources`, 4 boards at a time, though each of its data centers has its own pace. Count each data center apart.
+- **The line.** `due_candidates` sorted by a name that starts with the system's two letters, so Workday (`wd-`) and Workable (`wk-`) waited behind every other system, and 10,530 boards had never been checked. The systems now take turns (migration 075).
+- **The first look.** `runDiscovery` had 8 minutes an hour, and each new board loaded up to 1,000 jobs before the next one got a turn, so the last run added 6. A board is now added after a look at 12 jobs, the normal sync loads the rest, and finding runs beside the sync for the whole 41 minutes.
+- **Workday counted as one system** in `runSources`, 4 boards at a time, though each of its data centers has its own pace. Each data center now has its own turn (`src/lib/ats/lanes.ts`).
 - **iCIMS.** Find the cause from `last_error` and fix it.
-- **Restarts.** A deploy ends a run halfway. Pick up where it stopped.
+- **Restarts.** A deploy ends a run halfway, and the next one starts with the boards that have waited longest, so nothing is lost.
 - Done when no board has waited more than 48 hours and Workday has more than 4,000 boards in.
 
-Workday's jobs need one page each. The busiest data center (`wd1`) holds about 39% of the boards. At 4 pages a second and 33 minutes an hour, its share takes about a day, so expect days if Workday never asks Ocelot to slow down, and longer if it does.
+Workday's jobs need one page each. The busiest data center (`wd1`) holds about 39% of the boards. At 4 pages a second and 41 minutes an hour, its share takes about a day, so expect days if Workday never asks Ocelot to slow down, and longer if it does.
 
 ### 2. Oracle
 A reader for Oracle's public careers API: the whole list with places and dates, then one page per new job. It is the biggest single gain. Boards with more than one careers site need each site read.
+
+**Built with 1,163 careers sites, which list about 282,000 jobs** (at most 10,000 a site). Left out: 12 test servers and 28 sites that don't say whose they are, about 39,000 listings together. Notes on how Oracle behaves: `docs/job-boards.md`, "Oracle".
 
 ### 3. New companies, every month
 A script that reads the crawl's index, finds board addresses for every system Ocelot reads, and adds the ones that aren't on the list. It replaces the one-time list in migration 029.

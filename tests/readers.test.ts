@@ -24,6 +24,7 @@ const cases: [MoreProvider, string, [RegExp, () => unknown][]][] = [
   ["jobvite", "laserfiche", [[/\/jobs$/, () => fx("jobvite-list.html")], [/\/job\//, () => fx("jobvite-job.html")]]],
   ["jazzhr", "centimark", [[/\/apply$/, () => fx("jazzhr-list.html")], [/\/apply\/[A-Za-z0-9]+\//, () => fx("jazzhr-job.html")]]],
   ["icims", "careers-cadmusgroup.icims.com", [[/\/jobs\/search/, () => fx("icims-list.html")], [/\/job\?in_iframe/, () => fx("icims-job.html")]]],
+  ["oracle", "eeho.fa.us2.CX_1", [[/JobRequisitions\?/, () => json("oracle-list.json")], [/JobRequisitionDetails\?/, () => json("oracle-job.json")], [/\/sites\/CX_1$/, () => fx("oracle-site.html")]]],
 ];
 
 for (const [p, board, routes] of cases) {
@@ -43,7 +44,7 @@ for (const [p, board, routes] of cases) {
 test("each system's posting date is read", async () => {
   const day: Record<MoreProvider, string | null> = {
     workday: "2026-10-29", bamboohr: "2025-11-26", breezy: "2026-09-21", rippling: "2026-09-29", teamtailor: "2026-10-09",
-    personio: "2026-10-14", jobvite: "2026-07-01", jazzhr: "2026-10-23", icims: "2026-10-28",
+    personio: "2026-10-14", jobvite: "2026-07-01", jazzhr: "2026-10-23", icims: "2026-10-28", oracle: "2026-12-23",
     pinpoint: null, // Pinpoint gives none.
   };
   for (const [p, board, routes] of cases) {
@@ -72,7 +73,38 @@ test("only wanted titles are opened", async () => {
   assert.ok(jobs.length >= 1 && opened === jobs.length);
 });
 
+// Oracle: 200 jobs a page and nothing past 10,000.
+const oracle = (total: number, shown = total): Get => async (url) => {
+  const [, limit, offset] = decodeURIComponent(url).match(/limit=(\d+),offset=(\d+)/)!.map(Number);
+  if (offset >= 10_000) return { items: [{ TotalJobsCount: 0, requisitionList: [] }] };
+  return { items: [{ TotalJobsCount: total, requisitionList: Array.from({ length: Math.max(0, Math.min(limit, shown - offset)) }, (_, i) => ({ Id: String(offset + i), Title: "Clerk" })) }] };
+};
+test("an Oracle board is read to the end, and one it can't show whole never closes jobs", async () => {
+  const read = async (get: Get) => { const r = await READERS.oracle("acme.fa.us2.CX_1", { get, wanted: () => true, need: () => "no", name: false }); return [r.listed.length, r.complete]; };
+  assert.deepEqual(await read(oracle(450)), [450, true]);
+  assert.deepEqual(await read(oracle(0)), [0, true]);
+  assert.deepEqual(await read(oracle(450, 447)), [447, true], "Oracle counts a few jobs it never lists");
+  assert.deepEqual(await read(oracle(450, 400)), [400, false], "but not this many");
+  let asked = 0;
+  assert.deepEqual(await read((url) => oracle(asked++ ? 449 : 450)(url)), [449, false], "a job left while it was read");
+  assert.deepEqual(await read(oracle(91_454)), [10_000, false]);
+  await assert.rejects(read(async () => ({ error: "x" })), /careers site/, "an answer with no list isn't an empty board");
+});
+
+test("an Oracle job has its whole text, every place and a link people can open", async () => {
+  const [p, board, routes] = cases.find(([q]) => q === "oracle")!;
+  const { jobs, company } = await READERS[p](board, { get: fake(routes), ...all, maxNew: 1 });
+  assert.equal(company, "Oracle");
+  assert.match(jobs[0].applyUrl, /^https:\/\/eeho\.fa\.us2\.oraclecloud\.com\/hcmUI\/CandidateExperience\/en\/sites\/CX_1\/job\/\d+$/);
+  assert.equal(jobs[0].places.length, 3);
+  assert.deepEqual([...new Set(jobs[0].countries)], ["US"]);
+  assert.match(jobs[0].html!, /Responsibilities[\s\S]*Qualifications/);
+  assert.equal(jobs[0].employment, "Full time");
+});
+
 test("board links for the new boards", () => {
+  assert.deepEqual(parseMoreLink(new URL("https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/342835")), { provider: "oracle", board: "eeho.fa.us2.CX_1" });
+  assert.equal(parseMoreLink(new URL("https://eeho.fa.us2.oraclecloud.com/")), null);
   const cases: [string, string, string][] = [
     ["https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/x", "workday", "salesforce.wd12.External_Career_Site"],
     ["https://acme.bamboohr.com/careers/12", "bamboohr", "acme"], ["https://acme.breezy.hr/p/1", "breezy", "acme"],

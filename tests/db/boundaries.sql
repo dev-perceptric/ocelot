@@ -970,7 +970,7 @@ reset role;
 -- ---------- More job boards ----------
 reset role;
 select pg_temp.expect((select count(*) from board_candidates where found_by = 'crawl') > 40000, 'boards from the web crawl are on the list');
-select pg_temp.expect((select count(distinct provider) from board_candidates where found_by = 'crawl') = 16, 'of every kind Ocelot reads');
+select pg_temp.expect((select count(distinct provider) from board_candidates where found_by = 'crawl') = 17, 'of every kind Ocelot reads');
 update board_candidates set checked_at = now() - interval '8 days' where slug in ('wd-salesforce.wd12.external_career_site', 'ramp');
 select pg_temp.expect(exists (select 1 from due_candidates() where slug = 'ramp') and not exists (select 1 from due_candidates() where found_by = 'crawl'), 'crawl boards wait a month');
 update board_candidates set checked_at = now() - interval '31 days' where found_by = 'crawl' and provider = 'workday';
@@ -983,7 +983,21 @@ select pg_temp.expect(not exists (select 1 from due_sources() where provider = '
 update job_sources set last_synced_at = now() - interval '25 hours' where provider = 'workday';
 select pg_temp.expect(exists (select 1 from due_sources() where provider = 'workday'), 'and sync again after a day');
 select pg_temp.expect((select max_imported_jobs from app_settings) = 1000000, 'imported jobs are capped at 1 million on Ocelot''s own database (065_common_words.sql)');
-select pg_temp.expect(not exists (select 1 from due_sources(p_skip => '{workday}') where provider = 'workday'), 'a system that asked Ocelot to slow down is left out');
+select pg_temp.expect(not exists (select 1 from due_sources(p_skip => '{workday:wd5}') where provider = 'workday'), 'a system that asked Ocelot to slow down is left out');
+-- Systems take turns (075_board_lanes.sql).
+update board_candidates set checked_at = null where found_by = 'crawl';
+select pg_temp.expect((select count(distinct provider) from due_candidates(60) where found_by = 'crawl') = (select count(distinct provider) from board_candidates where found_by = 'crawl'), 'every system is among the first boards looked at, whatever its name starts with');
+select pg_temp.expect(not exists (select 1 from due_candidates(200, now(), '{workday:wd1}') where board like '%.wd1.%') and exists (select 1 from due_candidates(200, now(), '{workday:wd1}') where board like '%.wd3.%'), 'one Workday data center can rest while the others go on');
+update board_candidates set checked_at = now();
+insert into job_sources (org_id, provider, board, last_synced_at) select id, 'lever', 'lane-' || g, now() - interval '30 days' from orgs, generate_series(1, 30) g where slug = 'region-co';
+select pg_temp.expect((select provider from due_sources(2) offset 1) <> (select provider from due_sources(1)), 'the longest wait of each system comes first, not the longest of all');
+delete from job_sources where board like 'lane-%';
+insert into job_sources (org_id, provider, board) select id, 'oracle', 'acme.fa.us2.CX_1' from orgs where slug = 'region-co';
+select pg_temp.expect(exists (select 1 from due_sources(100) where provider = 'oracle') and not exists (select 1 from due_sources(100, now(), '{oracle:us2}') where provider = 'oracle'), 'Oracle boards can be added, and rest by region');
+delete from job_sources where provider = 'oracle';
+set role authenticated;
+select pg_temp.fails($$select board_lane('lever', 'x')$$, 'people can''t call the server''s helper');
+reset role;
 select pg_temp.fails($$insert into job_sources (org_id, provider, board) select id, 'myspace', 'acme' from orgs where slug = 'region-co'$$, 'unknown board kinds are refused');
 select pg_temp.fails($$insert into board_candidates (slug, name, found_by) values ('odd', 'Odd', 'rumor')$$, 'a list entry says where it came from');
 reset role;

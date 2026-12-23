@@ -148,7 +148,7 @@ Each part is tested and can go live by itself.
 | 7 | Later, by demand: webhooks (Ocelot calls the customer when a new job fits), a connection for AI assistants (MCP), whole datasets, monthly plans | The early access list says which ones people want |
 
 About part 1:
-- 15 of the 16 systems give a posting date (all but Pinpoint). Lever, Personio and Rippling give the day the post was made, which is usually the same day. Where there's none, `posted_at` is empty and `first_seen_at` is still there.
+- 16 of the 17 systems give a posting date (all but Pinpoint). Lever, Personio and Rippling give the day the post was made, which is usually the same day. Where there's none, `posted_at` is empty and `first_seen_at` is still there.
 - The first date Ocelot saves stays, because some boards move the date to make an old job look new. A job that closed and came back gets its new date.
 - A job Ocelot already had never gets a date later than the day it was first seen. The first live run showed this happens: a job seen on 2 December said it was posted on 15 December (`067_posted_by.sql`).
 - Jobs already saved get their posting date the next time they're read: about a day for boards that come as one feed, and up to two weeks for boards where each job has its own page, since those pages are only reopened every two weeks.

@@ -1,4 +1,4 @@
-// How fast Ocelot asks each job board system for pages. One queue per system (per Workday data center), shared by
+// How fast Ocelot asks each job board system for pages. One queue per system (per data center for Workday and Oracle), shared by
 // every board read on this machine. It finds its own speed: "slow down" (429) doubles the gap between requests and
 // adds a pause, and each answer after that closes the gap a little. Plain functions with no app imports, so tests can
 // load them.
@@ -6,7 +6,7 @@
 // Milliseconds between two requests when all is well. Workable slows visitors down soonest, so it gets the longest gap.
 const GAP: Record<string, number> = {
   workable: 3000, lever: 500, breezy: 250, jobvite: 250, jazzhr: 250, personio: 250, pinpoint: 250, ashby: 200, workday: 250,
-  bamboohr: 200, rippling: 200, icims: 200, teamtailor: 200, recruitee: 200, smartrecruiters: 125, greenhouse: 100,
+  bamboohr: 200, rippling: 200, icims: 200, oracle: 250, teamtailor: 200, recruitee: 200, smartrecruiters: 125, greenhouse: 100,
 };
 const SLOWEST = 5000;             // the longest gap
 const FIRST_PAUSE = 3000, MAX_PAUSE = 15 * 60_000;
@@ -17,9 +17,11 @@ export class RateLimited extends Error {
   constructor(system: string) { super(`${system} asked us to slow down. Trying again later.`); }
 }
 
-// Workday's data centers (wd1, wd5...) count requests apart; every other system counts them together.
+// Workday's data centers (wd1, wd5...) count requests apart, and each Oracle region (us2, ocs...) is its own set of
+// servers; every other system counts them together. lanes.ts names the same queues from a board.
 export const paceKey = (provider: string, url: string) =>
-  provider === "workday" ? `workday:${new URL(url).host.match(/\.(wd\d+)\./)?.[1] ?? ""}` : provider;
+  provider === "workday" ? `workday:${new URL(url).host.match(/\.(wd\d+)\./)?.[1] ?? ""}`
+    : provider === "oracle" ? `oracle:${new URL(url).host.match(/\.fa\.([a-z0-9-]+)\.oraclecloud\./)?.[1] ?? ""}` : provider;
 
 type Lane = { gap: number; next: number; until: number; strikes: number; slowedAt: number };
 export function makePacer({ now = Date.now, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), gaps = GAP }: { now?: () => number; sleep?: (ms: number) => Promise<void>; gaps?: Record<string, number> } = {}) {

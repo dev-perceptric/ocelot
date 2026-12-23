@@ -5,13 +5,14 @@ import { PROVIDERS, type Provider } from "./boards";
 import { cleanCompanyName, sameCompany } from "./names";
 import { toJob } from "./normalize";
 import { COUNTRIES } from "@/lib/places";
+import { runLanes } from "./lanes";
 import { pacer, RateLimited } from "./pace";
-import { anyTitle, loadBoard, syncSource, type Room } from "./sync";
+import { anyTitle, BOARD_MINUTES, loadBoard, syncSource, type Room } from "./sync";
 import type { Read } from "./readers";
 
 // Looks for companies' job boards by itself. Each name on the list is tried on every board type whose address is
 // the company's name (or its known board) once a week; a board with jobs that pass the default filters becomes a
-// source and syncs at once. Boards found in the public web crawl (found_by "crawl") are checked once a month.
+// source with the jobs just read, and the hourly sync brings in the rest. Boards found in the public web crawl (found_by "crawl") are checked once a month.
 
 // New boards take every role from every country on the list (044_open_up.sql sets the same for the table).
 const DEFAULT = { countries: COUNTRIES.map((c) => c.country_code), niche_only: false };
@@ -35,7 +36,7 @@ async function companyFor(name: string): Promise<string> {
   return data.id;
 }
 
-// Job pages opened to see whether a board has jobs for Ocelot. The first sync opens the rest.
+// Job pages opened to see whether a board has jobs for Ocelot. The next hourly sync opens the rest.
 const LOOK = 12;
 
 async function check(c: Candidate, fetchImpl: typeof fetch, room: Room): Promise<boolean> {
@@ -79,22 +80,24 @@ async function check(c: Candidate, fetchImpl: typeof fetch, room: Room): Promise
   return true;
 }
 
-// One hourly run: up to 1,000 names or boards, ten at a time, for at most 8 minutes (after the hourly call answers).
-export async function runDiscovery(room: Room, fetchImpl: typeof fetch = fetch, budgetMs = 8 * 60_000): Promise<number> {
-  // Imported jobs at the cap: no new boards this hour (the boards already added keep syncing).
-  if (room.left <= 0) return 0;
-  const resting = Object.keys(PROVIDERS).filter((p) => pacer.paused(p));
-  const { data: due, error } = await createAdmin().rpc("due_candidates", { p_limit: 1000, p_skip: resting });
-  if (error) throw error;
-  const queue = [...(due ?? [])];
-  const stopAt = Date.now() + budgetMs;
+// One hourly run: names and boards never looked at first, eight at a time and the systems taking turns (lanes.ts). It
+// runs beside the sync for the same 41 minutes, and both keep to one pace per system (pace.ts).
+export async function runDiscovery(room: Room, fetchImpl: typeof fetch = fetch, budgetMs = BOARD_MINUTES * 60_000): Promise<number> {
+  const db = createAdmin();
   let added = 0;
-  await Promise.all(Array.from({ length: 10 }, async () => {
-    while (queue.length && Date.now() < stopAt && room.left > 0) {
-      const c = queue.shift()!;
-      if (c.provider && pacer.paused(c.provider)) continue;
+  await runLanes({
+    refill: async (skip) => {
+      // Imported jobs at the cap: no new boards this hour (the boards already added keep syncing).
+      if (room.left <= 0) return [];
+      const { data, error } = await db.rpc("due_candidates", { p_limit: 1000, p_skip: skip });
+      if (error) throw error;
+      return data ?? [];
+    },
+    idOf: (c) => c.slug, paused: pacer.paused, stopAt: Date.now() + budgetMs, workers: 8,
+    work: async (c) => {
+      if (room.left <= 0) return;
       try { if (await check(c, fetchImpl, room)) added++; } catch (e) { console.error(`discovery ${c.slug} failed`, e); }
-    }
-  }));
+    },
+  });
   return added;
 }

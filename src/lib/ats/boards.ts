@@ -25,6 +25,7 @@ export const PROVIDERS: Record<Provider, { name: string; example: string }> = {
   jobvite: { name: "Jobvite", example: "jobs.jobvite.com/company" },
   jazzhr: { name: "JazzHR", example: "company.applytojob.com/apply" },
   icims: { name: "iCIMS", example: "careers-company.icims.com/jobs" },
+  oracle: { name: "Oracle Recruiting", example: "abcd.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1" },
 };
 export const isProvider = (p: string): p is Provider => p in PROVIDERS;
 
