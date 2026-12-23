@@ -10,7 +10,7 @@ export default function Terms() {
   return (
     <LegalPage
       title="Terms"
-      updated="29 October 2026"
+      updated="23 December 2026"
       intro={<p>These terms cover your use of Ocelot at joinocelot.com. By creating an account or using Ocelot, you agree to them. Our <Link href="/privacy">Privacy page</Link> explains how we handle personal data.</p>}
       sections={[
         {
@@ -62,7 +62,7 @@ export default function Terms() {
             <ul>
               <li>Scams, fake jobs, pyramid schemes, or listings that collect personal data for other purposes.</li>
               <li>Harassment, discrimination or misleading anyone.</li>
-              <li>Copying Ocelot&apos;s listings or data in bulk, or using bots to access Ocelot without our permission.</li>
+              <li>Copying Ocelot&apos;s listings or data in bulk, or using bots to access Ocelot without our permission. If you&apos;d like jobs or company data for your own software, the <Link href="/docs/api">Ocelot API</Link> is the way to get it, and it has <Link href="/terms/api">its own terms</Link>.</li>
               <li>Trying to get around security, or into accounts or data that aren&apos;t yours.</li>
             </ul>
           ),

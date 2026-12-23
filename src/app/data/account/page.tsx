@@ -3,7 +3,7 @@ import { ButtonLink, Empty, Tag } from "@/components/ui";
 import { buying, myDataAccount, utcDay } from "@/lib/dataAccount";
 import { lastDays } from "@/lib/dataApi/usage";
 import { COMPANY_CREDITS } from "@/lib/dataPacks";
-import { CreateAccount, Keys, Rename } from "./AccountParts";
+import { AgreeFirst, CreateAccount, Keys, Rename } from "./AccountParts";
 import { UseByDay } from "./UseByDay";
 
 export const dynamic = "force-dynamic";
@@ -30,13 +30,15 @@ export default async function DataAccount() {
   }
 
   const since = lastDays([], DAYS)[0].day;
-  const [{ data: balance, error: noBalance }, { data: keys, error: noKeys }, { data: days, error: noDays }, sale] = await Promise.all([
+  const [{ data: balance, error: noBalance }, { data: keys, error: noKeys }, { data: days, error: noDays }, { data: agreed, error: noAgreed }, sale] = await Promise.all([
     supabase.rpc("data_balance").single(),
     supabase.from("data_keys").select("id, name, hint, created_at, last_used_at").is("revoked_at", null).order("created_at"),
     supabase.from("data_usage").select("day, credits, jobs, companies, calls").gte("day", since),
+    supabase.from("data_agreements").select("version, agreed_at").order("agreed_at", { ascending: false }).limit(1),
     buying(supabase),
   ]);
-  if (noBalance ?? noKeys ?? noDays) throw noBalance ?? noKeys ?? noDays;
+  if (noBalance ?? noKeys ?? noDays ?? noAgreed) throw noBalance ?? noKeys ?? noDays ?? noAgreed;
+  const terms = agreed[0];
 
   return (
     <div className="flex flex-col gap-10">
@@ -52,6 +54,8 @@ export default async function DataAccount() {
         </p>
       </div>
 
+      {terms || account.suspended_at ? null : <AgreeFirst />}
+
       <section aria-labelledby="credits" className="flex max-w-[640px] flex-wrap items-center justify-between gap-4 border border-border bg-surface p-5 rounded-[var(--radius-card)]">
         <div>
           <h2 id="credits" className="text-meta font-bold text-muted">Credits</h2>
@@ -60,10 +64,12 @@ export default async function DataAccount() {
         <ButtonLink href="/data/account/credits" variant="outline">{sale === "off" || account.suspended_at ? "See your credits" : "Add credits"}</ButtonLink>
       </section>
 
-      <Keys max={MAX_KEYS} canCreate={!account.suspended_at}
+      <Keys max={MAX_KEYS} canCreate={!account.suspended_at && Boolean(terms)}
         keys={keys.map((k) => ({ id: k.id, name: k.name, hint: k.hint, created: utcDay(k.created_at), used: k.last_used_at ? utcDay(k.last_used_at) : null }))} />
 
       <UseByDay days={lastDays(days, DAYS)} />
+
+      {terms ? <p className="text-meta text-muted">You last agreed to the <Link href="/terms/api" className="underline">API terms</Link> on {utcDay(terms.agreed_at)}.</p> : null}
     </div>
   );
 }

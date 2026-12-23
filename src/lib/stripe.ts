@@ -44,13 +44,14 @@ class StripeError extends Error {
   constructor(status: number, error?: { code?: string; message?: string }) { super(`stripe ${status} ${error?.message ?? ""}`.trim()); this.code = error?.code; }
 }
 
-async function call(env: Env, method: "GET" | "POST", path: string, params?: Record<string, unknown>) {
+// once: Stripe answers a repeat with the same words the same way, without doing it twice.
+async function call(env: Env, method: "GET" | "POST", path: string, params?: Record<string, unknown>, once?: string) {
   if (!env.secretKey) throw new Error("Payments aren't set up yet.");
   const base = (env.apiUrl || "https://api.stripe.com").replace(/\/$/, "");
   const q = method === "GET" && params ? `?${formEncode(params)}` : "";
   const res = await (env.fetchImpl ?? fetch)(`${base}/v1/${path}${q}`, {
     method,
-    headers: { Authorization: `Bearer ${env.secretKey}`, "Content-Type": "application/x-www-form-urlencoded" },
+    headers: { Authorization: `Bearer ${env.secretKey}`, "Content-Type": "application/x-www-form-urlencoded", ...(once ? { "Idempotency-Key": once } : {}) },
     body: method === "POST" && params ? formEncode(params) : undefined,
   });
   const body = await res.json().catch(() => ({}));
@@ -101,6 +102,17 @@ export async function refundPayment(env: Env, paymentIntent: string): Promise<vo
   try { await call(env, "POST", "refunds", { payment_intent: paymentIntent }); } catch (e) {
     if (!(e instanceof StripeError && e.code === "charge_already_refunded")) throw e;
   }
+}
+
+// Part of a payment, for the unused credits of a pack. Stripe takes any number of these until the payment is used up, so
+// a second try first looks for the refund of the first one. The key covers two presses at the same moment. It changes
+// each hour, because Stripe also repeats its own errors for a day.
+export async function refundPart(env: Env, o: { payment: string; cents: number; orderId: string; now?: Date }): Promise<void> {
+  const list = await call(env, "GET", "refunds", { payment_intent: o.payment, limit: 100 }) as { data?: { status?: string; metadata?: { order_id?: string } }[] };
+  if (!Array.isArray(list.data)) throw new Error("stripe: no list of refunds");
+  if (list.data.some((r) => r.metadata?.order_id === o.orderId && r.status !== "failed" && r.status !== "canceled")) return;
+  await call(env, "POST", "refunds", { payment_intent: o.payment, amount: o.cents, metadata: { order_id: o.orderId } },
+    `part-${o.orderId}-${(o.now ?? new Date()).toISOString().slice(0, 13)}`);
 }
 
 export const stripeEnv = (): Env => ({ secretKey: process.env.STRIPE_SECRET_KEY, apiUrl: process.env.STRIPE_API_URL });

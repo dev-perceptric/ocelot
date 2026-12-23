@@ -19,7 +19,7 @@ export default async function AdminBilling() {
     db.from("app_settings").select("payments_on, updated_at").single(),
     db.from("orders").select("id, created_at, package, amount_cents, currency, status, receipt_url, org_id, org_name, agency_name, job:jobs(title), entitlements(job:jobs(published_at))")
       .neq("status", "pending").order("created_at", { ascending: false }).limit(100),
-    db.from("data_orders").select("amount_cents").eq("status", "paid").gte("paid_at", since.toISOString()),
+    db.from("data_orders").select("amount_cents, refund_cents").in("status", ["paid", "partly_refunded"]).gte("paid_at", since.toISOString()),
     checkLimits(),
     spentThisMonth(),
   ]);
@@ -41,7 +41,7 @@ export default async function AdminBilling() {
       <section>
         <h2 className="text-card font-bold">Orders</h2>
         <p className="mt-1 text-body text-muted">Paid this month: {dollars(month)}</p>
-        <p className="mt-1 text-body text-muted">API packs paid this month: {dollars((packs ?? []).reduce((n, o) => n + o.amount_cents, 0))}. <Link href="/admin/data#selling" className="underline">See those orders</Link></p>
+        <p className="mt-1 text-body text-muted">API packs paid this month: {dollars((packs ?? []).reduce((n, o) => n + o.amount_cents - (o.refund_cents ?? 0), 0))}. <Link href="/admin/data#selling" className="underline">See those orders</Link></p>
         <div className="mt-3">
           <Table label="Orders">
             <thead><tr><Th>Date</Th><Th>Company</Th><Th>Listing</Th><Th>Amount</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>

@@ -28,6 +28,6 @@ Pay comes from what the employer shows, in their own currency. We don't guess it
 
 `description` is plain text, so it's safe to show on a page after you escape it. That means turning characters such as `<` into text, which most web frameworks do for you. Line breaks are kept.
 
-We take out email addresses and phone numbers to protect the people named in a post. You'll see `[email removed]` or `[phone removed]` in their place, and the original post is always at `url`.
+We take out email addresses and phone numbers to protect the people named in a post. You'll see `[email removed]` or `[phone removed]` in their place, and the original post is always at `url`. When someone asks us to take their name out, you'll see `[name removed]` instead, and it can be in the `title` too.
 
 To see these fields with real data, try [Search jobs](/docs/api/search-jobs) with a `limit` of 1.

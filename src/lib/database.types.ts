@@ -285,6 +285,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"data_agreements": {
+                  Row: {
+                    "account_id": string | null,"account_name": string,"agreed_at": string,"id": string,"order_id": string | null,"place": string,"user_id": string | null,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id"?: string | null,"account_name": string,"agreed_at"?: string,"id"?: string,"order_id"?: string | null,"place": string,"user_id"?: string | null,"version": string
+                  }
+                  Update: {
+                    "account_id"?: string | null,"account_name"?: string,"agreed_at"?: string,"id"?: string,"order_id"?: string | null,"place"?: string,"user_id"?: string | null,"version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "data_agreements_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "data_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "data_agreements_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: true
+      referencedRelation: "data_orders"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"data_credits": {
                   Row: {
                     "account_id": string,"amount": number,"created_at": string,"expires_at": string,"granted_by": string | null,"id": string,"kind": string,"month": string | null,"order_id": string | null,"used": number
@@ -367,14 +393,14 @@ isOneToOne: false
                   ]
                 },"data_orders": {
                   Row: {
-                    "account_id": string | null,"account_name": string,"amount_cents": number,"created_at": string,"created_by": string | null,"credits": number,"currency": string,"id": string,"paid_at": string | null,"receipt_url": string | null,"refunded_at": string | null,"status": string,"stripe_payment_intent": string | null,"stripe_session_id": string | null
+                    "account_id": string | null,"account_name": string,"amount_cents": number,"created_at": string,"created_by": string | null,"credits": number,"currency": string,"id": string,"paid_at": string | null,"receipt_url": string | null,"refund_cents": number | null,"refund_credits": number | null,"refunded_at": string | null,"status": string,"stripe_payment_intent": string | null,"stripe_session_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"account_name": string,"amount_cents": number,"created_at"?: string,"created_by"?: string | null,"credits": number,"currency"?: string,"id"?: string,"paid_at"?: string | null,"receipt_url"?: string | null,"refunded_at"?: string | null,"status"?: string,"stripe_payment_intent"?: string | null,"stripe_session_id"?: string | null
+                    "account_id"?: string | null,"account_name": string,"amount_cents": number,"created_at"?: string,"created_by"?: string | null,"credits": number,"currency"?: string,"id"?: string,"paid_at"?: string | null,"receipt_url"?: string | null,"refund_cents"?: number | null,"refund_credits"?: number | null,"refunded_at"?: string | null,"status"?: string,"stripe_payment_intent"?: string | null,"stripe_session_id"?: string | null
                   }
                   Update: {
-                    "account_id"?: string | null,"account_name"?: string,"amount_cents"?: number,"created_at"?: string,"created_by"?: string | null,"credits"?: number,"currency"?: string,"id"?: string,"paid_at"?: string | null,"receipt_url"?: string | null,"refunded_at"?: string | null,"status"?: string,"stripe_payment_intent"?: string | null,"stripe_session_id"?: string | null
+                    "account_id"?: string | null,"account_name"?: string,"amount_cents"?: number,"created_at"?: string,"created_by"?: string | null,"credits"?: number,"currency"?: string,"id"?: string,"paid_at"?: string | null,"receipt_url"?: string | null,"refund_cents"?: number | null,"refund_credits"?: number | null,"refunded_at"?: string | null,"status"?: string,"stripe_payment_intent"?: string | null,"stripe_session_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -562,6 +588,26 @@ isOneToOne: false
       columns: ["job_id"]
 isOneToOne: false
       referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"hidden_names": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"name": string,"note": string,"org_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"note": string,"org_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"note"?: string,"org_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "hidden_names_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
       referencedColumns: ["id"]
     }
                   ]
@@ -917,6 +963,26 @@ isOneToOne: false
       referencedColumns: ["slug"]
     }
                   ]
+                },"removed_jobs": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"job_id": string,"note": string,"was_closed_by_company": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"job_id": string,"note": string,"was_closed_by_company": boolean
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"job_id"?: string,"note"?: string,"was_closed_by_company"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "removed_jobs_job_id_fkey"
+      columns: ["job_id"]
+isOneToOne: true
+      referencedRelation: "jobs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"reports": {
                   Row: {
                     "admin_note": string | null,"contact_email": string | null,"created_at": string,"details": string,"handled_at": string | null,"handled_by": string | null,"id": string,"job_id": string | null,"org_id": string | null,"reason": string,"reporter_id": string | null,"status": string
@@ -1219,6 +1285,9 @@ isOneToOne: false
               "email": string,"full_name": string,"joined_at": string,"role": string,"user_id": string
             }[]
                            },
+"agree_data_terms":
+{ Args: { "p_terms": string }; Returns: undefined
+                           },
 "alert_jobs":
 { Args: { "p_search": string }; Returns: {
               "apply_method": string,
@@ -1332,7 +1401,9 @@ isOneToOne: false
 { Args: { "p_job": string,"p_package"?: string }; Returns: string
                            },
 "begin_data_refund":
-{ Args: { "p_order": string }; Returns: string
+{ Args: { "p_order": string }; Returns: {
+              "cents": number,"credits": number,"payment": string
+            }[]
                            },
 "can_create_data_account":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1391,7 +1462,7 @@ isOneToOne: false
 { Args: { "p_agency": string,"p_email": string,"p_role"?: string }; Returns: string
                            },
 "create_data_account":
-{ Args: { "p_name": string }; Returns: string
+{ Args: { "p_name": string,"p_terms"?: string }; Returns: string
                            },
 "create_data_key":
 { Args: { "p_name": string }; Returns: string
@@ -1406,6 +1477,14 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "free_left": number,"left_now": number,"next_end": string
             }[]
+                           },
+"data_copies":
+{ Args: { "p_jobs": (string)[] }; Returns: {
+              "account_name": string,"email": string,"jobs": (string)[],"owner_id": string
+            }[]
+                           },
+"data_terms_version":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "dearmor":
 { Args: { "": string }; Returns: string
@@ -1482,6 +1561,11 @@ isOneToOne: false
 "expire_jobs":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"find_name":
+{ Args: { "p_text": string }; Returns: {
+              "company": string,"jobs": number,"org_id": string,"slug": string,"title": string
+            }[]
+                           },
 "finish_data_refund":
 { Args: { "p_order": string }; Returns: undefined
                            },
@@ -1502,6 +1586,11 @@ isOneToOne: false
                            },
 "grant_data_credits":
 { Args: { "p_account": string,"p_admin": string,"p_amount": number,"p_months": number }; Returns: undefined
+                           },
+"hide_name":
+{ Args: { "p_admin": string,"p_name": string,"p_note": string,"p_org": string,"p_slug": string }; Returns: {
+              "in_address": number,"jobs": (string)[]
+            }[]
                            },
 "hiring_agencies":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1585,6 +1674,9 @@ isOneToOne: false
 "publish_job":
 { Args: { "p_job": string }; Returns: undefined
                            },
+"put_back_job":
+{ Args: { "p_job": string }; Returns: undefined
+                           },
 "record_data_payment":
 { Args: { "p_amount": number,"p_currency": string,"p_event": string,"p_order": string,"p_payment_intent": string,"p_session": string,"p_type": string }; Returns: string
                            },
@@ -1611,6 +1703,9 @@ isOneToOne: false
                            },
 "remove_agency_client":
 { Args: { "p_org": string }; Returns: undefined
+                           },
+"remove_job":
+{ Args: { "p_admin": string,"p_job": string,"p_note": string }; Returns: number
                            },
 "request_agency_client":
 { Args: { "p_agency": string,"p_org_slug": string }; Returns: string
@@ -1716,6 +1811,9 @@ isOneToOne: false
 "show_limit":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"show_name":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "show_trgm":
 { Args: { "": string }; Returns: (string)[]
                            },
@@ -1728,7 +1826,7 @@ isOneToOne: false
             }[]
                            },
 "start_data_order":
-{ Args: { "p_cents": number,"p_credits": number,"p_owner": string }; Returns: string
+{ Args: { "p_cents": number,"p_credits": number,"p_owner": string,"p_terms"?: string }; Returns: string
                            },
 "suspend_agency":
 { Args: { "p_agency": string,"p_reason": string }; Returns: undefined

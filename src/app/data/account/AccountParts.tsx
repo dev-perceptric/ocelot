@@ -2,11 +2,12 @@
 
 import { Check, Copy } from "lucide-react";
 import { useActionState, useRef, useState, useTransition } from "react";
+import { AgreeToTerms } from "@/components/AgreeToTerms";
 import { askConfirm, askText, Modal } from "@/components/Dialog";
 import { keepValues } from "@/components/forms";
 import { toast } from "@/components/Toast";
 import { Button, Field, inputClass } from "@/components/ui";
-import { createAccount, createKey, renameAccount, revokeKey, type AccountState } from "./actions";
+import { agreeToTerms, createAccount, createKey, renameAccount, revokeKey, type AccountState } from "./actions";
 
 export function CreateAccount() {
   const [state, action, pending] = useActionState<AccountState, FormData>(createAccount, {});
@@ -15,8 +16,25 @@ export function CreateAccount() {
       <Field label="Company or project name" htmlFor="name" error={state.error}>
         <input id="name" name="name" required maxLength={120} className={inputClass} autoComplete="organization" />
       </Field>
+      <AgreeToTerms />
       <div><Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "Creating" : "Create account"}</Button></div>
     </form>
+  );
+}
+
+// Shown on top of the page until an account from before the terms has agreed to them.
+export function AgreeFirst() {
+  const [state, action, pending] = useActionState<AccountState, FormData>(agreeToTerms, {});
+  return (
+    <section aria-labelledby="agree" className="max-w-[640px] border border-border bg-surface p-5 rounded-[var(--radius-card)]">
+      <h2 id="agree" className="text-card font-bold">The API has terms now</h2>
+      <p className="mt-2 text-body text-muted">They say what you can build with the data and what we promise you in return. The keys you have keep working while you read them. You&apos;ll need to agree before you make a new key or buy credits.</p>
+      <form onSubmit={keepValues(action)} className="mt-3 flex flex-col gap-3">
+        <AgreeToTerms />
+        {state.error ? <p className="text-meta text-danger" role="alert">{state.error}</p> : null}
+        <div><Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "Saving" : "Agree to the terms"}</Button></div>
+      </form>
+    </section>
   );
 }
 
@@ -59,7 +77,7 @@ export function Keys({ keys, max, canCreate }: { keys: KeyRow[]; max: number; ca
     <section aria-labelledby="keys">
       <div className="flex max-w-[640px] flex-wrap items-center justify-between gap-4">
         <h2 id="keys" className="text-card font-bold">Keys</h2>
-        <Button onClick={add} disabled={pending || !canCreate || keys.length >= max} aria-busy={pending}>Create a key</Button>
+        <Button onClick={add} variant={canCreate ? undefined : "outline"} disabled={pending || !canCreate || keys.length >= max} aria-busy={pending}>Create a key</Button>
       </div>
       <p className="mt-2 max-w-[640px] text-body text-muted">
         A key is a password for your app. Keep it on your server and out of web pages, because anyone who has it can spend your credits.

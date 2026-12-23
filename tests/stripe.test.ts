@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dollars } from "../src/lib/packages.ts";
 import { DATA_PACKS, packOf } from "../src/lib/dataPacks.ts";
-import { createCheckout, createPackCheckout, formEncode, refundPayment, signStripePayload, verifyStripeSignature } from "../src/lib/stripe.ts";
+import { createCheckout, createPackCheckout, formEncode, refundPart, refundPayment, signStripePayload, verifyStripeSignature } from "../src/lib/stripe.ts";
 
 test("form encoding follows Stripe's nested keys", () => {
   assert.equal(formEncode({ mode: "payment", metadata: { order_id: "o1" }, line_items: [{ quantity: 1, price_data: { unit_amount: 4900 } }], skip: undefined }),
@@ -56,6 +56,28 @@ test("trying a refund again is fine when Stripe already sent the money back", as
   const answers = (code: string) => (async () => new Response(JSON.stringify({ error: { code, message: "Charge has already been refunded." } }), { status: 400 })) as unknown as typeof fetch;
   await refundPayment({ secretKey: "sk_test", fetchImpl: answers("charge_already_refunded") }, "pi_1");
   await assert.rejects(refundPayment({ secretKey: "sk_test", fetchImpl: answers("charge_disputed") }, "pi_1"), /stripe 400/);
+});
+
+test("the unused part of a pack goes back once", async () => {
+  type Sent = { method: string; url: string; body?: string; key?: string };
+  const stripe = (before: unknown) => {
+    const sent: Sent[] = [];
+    const fetchImpl = (async (url: string, init: { method: string; body?: string; headers: Record<string, string> }) => {
+      sent.push({ method: init.method, url, body: init.body, key: init.headers["Idempotency-Key"] });
+      return new Response(JSON.stringify(init.method === "GET" ? before : { id: "re_1" }));
+    }) as unknown as typeof fetch;
+    return { sent, env: { secretKey: "sk_test", fetchImpl } };
+  };
+  const part = { payment: "pi_1", cents: 1805, orderId: "o1", now: new Date("2026-12-23T10:59:00Z") };
+  const first = stripe({ data: [{ status: "failed", metadata: { order_id: "o1" } }, { status: "succeeded", metadata: { order_id: "o2" } }] });
+  await refundPart(first.env, part);
+  assert.match(first.sent[0].url, /refunds\?payment_intent=pi_1/);
+  const p = new URLSearchParams(first.sent[1].body);
+  assert.deepEqual([p.get("payment_intent"), p.get("amount"), p.get("metadata[order_id]"), first.sent[1].key], ["pi_1", "1805", "o1", "part-o1-2026-12-23T10"]);
+  const again = stripe({ data: [{ status: "pending", metadata: { order_id: "o1" } }] });
+  await refundPart(again.env, part);
+  assert.equal(again.sent.length, 1, "Stripe already has it, so nothing more is sent");
+  await assert.rejects(refundPart(stripe({}).env, part), /no list/);
 });
 
 test("prices read as dollars", () => {

@@ -79,6 +79,27 @@ export function lowCredits(o: { account: string; left: number; sales: boolean; f
   };
 }
 
+// To an API customer who has jobs with a name in them that someone asked us to take out (072_api_launch.sql). The name
+// itself isn't in the email. Always sent: the API terms ask for it, in section 6.
+export function updateCopies(o: { account: string; jobs: string[] }): Email {
+  const n = o.jobs.length, shown = o.jobs.slice(0, 200);
+  const what = n === 1 ? "a job" : `${n.toLocaleString("en-US")} jobs`;
+  return {
+    subject: `Please update ${what} from the Ocelot API`,
+    pref: null,
+    ...layout({
+      title: `Please update ${what}`,
+      preview: "Someone asked us to take their details out of a job post.",
+      blocks: [
+        { p: `Someone asked us to take their details out of ${n === 1 ? "a job post" : "some job posts"}. We've done that, and ${o.account} has a copy from before.` },
+        { p: `Please get ${n === 1 ? "this job" : "these jobs"} again with GET /v1/jobs/{id}, and replace your copy within 7 days. It's free, because you already have ${n === 1 ? "it" : "them"}. If you don't need ${n === 1 ? "it" : "them"} any more, you can delete your copy instead.` },
+        { p: `${n === 1 ? "The job's id" : "The jobs' ids"}: ${shown.join(", ")}${n > shown.length ? `, and ${(n - shown.length).toLocaleString("en-US")} more. Reply to this email and we'll send you the whole list.` : ""}` },
+        { small: "Section 6 of the API terms at joinocelot.com/terms/api says more about this. If you have a question, reply to this email and we'll help." },
+      ],
+    }),
+  };
+}
+
 const AGENCY_ROLE: Record<string, string> = { owner: "an owner", admin: "an admin", recruiter: "a recruiter" };
 
 export function agencyInvite(o: { agency: string; inviter: string; role: string; url: string; expiresDays: number }): Email {

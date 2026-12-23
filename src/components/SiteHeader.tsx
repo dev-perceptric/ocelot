@@ -91,6 +91,7 @@ export function SiteFooter() {
           <Link href="/login" className="hover:text-ink">Log in</Link>
           <Link href="/signup" className="hover:text-ink">Sign up</Link>
           <Link href="/terms" className="hover:text-ink">Terms</Link>
+          <Link href="/terms/api" className="hover:text-ink">API terms</Link>
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>
         </nav>
         <p>joinocelot.com</p>

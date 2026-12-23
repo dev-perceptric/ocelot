@@ -48,7 +48,7 @@ export function openapi(): Json {
   }
   return {
     openapi: "3.1.0",
-    info: { title: "Ocelot API", version: "1", description: `Live jobs from companies' own career pages, and what those jobs say about the companies behind them. The full docs are at ${DOCS}.`, contact: { name: "Ocelot", url: DOCS, email: "hello@joinocelot.com" } },
+    info: { title: "Ocelot API", version: "1", description: `Live jobs from companies' own career pages, and what those jobs say about the companies behind them. The full docs are at ${DOCS}.`, termsOfService: "https://joinocelot.com/terms/api", contact: { name: "Ocelot", url: DOCS, email: "hello@joinocelot.com" } },
     servers: [{ url: API }], security: [{ key: [] }], externalDocs: { url: DOCS },
     tags: [{ name: "Jobs" }, { name: "Companies" }, { name: "Lists and account" }],
     paths,

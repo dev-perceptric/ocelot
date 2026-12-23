@@ -185,7 +185,7 @@ About part 4 (`supabase/migrations/070_data_orders.sql`):
 - An order stays when its account is deleted, with the account's name, because payments have to be kept for the books.
 - The account page shows 30 days of use by day.
 - An email goes out when under a fifth of the credits are left, and again only after new ones arrive. People can turn it off in Settings.
-- `tests/e2e/packs.cjs` buys, uses and refunds packs against a stand-in for Stripe.
+- `tests/e2e/packs.cjs` buys, uses and refunds packs, in full and in part, against a stand-in for Stripe. `tests/e2e/removals.cjs` takes out a job and a name.
 
 About part 5 (`supabase/migrations/071_company_data.sql`, `src/lib/terms.ts`, `src/lib/dataApi/company.ts`):
 - `src/lib/terms.ts` is the one list of what Ocelot looks for: 301 tools, 71 topics and 6 signals. Customers use the ids, so an id never changes. To add one, add a line there. The next hourly run looks for it, and it's in `/v1/lists` right away.
@@ -235,6 +235,14 @@ Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a 
 | Everything about 100 companies, with about 45 terms each | 0.63 s |
 | The daily look for all 378 tools, topics and signals | 136 s in total, 7.5 s for the slowest |
 
+### Before the API is sold (`072_api_launch.sql`)
+
+- **Terms.** `/terms/api`, with its version in `src/lib/apiTerms.ts` and in the database (`data_terms_version()`). Someone ticks the box to make an account and at each purchase, and `data_agreements` keeps who agreed to which version, and when. Accounts from before the terms keep their keys, and agree before they make a new one.
+- **One job.** Admin → Removals takes a job off the site and out of search. The API says `removed`, and it stays down when the job board is read again.
+- **One name.** The name (or an email address or phone number) is replaced in all of that company's posts, now and each time its board is read. API customers who have one of those posts get an email that asks them to get it again for free. The email and the audit log leave the name out.
+- **Part of a pack.** Admin → API → Refund unused sends back what the unused credits cost. Stripe is asked first whether that order already had its refund, so a second press can't pay twice.
+- **Running cost.** $0 at Beta and $0 at Growth: it's a few small tables and an email now and then.
+
 ## Tests
 
 - `tests/db/boundaries.sql`: one account can't read or spend another's credits, keys or history. No browser can write credits. Each payment counts once. A repeat within 90 days is free. Two calls at once can't overspend. Old credits end.
@@ -246,12 +254,14 @@ Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a 
 
 | Needed | Who | Why |
 |---|---|---|
-| API terms: what buyers may do, no reselling the raw list, refunds, tax | The owner, from a draft | The site's terms cover job seekers and employers only (`docs/legal.md`) |
+| API terms at `/terms/api`, with a box to agree to them | Built. The owner adds the registered address in `src/lib/apiTerms.ts` | They say what buyers may do, that the raw data can't be resold, and how refunds and tax work |
 | The code and the app images made private | Both | The list of about 44,600 boards is public. The server's updater can already use a GitHub token, so this is a token and an image login on the server, tested before the switch |
 | `api.joinocelot.com` in the domain settings | The owner | One record that points at the server |
 | `hello@joinocelot.com` reaching a real inbox (check) | The owner | Customers will write there |
 | Stripe's own steps: an ID document, a bank account, the two secrets on the server (`docs/setup.md`) | The owner | Card payments stay off at Stripe until they're done |
-| Stripe named on the Privacy page | Me, with the API terms | It gets the buyer's email and card. The page doesn't mention it yet |
+| Stripe, API accounts and people named in job posts on the Privacy page | Built | It said "We don't sell personal data", and a job post can name a person |
+| A way to take out one job or one person's name | Built, at Admin → Removals | The terms and the Privacy page promise it |
+| Refunds for part of a pack | Built, at Admin → API | The terms promise it for some cases |
 
 Later, once real money comes in, before a big contract, or right away if a company sends a legal letter: a short call with a lawyer about selling job text and personal details inside it. Employers own the words in their posts, so full text carries more risk than titles, places, dates and links. Until then, these keep the risk down: emails and phone numbers taken out of the text, a link back to every original post, a way for companies to be left out, and the description switch.
 

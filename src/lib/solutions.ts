@@ -166,7 +166,7 @@ export const SOLUTIONS: Solution[] = [
     ],
     faq: [
       ["How is this different from a contact database?", "Contact databases are good at telling you who works somewhere. Ocelot looks at what the company is hiring for, so the two fit well together."],
-      ["Can we resell the data?", "That depends on the final terms, which aren't written yet. Tell us what you have in mind when you ask for early access."],
+      ["Can we resell the data?", "You can show it to your customers inside your product, and they can export the records they picked. The API terms don't let you sell or pass on the data by itself, such as in a file or an API of your own. If you have something else in mind, write to us and we'll look at it together."],
       ["How would new data reach us?", "Through our API, which a few testers are using now. We're also planning files and alerts sent to your system, so let us know which one you'd use first."],
     ],
     use: "api", closing: "Show your users who to call next", related: ["build-into-your-product", "enrich-accounts", "find-customers"],

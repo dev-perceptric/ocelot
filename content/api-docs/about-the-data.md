@@ -44,6 +44,8 @@ We'd rather leave a field empty than guess, so `null` means that we weren't sure
 
 We take email addresses and phone numbers out of job posts before we send them. It's done by a program, so once in a while one may slip through. If you spot one, please let us know.
 
+Names stay in, because they're part of the post. If you're named in one and want your name out, write to hello@joinocelot.com with a link to the post. We'll take it off our website and out of the API, and we'll ask customers who have a copy to update theirs.
+
 ## If your company is in the data
 
 Job posts belong to the companies that wrote them. If you'd like us to correct your company's data or leave it out of the API, write to hello@joinocelot.com. When a company is left out, customers who already have its jobs see them as `removed`.

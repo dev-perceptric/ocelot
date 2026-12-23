@@ -44,6 +44,7 @@ async function login(page, email) {
 // Stand-in for the Stripe API: checkout sessions, receipts and refunds.
 const sessions = [];
 let refunds = 0, refundsDown = false;
+const given = [];
 const stripe = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
@@ -58,9 +59,11 @@ const stripe = http.createServer((req, res) => {
       return json({ id, url: `${FAKE}/pay/${id}` });
     }
     if (req.method === "GET" && req.url.startsWith("/v1/payment_intents/")) return json({ id: "pi", latest_charge: { receipt_url: "https://pay.stripe.com/receipts/test" } });
+    if (req.method === "GET" && req.url.startsWith("/v1/refunds?")) return json({ data: given.filter((g) => req.url.includes(g.payment)).map((g) => ({ status: "succeeded", metadata: { order_id: g.order } })) });
     if (req.method === "POST" && req.url === "/v1/refunds") {
       if (refundsDown) { res.statusCode = 500; return json({ error: { message: "Stripe is down" } }); }
-      refunds++; return json({ id: "re_1" });
+      refunds++; given.push({ payment: p.get("payment_intent"), amount: p.get("amount"), order: p.get("metadata[order_id]") });
+      return json({ id: "re_1" });
     }
     res.statusCode = 404; json({ error: { message: "not here" } });
   });
@@ -78,7 +81,7 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
   const stamp = Date.now();
   const rita = `rita${stamp}@admin.test`, sol = `sol${stamp}@data.test`;
   // Orders from an earlier run on this local database would show up in the admin's list and total.
-  sql(`delete from data_credits where order_id is not null; delete from data_orders; update app_settings set data_open = false, data_sales = false; insert into data_invites (email) values ('${sol}')`);
+  sql(`delete from data_credits where order_id is not null; delete from data_agreements where order_id is not null; delete from data_orders; update app_settings set data_open = false, data_sales = false; insert into data_invites (email) values ('${sol}')`);
   const org = sql(`insert into orgs (name, slug) values ('Pack Works', 'pack-${stamp}') returning id`);
   sql(`insert into jobs (org_id, slug, title, description, status, source, external_id, apply_method, apply_url, published_at, eligible_countries)
     select '${org}', 'p-${stamp}-' || g, 'Pack job ' || g, 'x', 'published', 'ats', 'p' || g, 'external', 'https://pack.test/' || g, now() - make_interval(mins => g), '{CA}' from generate_series(1, 420) g`);
@@ -92,13 +95,21 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     await page.setViewportSize({ width: 1280, height: 900 });
   };
   const agree = (page, name) => page.locator("dialog[open]").getByRole("button", { name, exact: true }).click();
+  const terms = (page) => page.getByRole("checkbox", { name: /API terms/ });
+  const pay = async (page) => { await terms(page).check(); await page.getByRole("button", { name: "Continue to payment" }).click(); await page.waitForURL(/4243\/pay\//); };
   const a = await open(), s = await open(), v = await open();
   try {
     await Promise.all([login(s, sol), (async () => { await sleep(1500); await login(a, rita); })()]);
     sql(`insert into platform_admins select id from auth.users where email = '${rita}'`);
 
     // Before packs are on sale.
-    const start = async (page, name) => { await page.goto(`${APP}/data/account`); await page.fill("#name", name); await page.getByRole("button", { name: "Create account" }).click(); await page.getByRole("heading", { name }).waitFor(); };
+    const start = async (page, name) => { await page.goto(`${APP}/data/account`); await page.fill("#name", name); await terms(page).check(); await page.getByRole("button", { name: "Create account" }).click(); await page.getByRole("heading", { name }).waitFor(); };
+    await s.goto(`${APP}/data/account`);
+    ok(!(await terms(s).isChecked()), "the box to agree to the terms isn't ticked in advance");
+    await s.fill("#name", "Sol Data"); await s.locator("form", { has: s.locator("#name") }).evaluate((f) => { f.noValidate = true; });
+    await s.getByRole("button", { name: "Create account" }).click();
+    await s.getByText("Tick the box to agree to the API terms").waitFor();
+    ok(sql(`select count(*) from data_accounts a join auth.users u on u.id = a.owner_id where u.email = '${sol}'`) === "0", "without it, the server makes no account");
     await start(s, "Sol Data"); await start(a, "Rita Data");
     ok(await s.getByText("Nothing in the last 30 days").isVisible(), "a new account has no use yet");
     await s.getByRole("link", { name: "See your credits" }).click();
@@ -127,8 +138,7 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     // The admin tries it first, then opens the sale.
     await a.goto(`${APP}/data/account/credits`);
     ok(await a.getByText("Only Ocelot's admins see this for now").isVisible(), "an admin can try buying before anyone else");
-    await a.getByRole("button", { name: "Continue to payment" }).click();
-    await a.waitForURL(/4243\/pay\//);
+    await pay(a);
     const trial = sessions.at(-1);
     ok(trial.amount === 1900 && trial.for === "jobs_api" && trial.name === "2,000 credits for the Ocelot API" && trial.email === rita, "Stripe gets the pack, its price and the buyer's email");
     ok((await webhook(paid(trial))).body.result === "credits added", "and the payment adds the credits");
@@ -157,7 +167,9 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     await snap(s, "credits-open"); await phone(s, "credits");
     await s.getByText("2,000 for $19").click();
     await s.getByRole("button", { name: "Continue to payment" }).click();
-    await s.waitForURL(/4243\/pay\//);
+    ok(!(await terms(s).isChecked()) && /credits/.test(s.url()) && sessions.length === 1, "nothing is sold before the terms are ticked");
+    await pay(s);
+    ok(sql(`select string_agg(place, ',' order by agreed_at) from data_agreements where account_id = '${acc}'`) === "account,purchase", "both agreements are on record");
     const one = sessions.at(-1);
     ok(sql(`select status || '|' || credits || '|' || amount_cents || '|' || account_id from data_orders where id = '${one.order}'`) === `pending|2000|1900|${acc}`, "an order waits while they pay");
     ok((await webhook(paid(one), "t=1,v1=00")).status === 400 && sql(`select status from data_orders where id = '${one.order}'`) === "pending", "a payment message without Stripe's signature is refused");
@@ -201,12 +213,11 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     await s.getByRole("button", { name: "Cancel" }).click();
     const [file] = await Promise.all([s.waitForEvent("download"), s.getByRole("link", { name: "Export my data" }).click()]);
     const mine = JSON.parse(readFileSync(await file.path(), "utf8")).jobs_api;
-    ok(mine.name === "Sol Data" && mine.payments.length === 1 && mine.payments[0].amount_cents === 1900 && mine.keys.length === 1 && !JSON.stringify(mine).includes(key), "the export has the account and its payments, and no key");
+    ok(mine.name === "Sol Data" && mine.payments.length === 1 && mine.payments[0].amount_cents === 1900 && mine.keys.length === 1 && mine.terms.length === 2 && !JSON.stringify(mine).includes(key), "the export has the account and its payments, and no key");
 
     // A payment for the wrong amount.
     await s.goto(`${APP}/data/account/credits`);
-    await s.getByRole("button", { name: "Continue to payment" }).click();
-    await s.waitForURL(/4243\/pay\//);
+    await pay(s);
     const odd = sessions.at(-1);
     ok((await webhook(paid(odd, { amount_total: 100 }))).body.result === "amount mismatch", "a wrong amount buys nothing");
     await s.goto(odd.success);
@@ -216,7 +227,7 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     await a.goto(`${APP}/admin/data`);
     ok(await a.getByText("Money came in, but not the right amount").isVisible(), "the admin sees it");
     const solRow = a.getByRole("row", { name: /Sol Data 2,000 \d+ used \$19 Paid/ }), ritaRow = a.getByRole("row", { name: /Rita Data 2,000 \$19/ });
-    ok(await solRow.isVisible() && !(await solRow.getByRole("button", { name: "Refund" }).count()), "a pack that's been used has no refund button");
+    ok(await solRow.getByRole("button", { name: "Refund unused" }).isVisible() && !(await solRow.getByRole("button", { name: "Refund", exact: true }).count()), "a pack that's partly used offers to refund the rest");
     await snap(a, "admin"); await phone(a, "admin");
     refundsDown = true;
     await ritaRow.getByRole("button", { name: "Refund" }).click(); await agree(a, "Refund");
@@ -226,11 +237,28 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     await ritaRow.getByRole("button", { name: "Refund" }).click(); await agree(a, "Refund");
     await ritaRow.getByText("Refunded", { exact: true }).waitFor();
     ok(refunds === 1 && sql(`select status from data_orders where id = '${trial.order}'`) === "refunded", "trying again finishes the refund");
+    // The rest of a used pack. Stripe takes the money back but its answer gets lost, so the admin presses again.
+    const unused = Number(sql(`select amount - used from data_credits where order_id = '${one.order}'`)), cents = Math.round((1900 * unused) / 2000), worth = `$${(cents / 100).toFixed(2)}`;
+    refundsDown = true;
+    const solAny = a.getByRole("row", { name: /Sol Data 2,000/ }).filter({ hasNotText: "not the right amount" });
+    await solAny.getByRole("button", { name: "Refund unused" }).click();
+    ok(await a.locator("dialog[open]").getByText(`Refund ${worth} to Sol Data?`).isVisible(), "the admin sees what goes back before it does");
+    if (shots) await a.screenshot({ path: `${shots}/refund-part.png` });
+    await agree(a, "Refund");
+    await solAny.getByText("Refund not finished").waitFor();
+    refundsDown = false;
+    await solAny.getByRole("button", { name: "Refund", exact: true }).click(); await agree(a, "Refund");
+    await solAny.getByText("Partly refunded").waitFor();
+    ok(refunds === 2 && given[1].amount === String(cents) && given[1].order === one.order, "Stripe gets the amount, once");
+    ok(sql(`select status || '|' || refund_cents || '|' || refund_credits from data_orders where id = '${one.order}'`) === `partly_refunded|${cents}|${unused}`, "the order says what went back");
+    await s.goto(`${APP}/data/account/credits`);
+    ok(await s.getByText(`${worth} for ${unused.toLocaleString("en-US")} unused credits`).isVisible() && await s.getByText("0 left", { exact: true }).first().isVisible(), "and so does the customer's page");
+    await snap(s, "credits-part"); await a.setViewportSize({ width: 1280, height: 900 }); await snap(a, "admin-part");
     await a.goto(`${APP}/data/account/credits`);
     ok(await a.getByText("250 left", { exact: true }).isVisible() && await a.getByRole("row", { name: /\$19 Refunded/ }).isVisible(), "the buyer sees it too");
     await a.goto(`${APP}/admin/billing`);
-    ok(await a.getByText("API packs paid this month: $19").isVisible(), "billing counts packs that stay paid");
-    ok(sql(`select string_agg(action, ',' order by created_at) from audit_events where actor_id = (select id from auth.users where email = '${rita}')`) === "data.sales_on,data.sales_off,data.sales_on,data.refund", "every change is in the audit log");
+    ok(await a.getByText(`API packs paid this month: $${((1900 - cents) / 100).toFixed(2)}`).isVisible(), "billing counts what's left after refunds");
+    ok(sql(`select string_agg(action, ',' order by created_at) from audit_events where actor_id = (select id from auth.users where email = '${rita}')`) === "data.sales_on,data.sales_off,data.sales_on,data.refund,data.refund", "every change is in the audit log");
   } finally {
     sql("update app_settings set data_open = false, data_sales = false");
     await browser.close();

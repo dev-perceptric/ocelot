@@ -44,6 +44,7 @@ export const GROUPS: DocGroup[] = [
     { slug: "tools-and-topics", menu: "Tools, topics and signals", title: "Tools, topics and signals", about: "Every tool, topic and signal you can search for in the Ocelot API, with its id." },
     { slug: "places-and-words", menu: "Places and job words", title: "Places and job words", about: "The countries, cities, states, areas, roles and industries you can use in filters." },
     { slug: "about-the-data", menu: "Where the data comes from", title: "Where the data comes from", about: "How Ocelot gets its jobs and company data, how fresh it is, and what it can't tell you." },
+    { slug: "using-the-data", menu: "What you can do with it", title: "What you can do with the data", about: "What you can build with Ocelot's jobs and company data, what isn't allowed, and what to do when a job is removed." },
   ] },
 ];
 export const PAGES = GROUPS.flatMap((g) => g.pages);

@@ -1,15 +1,25 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { agreedTo } from "@/lib/apiTerms";
 import { say } from "@/lib/dbMessage";
 import { createClient } from "@/lib/supabase/server";
 
-// Every rule (one account a person, a confirmed email, five keys) is checked in the database: 068_data_accounts.sql.
+// Every rule is checked in the database: one account a person, a confirmed email and five keys in 068_data_accounts.sql,
+// and agreeing to the terms in 072_api_launch.sql.
 type Result = { ok: boolean; message?: string };
 export type AccountState = { error?: string };
 
 export async function createAccount(_: AccountState, form: FormData): Promise<AccountState> {
-  const { error } = await (await createClient()).rpc("create_data_account", { p_name: String(form.get("name") ?? "") });
+  const { error } = await (await createClient()).rpc("create_data_account", { p_name: String(form.get("name") ?? ""), p_terms: agreedTo(form) });
+  if (error) return { error: say(error, "That didn't work. Try again.") };
+  revalidatePath("/data/account");
+  return {};
+}
+
+// For accounts made before there were terms.
+export async function agreeToTerms(_: AccountState, form: FormData): Promise<AccountState> {
+  const { error } = await (await createClient()).rpc("agree_data_terms", { p_terms: agreedTo(form) ?? "" });
   if (error) return { error: say(error, "That didn't work. Try again.") };
   revalidatePath("/data/account");
   return {};

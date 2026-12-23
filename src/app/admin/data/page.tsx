@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { Empty, Pagination, Table, Tag, Td, Th } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
+import { unusedValue } from "@/lib/dataPacks";
 import { dollars } from "@/lib/packages";
 import { createAdmin } from "@/lib/supabase/server";
-import { ApiTexts, DataAccountActions, DataSales, InviteToApi, RefundPack, Uninvite } from "../AdminButtons";
+import { ApiTexts, DataAccountActions, DataSales, InviteToApi, RefundPack, RefundUnused, Uninvite } from "../AdminButtons";
 import { day } from "../format";
 
 export const dynamic = "force-dynamic";
 const PAGE = 50;
 const STATUS = {
   paid: { label: "Paid", tone: "success" }, refunding: { label: "Refund not finished", tone: "warning" },
-  refunded: { label: "Refunded", tone: "neutral" }, failed: { label: "Failed", tone: "danger" },
+  refunded: { label: "Refunded", tone: "neutral" }, partly_refunded: { label: "Partly refunded", tone: "neutral" }, failed: { label: "Failed", tone: "danger" },
 } as const;
 
 // Accounts for the jobs API (docs/m16-jobs-api.md), newest first, and the companies left out of it.
@@ -21,11 +22,11 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
   const now = new Date().toISOString();
   const [{ data: settings }, { data, error }, { data: hidden }, { data: invites }, { data: orders, error: noOrders }] = await Promise.all([
     db.from("app_settings").select("data_open, data_texts, data_sales").single(),
-    db.from("data_accounts").select("id, name, owner_id, suspended_at, suspended_reason, created_at, data_keys(revoked_at), data_credits(amount, used, expires_at), data_usage(jobs, companies, credits, calls)")
+    db.from("data_accounts").select("id, name, owner_id, suspended_at, suspended_reason, created_at, data_keys(revoked_at), data_credits(amount, used, expires_at), data_agreements(version), data_usage(jobs, companies, credits, calls)")
       .order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE),
     db.from("data_hidden_orgs").select("org_id, note, created_at, org:orgs(name)").order("created_at", { ascending: false }),
     db.from("data_invites").select("email, created_at").order("created_at", { ascending: false }),
-    db.from("data_orders").select("id, account_id, account_name, credits, amount_cents, currency, status, stripe_payment_intent, receipt_url, created_at, data_credits(used)")
+    db.from("data_orders").select("id, account_id, account_name, credits, amount_cents, currency, status, stripe_payment_intent, receipt_url, created_at, refund_credits, refund_cents, data_credits(amount, used, expires_at)")
       .neq("status", "pending").order("created_at", { ascending: false }).limit(100),
   ]);
   if (error ?? noOrders) throw error ?? noOrders;
@@ -50,6 +51,7 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
                       <span className="font-bold">{r.name}</span>{r.suspended_at ? <span className="ml-2"><Tag tone="danger">Suspended</Tag></span> : null}
                       <Link href={`/admin/people/${r.owner_id}`} className="block text-meta text-muted underline">{email.get(r.owner_id)}</Link>
                       {r.suspended_at ? <span className="block text-meta">{r.suspended_reason}</span> : null}
+                      {r.data_agreements.length ? null : <span className="block text-meta text-muted">Hasn&apos;t agreed to the terms yet</span>}
                     </Td>
                     <Td>{sum(r.data_credits.filter((c) => c.expires_at > now).map((c) => c.amount - c.used))}</Td>
                     <Td>{sum(r.data_usage.map((u) => u.credits))}</Td>
@@ -96,7 +98,9 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
                 {orders.map((o) => {
                   const st = STATUS[o.status as keyof typeof STATUS];
                   // One pack an order, so the database gives it as one record.
-                  const pack = o.data_credits as unknown as { used: number } | null;
+                  const pack = o.data_credits as unknown as { amount: number; used: number; expires_at: string } | null;
+                  const unused = pack && pack.expires_at > now ? pack.amount - pack.used : 0;
+                  const worth = unusedValue(o.amount_cents, o.credits, unused);
                   const paidFor = Boolean(o.stripe_payment_intent) && ["paid", "refunding", "failed"].includes(o.status);
                   return (
                     <tr key={o.id}>
@@ -107,11 +111,13 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
                       <Td>
                         <Tag tone={st?.tone}>{st?.label ?? o.status}</Tag>
                         {o.status === "failed" && o.stripe_payment_intent ? <span className="block text-meta">Money came in, but not the right amount</span> : null}
+                        {o.refund_cents && o.refund_credits ? <span className="block text-meta text-muted">{dollars(o.refund_cents, o.currency)} for {o.refund_credits.toLocaleString("en-US")} unused credits</span> : null}
                       </Td>
                       <Td>
                         <div className="flex items-center justify-end gap-3">
                           {o.receipt_url ? <a href={o.receipt_url} target="_blank" rel="noopener" className="text-meta underline">Receipt</a> : null}
-                          {paidFor && !pack?.used ? <RefundPack id={o.id} what={`${dollars(o.amount_cents, o.currency)} to ${o.account_name}`} credits={o.credits.toLocaleString("en-US")} /> : null}
+                          {paidFor && (o.refund_cents || !pack?.used) ? <RefundPack id={o.id} what={`${dollars(o.refund_cents ?? o.amount_cents, o.currency)} to ${o.account_name}`} credits={(o.refund_credits ?? o.credits).toLocaleString("en-US")} />
+                            : paidFor && worth ? <RefundUnused id={o.id} name={o.account_name} back={dollars(worth, o.currency)} unused={unused.toLocaleString("en-US")} credits={o.credits.toLocaleString("en-US")} /> : null}
                         </div>
                       </Td>
                     </tr>
@@ -129,7 +135,7 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
       </section>
       <section>
         <h2 className="text-card font-bold">Companies left out</h2>
-        <p className="mt-2 text-body text-muted">Their jobs stay on the website and are never sent through the API. Add or remove one on the company&apos;s page in Admin.</p>
+        <p className="mt-2 text-body text-muted">Their jobs stay on the website and are never sent through the API. Add or remove one on the company&apos;s page in Admin. For one job or one person&apos;s name, use <Link href="/admin/removals" className="underline">Removals</Link>.</p>
         {hidden?.length ? (
           <ul className="mt-4 flex flex-col gap-2 text-body">
             {hidden.map((h) => (

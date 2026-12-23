@@ -31,14 +31,14 @@ Where it stands (22 December 2026): the account is verified, and the live webhoo
 The same webhook and secrets also take payments for API credits, so there's nothing more to set up at Stripe for those. Once steps 1 to 5 are done:
 
 7. To do: buy a 2,000 credit pack yourself at `/data/account/credits` (admins can buy before anyone else), check the credits and the receipt arrive, then refund it from Admin → API.
-8. To do: when the API terms are ready, turn on Admin → API → Selling credits.
+8. To do: put the company's registered address in `src/lib/apiTerms.ts` (section 1 of `/terms/api` shows it), then turn on Admin → API → Selling credits.
 
 To try it first without real money, use test mode: its own API key and its own webhook (step 3), then card 4242 4242 4242 4242.
 
 ## Optional now, useful soon
 
 - **Sentry** (errors): free plan, Next.js project, then add `SENTRY_DSN=...` to `/docker/ocelot-web/.env` and `/docker/ocelot-worker/.env` and `docker compose up -d` in each.
-- **Google Search Console**: verify joinocelot.com with a DNS TXT record and submit `https://joinocelot.com/sitemap.xml` once jobs are live.
+- **Google Search Console**: verify joinocelot.com with a DNS TXT record and submit `https://joinocelot.com/sitemap/0.xml` to `https://joinocelot.com/sitemap/8.xml` once jobs are live. `robots.txt` lists all nine. There's no `/sitemap.xml`.
 
 ## Monthly cost of this setup
 
@@ -112,7 +112,7 @@ SUPABASE_SECRET=<secret> node tests/e2e/boards.cjs
 SUPABASE_SECRET=<secret> node tests/e2e/account.cjs
 ```
 
-`billing.cjs`, `agency-billing.cjs` and `packs.cjs` each run their own stand-in for the Stripe API on port 4243, so run them one after another. Start the site fresh before `packs.cjs`, because the pricing page is kept for 5 minutes. `boards.cjs` runs a stand-in job board on port 4244; the STRIPE_ and ATS_ values above are local test values, never real keys.
+`removals.cjs` needs the API on port 3101 too. `billing.cjs`, `agency-billing.cjs` and `packs.cjs` each run their own stand-in for the Stripe API on port 4243, so run them one after another. Start the site fresh before `packs.cjs`, because the pricing page is kept for 5 minutes. `boards.cjs` runs a stand-in job board on port 4244; the STRIPE_ and ATS_ values above are local test values, never real keys.
 
 Between runs, clear test data (companies first, so the "company needs an owner" rule doesn't block it):
 

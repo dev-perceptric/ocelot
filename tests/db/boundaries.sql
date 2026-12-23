@@ -1828,17 +1828,17 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-0000-0000-000000000072', 'eli@data.test', now()),
   ('00000000-0000-0000-0000-000000000073', 'finn@data.test', null);
 select pg_temp.act('00000000-0000-0000-0000-000000000071');
-select pg_temp.fails($$select create_data_account('Dana Data')$$, 'no data accounts until the API opens');
+select pg_temp.fails($$select create_data_account('Dana Data', data_terms_version())$$, 'no data accounts until the API opens');
 reset role;
 update app_settings set data_open = true;
 select pg_temp.act(null);
-select pg_temp.fails($$select create_data_account('Nobody')$$, 'a data account needs a login');
+select pg_temp.fails($$select create_data_account('Nobody', data_terms_version())$$, 'a data account needs a login');
 select pg_temp.act('00000000-0000-0000-0000-000000000073');
-select pg_temp.fails($$select create_data_account('Finn Data')$$, 'and a confirmed email, so free credits go to real people');
+select pg_temp.fails($$select create_data_account('Finn Data', data_terms_version())$$, 'and a confirmed email, so free credits go to real people');
 select pg_temp.act('00000000-0000-0000-0000-000000000071');
-select pg_temp.fails($$select create_data_account('  ')$$, 'and a name');
-select create_data_account(' Dana Data ') as dana \gset
-select pg_temp.fails($$select create_data_account('Dana Two')$$, 'one data account per person');
+select pg_temp.fails($$select create_data_account('  ', data_terms_version())$$, 'and a name');
+select create_data_account(' Dana Data ', data_terms_version()) as dana \gset
+select pg_temp.fails($$select create_data_account('Dana Two', data_terms_version())$$, 'one data account per person');
 select pg_temp.expect((select name = 'Dana Data' from data_accounts where id = :'dana'), 'Dana sees her account');
 select create_data_key('Website') as dana_key \gset
 select pg_temp.expect(:'dana_key' ~ '^ocelot_live_[0-9a-f]{64}$', 'a new key is shown once');
@@ -1850,7 +1850,7 @@ select pg_temp.expect((select count(*) = 1 from data_balance(), data_credits), '
 select data_balance();
 select pg_temp.expect((select sum(amount) = 250 from data_credits), 'however often she looks');
 select pg_temp.act('00000000-0000-0000-0000-000000000072');
-select create_data_account('Eli Data') as eli \gset
+select create_data_account('Eli Data', data_terms_version()) as eli \gset
 select create_data_key('Eli key') as eli_key \gset
 select left_now from data_balance();
 select pg_temp.expect((select count(*) from data_accounts) = 1 and (select count(*) from data_keys) = 1 and (select count(*) from data_credits) = 1, 'Eli sees only his own account, keys and credits');
@@ -1955,7 +1955,7 @@ select pg_temp.fails(format($$select * from api_status(%L, '{}')$$, :'eli'), 'st
 select pg_temp.fails($$select * from api_companies('data')$$, 'companies');
 select pg_temp.act('00000000-0000-0000-0000-000000000081');
 select pg_temp.expect(can_create_data_account(), 'an invited person can start before the API opens');
-select create_data_account('Gus Data') as gus \gset
+select create_data_account('Gus Data', data_terms_version()) as gus \gset
 select create_data_key('Gus key') as gus_key \gset
 reset role;
 select encode(sha256(convert_to(:'gus_key', 'UTF8')), 'hex') as gus_hash \gset
@@ -2035,25 +2035,25 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-0000-0000-000000000092', 'jo@data.test', now());
 insert into data_invites (email) values ('ivy@data.test'), ('jo@data.test');
 select pg_temp.act('00000000-0000-0000-0000-000000000091');
-select create_data_account('Ivy Data') as ivy \gset
+select create_data_account('Ivy Data', data_terms_version()) as ivy \gset
 select pg_temp.act('00000000-0000-0000-0000-000000000092');
-select create_data_account('Jo Data') as jo \gset
+select create_data_account('Jo Data', data_terms_version()) as jo \gset
 reset role;
 
 -- Who can start an order.
 \set ivy_id '00000000-0000-0000-0000-000000000091'
 \set jo_id '00000000-0000-0000-0000-000000000092'
 select pg_temp.expect((select not data_sales from app_settings), 'packs aren''t on sale until an admin says so');
-select pg_temp.fails(format($$select start_data_order(%L, 2000, 1900)$$, :'ivy_id'), 'so nobody can start an order');
+select pg_temp.fails(format($$select start_data_order(%L, 2000, 1900, data_terms_version())$$, :'ivy_id'), 'so nobody can start an order');
 insert into platform_admins (user_id) values (:'jo_id');
-select pg_temp.expect(start_data_order(:'jo_id', 2000, 1900) is not null, 'except an admin, to try it first');
+select pg_temp.expect(start_data_order(:'jo_id', 2000, 1900, data_terms_version()) is not null, 'except an admin, to try it first');
 delete from platform_admins where user_id = :'jo_id';
 update app_settings set data_sales = true;
-select pg_temp.fails($$select start_data_order('00000000-0000-0000-0000-00000000000c', 2000, 1900)$$, 'someone without an account can''t buy');
+select pg_temp.fails($$select start_data_order('00000000-0000-0000-0000-00000000000c', 2000, 1900, data_terms_version())$$, 'someone without an account can''t buy');
 update data_accounts set suspended_at = now(), suspended_reason = 'x' where id = :'ivy';
-select pg_temp.fails(format($$select start_data_order(%L, 2000, 1900)$$, :'ivy_id'), 'nor can a suspended account');
+select pg_temp.fails(format($$select start_data_order(%L, 2000, 1900, data_terms_version())$$, :'ivy_id'), 'nor can a suspended account');
 update data_accounts set suspended_at = null, suspended_reason = null where id = :'ivy';
-select start_data_order(:'ivy_id', 2000, 1900) as o1 \gset
+select start_data_order(:'ivy_id', 2000, 1900, data_terms_version()) as o1 \gset
 update data_orders set stripe_session_id = 'cs_d1' where id = :'o1';
 select pg_temp.expect((select status = 'pending' and account_id = :'ivy' and account_name = 'Ivy Data' and credits = 2000 and amount_cents = 1900 and currency = 'USD' from data_orders where id = :'o1'), 'an order waits for its payment');
 select pg_temp.expect((select left_now = 250 from api_balance(:'ivy')), 'and gives nothing yet');
@@ -2065,7 +2065,7 @@ select pg_temp.fails($$select stripe_session_id from data_orders$$, 'Stripe''s i
 select pg_temp.fails($$update data_orders set status = 'paid'$$, 'nobody marks their own order paid');
 select pg_temp.fails(format($$insert into data_orders (account_id, account_name, credits, amount_cents) values (%L, 'x', 1, 1)$$, :'ivy'), 'or adds one');
 select pg_temp.fails($$delete from data_orders$$, 'or deletes one');
-select pg_temp.fails(format($$select start_data_order(%L, 200000, 1)$$, :'ivy_id'), 'or names their own price');
+select pg_temp.fails(format($$select start_data_order(%L, 200000, 1, data_terms_version())$$, :'ivy_id'), 'or names their own price');
 select pg_temp.fails(format($$select record_data_payment('evt_mine', 'checkout.session.completed', %L, 'cs_d1', 1900, 'usd', 'pi_x')$$, :'o1'), 'or records a payment');
 select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o1'), 'or refunds one');
 select pg_temp.fails(format($$select finish_data_refund(%L)$$, :'o1'), 'or finishes a refund');
@@ -2084,34 +2084,54 @@ select pg_temp.expect(record_data_payment('evt_d1', 'checkout.session.completed'
 select pg_temp.expect(record_data_payment('evt_d1b', 'checkout.session.async_payment_succeeded', :'o1', 'cs_d1', 1900, 'usd', 'pi_d1') = 'already paid', 'and so does the same order');
 select pg_temp.expect((select left_now = 2250 and free_left = 250 from api_balance(:'ivy')) and (select left_now = 250 from api_balance(:'jo')), 'Ivy has 2,000 more credits, and Jo has none of them');
 select pg_temp.expect((select count(*) = 1 and bool_and(kind = 'bought' and expires_at between now() + interval '364 days' and now() + interval '367 days') from data_credits where order_id = :'o1'), 'they last 12 months');
-select start_data_order(:'ivy_id', 200000, 34900) as o2 \gset
+select start_data_order(:'ivy_id', 200000, 34900, data_terms_version()) as o2 \gset
 update data_orders set stripe_session_id = 'cs_d2' where id = :'o2';
 select pg_temp.expect(record_data_payment('evt_d2', 'checkout.session.completed', :'o2', 'cs_d2', 1900, 'usd', 'pi_d2') = 'amount mismatch', 'too little money buys nothing');
 select pg_temp.expect((select status = 'failed' from data_orders where id = :'o2') and (select left_now = 2250 from api_balance(:'ivy')), 'and the order fails');
-select start_data_order(:'ivy_id', 2000, 1900) as o3 \gset
+select start_data_order(:'ivy_id', 2000, 1900, data_terms_version()) as o3 \gset
 update data_orders set stripe_session_id = 'cs_d3' where id = :'o3';
 select pg_temp.expect(record_data_payment('evt_d3', 'checkout.session.completed', :'o3', 'cs_d3', 1900, 'sgd', 'pi_d3') = 'amount mismatch', 'nor does the right number in another currency');
 select pg_temp.expect(record_payment('evt_d4', 'checkout.session.completed', :'o3', 'cs_d3', 1900, 'usd', 'pi_d3') = 'no order', 'an API order never becomes a listing credit');
 select pg_temp.fails(format($$insert into data_credits (account_id, kind, amount, expires_at, order_id) values (%L, 'bought', 1, now() + interval '1 day', %L)$$, :'ivy', :'o1'), 'one order can only give credits once');
 select pg_temp.fails(format($$insert into data_credits (account_id, kind, amount, expires_at, order_id) values (%L, 'gift', 1, now() + interval '1 day', %L)$$, :'ivy', :'o2'), 'and only bought ones');
 
--- Refunds: only while none of the pack is used.
-select start_data_order(:'ivy_id', 10000, 5900) as o5 \gset
+-- Refunds: a pack nobody used goes back whole.
+select start_data_order(:'ivy_id', 10000, 5900, data_terms_version()) as o5 \gset
 update data_orders set stripe_session_id = 'cs_d5' where id = :'o5';
 select record_data_payment('evt_d5', 'checkout.session.completed', :'o5', 'cs_d5', 5900, 'usd', 'pi_d5');
 select pg_temp.fails(format($$select finish_data_refund(%L)$$, :'o5'), 'a refund starts by taking the credits back');
-select pg_temp.expect(begin_data_refund(:'o5') = 'pi_d5', 'a refund gives back Stripe''s id for the payment');
+select pg_temp.expect((select payment = 'pi_d5' and cents is null and credits = 10000 from begin_data_refund(:'o5')), 'a refund gives back Stripe''s id for the payment');
 select pg_temp.expect((select status = 'refunding' from data_orders where id = :'o5'), 'and the credits go first');
 select pg_temp.expect((select left_now = 2250 from api_balance(:'ivy')), 'so they can''t be spent while Stripe sends the money back');
-select pg_temp.expect(begin_data_refund(:'o5') = 'pi_d5', 'and it can be tried again');
+select pg_temp.expect((select payment = 'pi_d5' and cents is null from begin_data_refund(:'o5')), 'and it can be tried again');
 select finish_data_refund(:'o5');
 select pg_temp.expect((select status = 'refunded' and refunded_at is not null from data_orders where id = :'o5'), 'then it''s refunded');
 select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o5'), 'once');
 select ok from api_take(:'ivy', pg_temp.dj(10, 260));
 select pg_temp.expect((select used = 1 from data_credits where order_id = :'o1'), 'the free credits went first');
-select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o1'), 'a pack someone started using isn''t refunded here');
-select pg_temp.expect((select status = 'paid' from data_orders where id = :'o1'), 'and stays as it was');
-select start_data_order(:'jo_id', 2000, 1900) as o6 \gset
+
+-- And one someone started using gives back the unused part, at the price paid for each credit.
+select pg_temp.expect((select payment = 'pi_d1' and cents = 1899 and credits = 1999 from begin_data_refund(:'o1')), 'one credit of 2,000 used: $18.99 of $19 goes back');
+select pg_temp.expect((select left_now = 0 from api_balance(:'ivy')) and (select amount = 1 and used = 1 from data_credits where order_id = :'o1'), 'the unused credits go first, and the used one stays');
+select pg_temp.expect((select payment = 'pi_d1' and cents = 1899 and credits = 1999 from begin_data_refund(:'o1')), 'trying again gives the same amount');
+select finish_data_refund(:'o1');
+select pg_temp.expect((select status = 'partly_refunded' and refund_cents = 1899 and refund_credits = 1999 and refunded_at is not null from data_orders where id = :'o1'), 'the order says what went back');
+select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o1'), 'and that happens once');
+select pg_temp.act(:'ivy_id');
+select pg_temp.expect((select refund_cents = 1899 from data_orders where id = :'o1'), 'Ivy sees it too');
+reset role;
+update data_accounts set low_mailed_at = null where id = :'ivy';
+select start_data_order(:'ivy_id', 200000, 34900, data_terms_version()) as o7 \gset
+update data_orders set stripe_session_id = 'cs_part7' where id = :'o7';
+select record_data_payment('evt_part7', 'checkout.session.completed', :'o7', 'cs_part7', 34900, 'usd', 'pi_part7');
+update data_credits set used = amount where order_id = :'o7';
+select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o7'), 'a pack that''s used up has nothing to refund');
+update data_credits set used = amount - 2 where order_id = :'o7';
+select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o7'), 'nor do credits worth less than a cent');
+update data_credits set used = 100, expires_at = now() - interval '1 day' where order_id = :'o7';
+select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o7'), 'or credits that ended');
+select pg_temp.expect((select status = 'paid' and refund_cents is null from data_orders where id = :'o7') and (select amount = 200000 from data_credits where order_id = :'o7'), 'and those stay as they were');
+select start_data_order(:'jo_id', 2000, 1900, data_terms_version()) as o6 \gset
 select pg_temp.fails(format($$select begin_data_refund(%L)$$, :'o6'), 'an order nobody paid has nothing to refund');
 
 -- Told once when credits run low: under a fifth left, or a page that costs more than what's left.
@@ -2135,14 +2155,14 @@ update data_credits set used = amount where account_id = :'jo' and amount <> 200
 select pg_temp.expect((select ok and left_now = 0 and low from api_take(:'jo', pg_temp.dj(213, 213))), 'the last credit is');
 
 -- Leaving: the order stays as a record, without its owner. A payment that lands afterwards is kept for a refund.
-select start_data_order(:'jo_id', 2000, 1900) as o7 \gset
+select start_data_order(:'jo_id', 2000, 1900, data_terms_version()) as o7 \gset
 update data_orders set stripe_session_id = 'cs_d7' where id = :'o7';
 delete from auth.users where id in (:'ivy_id', :'jo_id');
-select pg_temp.expect((select account_id is null and created_by is null and account_name = 'Ivy Data' and status = 'paid' and amount_cents = 1900 from data_orders where id = :'o1'), 'a paid order outlives its account');
+select pg_temp.expect((select account_id is null and created_by is null and account_name = 'Ivy Data' and status = 'partly_refunded' and amount_cents = 1900 from data_orders where id = :'o1'), 'a paid order outlives its account');
 select pg_temp.expect(not exists (select 1 from data_credits where order_id = :'o1'), 'its credits don''t');
 select pg_temp.expect(record_data_payment('evt_d7', 'checkout.session.completed', :'o7', 'cs_d7', 1900, 'usd', 'pi_d7') = 'no account', 'a payment after that gives nobody credits');
 select pg_temp.expect((select status = 'paid' from data_orders where id = :'o7'), 'but it''s recorded');
-select pg_temp.expect(begin_data_refund(:'o7') = 'pi_d7', 'and can be refunded');
+select pg_temp.expect((select payment = 'pi_d7' and cents is null from begin_data_refund(:'o7')), 'and can be refunded');
 update app_settings set data_sales = false;
 
 -- ---------- The API, part 5: company data (071_company_data.sql) ----------
@@ -2151,7 +2171,7 @@ insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-00
 \set kay_id '00000000-0000-0000-0000-000000000093'
 insert into data_invites (email) values ('kay@data.test');
 select pg_temp.act(:'kay_id');
-select create_data_account('Kay Data') as kay \gset
+select create_data_account('Kay Data', data_terms_version()) as kay \gset
 select pg_temp.fails($$select * from term_runs()$$, 'signed-in people can''t see when words were looked for');
 select pg_temp.fails($$select refresh_company_term('tool', 'x', '{x}')$$, 'or look for new ones');
 select pg_temp.fails($$select drop_company_terms('{}')$$, 'or clear them');
@@ -2250,6 +2270,124 @@ select pg_temp.expect((select terms @> '[{"term":"zorbix","open_jobs":0,"job":{"
 select drop_company_terms('{"tool zorbix","signal new_leader","signal growing_team"}');
 select pg_temp.expect(not exists (select 1 from private.company_terms where term = 'plimsol') and exists (select 1 from private.company_terms where term = 'zorbix') and (select count(*) = 3 from term_runs()), 'a tool taken off the list is forgotten');
 delete from auth.users where id = :'kay_id';
+
+-- ---------- Before the API is sold (072_api_launch.sql) ----------
+-- Agreeing to the terms: nobody makes an account, a key or an order without it, and the record can't be changed.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000b1', 'lea@data.test', now()),
+  ('00000000-0000-0000-0000-0000000000b2', 'mo@data.test', now());
+insert into data_invites (email) values ('lea@data.test'), ('mo@data.test');
+\set lea_id '00000000-0000-0000-0000-0000000000b1'
+\set mo_id '00000000-0000-0000-0000-0000000000b2'
+select pg_temp.act(:'lea_id');
+select pg_temp.fails($$select create_data_account('Lea Data')$$, 'no account without agreeing to the terms');
+select pg_temp.fails($$select create_data_account('Lea Data', '2020-01-01')$$, 'or by agreeing to old ones');
+select pg_temp.expect(not exists (select 1 from data_accounts), 'and nothing is left behind');
+select create_data_account('Lea Data', data_terms_version()) as lea \gset
+select pg_temp.expect((select count(*) = 1 and bool_and(version = data_terms_version() and place = 'account') from (select version, place from data_agreements) x), 'Lea sees what she agreed to');
+select create_data_key('Lea key');
+select agree_data_terms(data_terms_version());
+select pg_temp.expect((select count(*) = 1 from (select id from data_agreements) x), 'agreeing again adds nothing');
+select pg_temp.fails($$update data_agreements set version = 'x'$$, 'nobody changes their own record');
+select pg_temp.fails($$delete from data_agreements$$, 'or deletes it');
+select pg_temp.fails(format($$insert into data_agreements (account_id, account_name, version, place) values (%L, 'x', 'x', 'later')$$, :'lea'), 'or writes one');
+select pg_temp.fails($$select user_id from data_agreements$$, 'who ticked the box stays on the server');
+reset role;
+-- Mo's account is from before the terms.
+insert into data_accounts (owner_id, name) values (:'mo_id', 'Mo Data') returning id as mo \gset
+select pg_temp.act(:'mo_id');
+select pg_temp.expect(not exists (select id from data_agreements), 'Mo can''t see Lea''s');
+select pg_temp.fails($$select create_data_key('k')$$, 'an older account agrees before it makes a key');
+select pg_temp.fails($$select agree_data_terms(null)$$, 'which takes a tick');
+select pg_temp.fails($$select agree_data_terms('2020-01-01')$$, 'to today''s terms');
+select agree_data_terms(data_terms_version());
+select create_data_key('k');
+select pg_temp.expect((select place = 'later' from (select place from data_agreements) x), 'and then it works');
+reset role;
+select pg_temp.act(null);
+select pg_temp.fails($$select id from data_agreements$$, 'visitors see none');
+select pg_temp.fails($$select agree_data_terms(data_terms_version())$$, 'or agree');
+reset role;
+select data_sales as had_sales from app_settings \gset
+update app_settings set data_sales = true;
+select pg_temp.fails(format($$select start_data_order(%L, 2000, 1900)$$, :'lea_id'), 'no order without the terms');
+select pg_temp.expect(not exists (select 1 from data_orders where account_id = :'lea'), 'and no half-made one');
+select start_data_order(:'lea_id', 2000, 1900, data_terms_version()) as l1 \gset
+select pg_temp.expect((select place = 'purchase' and user_id = :'lea_id' from data_agreements where order_id = :'l1'), 'each order keeps the terms it was made under');
+update app_settings set data_sales = :'had_sales';
+set role service_role;
+select pg_temp.fails($$update data_agreements set version = 'x'$$, 'not even the server changes the record');
+select pg_temp.fails($$delete from data_agreements$$, 'or deletes it');
+reset role;
+delete from auth.users where id = :'mo_id';
+select pg_temp.expect((select account_name = 'Mo Data' and version = data_terms_version() from data_agreements where account_id is null and place = 'later'), 'it stays when the account is gone');
+
+-- Taking a job out: gone from the website and the API, and it stays gone when the board is read again.
+insert into orgs (name, slug) values ('Nimbus Works', 'nimbus-works') returning id as nim \gset
+insert into job_sources (org_id, provider, board, feed_hash) values (:'nim', 'greenhouse', 'nimbusworks', 'same') returning id as nim_src \gset
+insert into jobs (org_id, slug, title, description, status, source, source_id, external_id, apply_method, apply_url, published_at, source_hash) values
+  (:'nim', 'ni-1', 'Pilot', 'You''ll report to Jane  Smith. JANE SMITH''s team flies. Write to jane.smith@nimbus.test. Janet Smithson says hi. Uses quibble.', 'published', 'ats', :'nim_src', 'n1', 'external', 'https://nim.test/1', now(), 'h1'),
+  (:'nim', 'ni-2', 'Pilot', 'The same post on another board.', 'published', 'ats', :'nim_src', 'n2', 'external', 'https://nim.test/2', now(), 'h2'),
+  (:'nim', 'assistant-to-jane-smith-x', 'Assistant to Jane Smith', 'Plan the days of Sean O’Neil.', 'published', 'ats', :'nim_src', 'n3', 'external', 'https://nim.test/3', now(), 'h3');
+insert into jobs (org_id, slug, title, description, status, source, apply_method) values (:'nim', 'ni-own', 'Own post', 'Ask Jane Smith.', 'draft', 'employer', 'ocelot');
+insert into orgs (name, slug) values ('Other Works', 'other-works') returning id as oth \gset
+insert into jobs (org_id, slug, title, description, status, source, external_id, apply_method, apply_url, published_at)
+  values (:'oth', 'ot-1', 'Baker', 'You''ll report to Jane Smith.', 'published', 'ats', 'o1', 'external', 'https://oth.test/1', now());
+select id as n1 from jobs where slug = 'ni-1' \gset
+select id as n3 from jobs where slug = 'assistant-to-jane-smith-x' \gset
+select refresh_company_term('tool', 'quibble', '{quibble}', '{}');
+select ok from api_take(:'lea', array[:'n1', :'n3']::uuid[]);
+select pg_temp.act(:'lea_id');
+select pg_temp.fails(format($$select remove_job(%L, 'x', null)$$, :'n1'), 'signed-in people take nothing out');
+select pg_temp.fails(format($$select * from hide_name(%L, 'Jane Smith', 'jane-smith', 'x', null)$$, :'nim'), 'jobs or names');
+select pg_temp.fails($$select * from find_name('Jane Smith')$$, 'or look people up');
+select pg_temp.fails($$select * from removed_jobs$$, 'or see what was');
+select pg_temp.fails($$select * from hidden_names$$, 'or whose name');
+select pg_temp.fails(format($$select * from data_copies(array[%L]::uuid[])$$, :'n1'), 'or who has a copy');
+reset role;
+
+-- A name first.
+select pg_temp.expect((select count(*) = 2 and sum(jobs) = 3 from find_name('Jane Smith') f where f.org_id in (:'nim', :'oth')), 'a search finds the companies whose posts say it');
+select pg_temp.fails(format($$select * from hide_name(%L, 'Jane Smith', 'jane-smith', ' ', null)$$, :'nim'), 'it needs a note');
+select pg_temp.fails(format($$select * from hide_name(%L, ' - ', '', 'asked', null)$$, :'nim'), 'and a real name');
+select cardinality(jobs) = 2 and :'n1' = any (jobs) and in_address = 1 as found from hide_name(:'nim', ' Jane   Smith ', 'jane-smith', 'asked by email', null) \gset
+select pg_temp.expect(:'found', 'the name is found in two posts and one address');
+select pg_temp.expect((select description from jobs where id = :'n1') = 'You''ll report to [name removed]. [name removed]''s team flies. Write to jane.smith@nimbus.test. Janet Smithson says hi. Uses quibble.', 'whole names go, in capitals or not, and longer names stay');
+select pg_temp.expect((select title = 'Assistant to [name removed]' from jobs where id = :'n3'), 'from titles too');
+select pg_temp.expect((select description like '%Jane Smith%' from jobs where slug = 'ot-1'), 'another company''s Jane Smith stays');
+select pg_temp.expect((select description like '%Jane Smith%' from jobs where slug = 'ni-own'), 'and so does what a company writes on Ocelot itself');
+select pg_temp.expect(not exists (select 1 from private.search_rows where id = :'n1' and search @@ phraseto_tsquery('simple', 'jane smith')), 'search doesn''t find it either');
+update jobs set title = 'Pilot', description = 'Jane Smith is back, with Jane.', source_hash = 'h1b' where id = :'n1';
+select pg_temp.expect((select description = '[name removed] is back, with Jane.' from jobs where id = :'n1'), 'when the board is read again, it stays out');
+insert into jobs (org_id, slug, title, description, status, source, source_id, external_id, apply_method, apply_url, published_at)
+  values (:'nim', 'ni-4', 'Chef', 'Cook for jane smith', 'published', 'ats', :'nim_src', 'n4', 'external', 'https://nim.test/4', now());
+select pg_temp.expect((select description = 'Cook for [name removed]' from jobs where slug = 'ni-4'), 'also in new posts');
+select pg_temp.fails(format($$select * from hide_name(%L, 'jane smith', 'jane-smith', 'again', null)$$, :'nim'), 'once is enough');
+select * from hide_name(:'nim', 'Sean O''Neil', 'sean-oneil', 'asked', null);
+select pg_temp.expect((select description = 'Plan the days of [name removed].' from jobs where id = :'n3'), 'either apostrophe counts');
+select * from hide_name(:'nim', 'a.b+c@nimbus.test (x)', 'x', 'asked', null);
+select pg_temp.expect((select account_name = 'Lea Data' and email = 'lea@data.test' and jobs = array(select unnest(array[:'n1', :'n3']::uuid[]) order by 1) from data_copies(array[:'n1', :'n3']::uuid[])), 'customers with a copy can be told');
+select show_name(id) from hidden_names where org_id = :'nim' and name = 'Jane Smith';
+select pg_temp.expect((select source_hash is null from jobs where id = :'n1') and (select feed_hash is null from job_sources where id = :'nim_src'), 'taken off the list, the text comes back with the next reading');
+
+-- Then a whole job, with its copy.
+update job_sources set feed_hash = 'same' where id = :'nim_src';
+update jobs set title = 'Pilot', description = 'Uses quibble.' where slug in ('ni-1', 'ni-2');
+select pg_temp.fails(format($$select remove_job(%L, '', null)$$, :'n1'), 'taking a job out needs a note');
+select pg_temp.fails($$select remove_job(id, 'x', null) from jobs where slug = 'ni-own'$$, 'a company''s own post isn''t ours to take out');
+select pg_temp.expect(remove_job(:'n1', 'asked by email', null) = 2, 'the job goes, with the copy that would show in its place');
+select pg_temp.expect(not exists (select 1 from private.search_rows s join jobs j on j.id = s.id where j.slug in ('ni-1', 'ni-2')), 'out of search');
+select pg_temp.act(null);
+select pg_temp.expect(not exists (select 1 from jobs where slug = 'ni-1'), 'off the website');
+reset role;
+select pg_temp.expect((select status = 'removed' from api_status(:'lea', array[:'n1']::uuid[])) and (select jobs = '{}' from api_take(:'lea', array[:'n1']::uuid[])), 'out of the API, where customers see it as removed');
+select pg_temp.expect((select terms @> '[{"term": "quibble", "job": null}]' from api_company_facts(array[:'nim'::uuid])), 'and no longer shown as proof');
+select pg_temp.fails(format($$select remove_job(%L, 'x', null)$$, :'n1'), 'once');
+select put_back_job(:'n1');
+select pg_temp.expect((select status = 'closed' and not closed_by_company from jobs where id = :'n1') and (select feed_hash is null from job_sources where id = :'nim_src'), 'put back, it waits for its board to be read');
+select pg_temp.fails(format($$select put_back_job(%L)$$, :'n1'), 'and is off the list');
+delete from auth.users where id = :'lea_id';
+delete from orgs where id in (:'nim', :'oth');
 
 select set_payments(false);
 \echo 'All boundary tests passed.'

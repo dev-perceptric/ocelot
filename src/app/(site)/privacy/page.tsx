@@ -10,7 +10,7 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy"
-      updated="22 December 2026"
+      updated="23 December 2026"
       intro={<p>Ocelot is a job marketplace and a private job search workspace at joinocelot.com. This page explains what we collect, why, who can see it, and how you stay in control. Questions: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>}
       sections={[
         {
@@ -23,6 +23,9 @@ export default function Privacy() {
               <li><strong>Applications:</strong> what you send to a company when you apply through Ocelot.</li>
               <li><strong>Companies:</strong> company details, team members and job listings that employers add.</li>
               <li><strong>Early access:</strong> if you ask for early access to our hiring data, your email address, your company and what you tell us you need.</li>
+              <li><strong>API accounts:</strong> your account&apos;s name, which jobs and companies you got, and how much you used each day. We only keep a fingerprint of your keys, so we can&apos;t read them. We also save which version of the API terms you agreed to, and when.</li>
+              <li><strong>Payments:</strong> what you bought, the amount, the date and a link to your receipt. Stripe handles the card, so we never see its full number.</li>
+              <li><strong>People named in job posts:</strong> companies sometimes name a person in a post, such as a hiring manager, and we show the post as they wrote it. If you&apos;re named and want your name taken out, <a href={`mailto:${CONTACT}`}>write to us</a> with a link to the post. We&apos;ll keep your name and your request on file, so it stays out when the company&apos;s job board is read again.</li>
               <li><strong>Emails:</strong> a record of the emails we send you (when, which kind, and whether it was delivered).</li>
               <li><strong>Technical data:</strong> basic server logs, such as IP address and browser, kept to run and protect the service.</li>
             </ul>
@@ -34,7 +37,8 @@ export default function Privacy() {
               <li>To run Ocelot: sign you in, show jobs, keep your tracker, send applications and manage hiring.</li>
               <li>To send the emails you need (sign-in codes, invites, application updates) and the ones you choose (alerts, the weekly digest).</li>
               <li>To keep the marketplace safe: review listings, handle reports, and stop scams and misuse.</li>
-              <li>To improve Ocelot, using counts and trends, not to build advertising profiles. We don&apos;t sell personal data.</li>
+              <li>To improve Ocelot, using counts and trends, not to build advertising profiles.</li>
+              <li>We don&apos;t sell your account, your profile, your job search or your applications. Our API sells job posts that companies have made public. We take email addresses and phone numbers out of them, but a post can still include a name.</li>
             </ul>
           ),
         },
@@ -51,6 +55,7 @@ export default function Privacy() {
               <ul>
                 <li>OVHcloud: the server that runs the website, the database, sign-in and file storage.</li>
                 <li>Resend: sending email.</li>
+                <li>Stripe: taking card payments. It gets your email address, your card details and what you&apos;re buying.</li>
                 <li>Google: only if you choose to sign in with Google.</li>
                 <li>Anthropic (the Claude AI): only when you run a résumé check on a job page. We send that résumé&apos;s text and the job post to get the result. Companies never see your checks.</li>
               </ul>
@@ -68,6 +73,8 @@ export default function Privacy() {
             <ul>
               <li>Your account, profile and tracker: until you delete your account.</li>
               <li>Résumé check results: until you delete the résumé or your account.</li>
+              <li>API accounts: until you delete your account. Records of payments, and of the API terms you agreed to, stay after that with the API account&apos;s name, for our books.</li>
+              <li>Requests to take a name out of job posts: for as long as the name needs to stay out.</li>
               <li>Early access requests: until you ask us to remove yours.</li>
               <li>Applications you sent: a company keeps its hiring record after you delete your account, with your name, contact details and résumé removed.</li>
               <li>Email records and server logs: only as long as needed to run and protect the service.</li>

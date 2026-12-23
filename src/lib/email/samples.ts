@@ -1,7 +1,7 @@
 // Sample data for each email, for /admin/emails. Add a sample whenever a template is added.
 
 import type { Email } from "./layout.ts";
-import { applicationSent, newApplicant, stageUpdate, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, reportReceived, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered, interviewInvite, interviewPicked, dataInvite, lowCredits } from "./templates.ts";
+import { applicationSent, newApplicant, stageUpdate, jobAlert, weeklyDigest, taskReminder, inviteAccepted, jobPublished, jobSentBack, reportReceived, teamInvite, agencyInvite, agencyJoined, clientRequest, clientRequestAnswered, interviewInvite, interviewPicked, dataInvite, lowCredits, updateCopies } from "./templates.ts";
 
 export function samples(siteUrl: string): { kind: string; name: string; email: Email }[] {
   return [
@@ -9,6 +9,7 @@ export function samples(siteUrl: string): { kind: string; name: string; email: E
     { kind: "data_invite", name: "Invite to try the API", email: dataInvite({ url: `${siteUrl}/data/account` }) },
     { kind: "api_low_credits", name: "API: credits run low", email: lowCredits({ account: "Example Co", left: 380, sales: true, free: "1 January", url: `${siteUrl}/data/account/credits`, siteUrl }) },
     { kind: "api_low_credits_out", name: "API: no credits left, before packs are on sale", email: lowCredits({ account: "Example Co", left: 0, sales: false, free: "1 January", url: `${siteUrl}/data/account/credits`, siteUrl }) },
+    { kind: "api_update_copies", name: "API: a name was taken out of jobs they have", email: updateCopies({ account: "Example Co", jobs: ["5f0c1a52-8a5e-4c1b-9a37-2f8f5d1c7e10", "a3b6f7d2-1c44-4f0e-8e0b-6c2a9d5b3f21"] }) },
     { kind: "invite_accepted", name: "Invite accepted", email: inviteAccepted({ company: "Example Co", member: "Ben Le", teamUrl: `${siteUrl}/employer/team` }) },
     { kind: "agency_invite", name: "Agency invite", email: agencyInvite({ agency: "Example Agency", inviter: "Ana Tran", role: "recruiter", url: `${siteUrl}/invite/sample`, expiresDays: 7 }) },
     { kind: "agency_joined", name: "Agency invite accepted", email: agencyJoined({ agency: "Example Agency", member: "Ben Le", teamUrl: `${siteUrl}/employer/agency/team` }) },

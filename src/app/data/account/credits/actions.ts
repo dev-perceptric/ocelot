@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { agreedTo } from "@/lib/apiTerms";
 import { packOf } from "@/lib/dataPacks";
 import { say } from "@/lib/dbMessage";
 import { SITE_URL } from "@/lib/env";
@@ -10,7 +11,7 @@ import { createAdmin, currentUser } from "@/lib/supabase/server";
 export type BuyState = { error?: string };
 
 // Opens Stripe Checkout for one pack. The browser only names the pack; the price comes from the list on the server.
-// The database checks the account, a suspension and whether packs are on sale (start_data_order), and only Stripe's
+// The database checks the account, a suspension, the terms and whether packs are on sale (start_data_order), and only Stripe's
 // signed message to the webhook adds the credits.
 export async function buyCredits(_: BuyState, form: FormData): Promise<BuyState> {
   const pack = packOf(form.get("credits"));
@@ -19,7 +20,7 @@ export async function buyCredits(_: BuyState, form: FormData): Promise<BuyState>
   if (!user) return { error: "Your session ended. Log in again." };
 
   const db = createAdmin();
-  const { data: order, error } = await db.rpc("start_data_order", { p_owner: user.id, p_credits: pack.credits, p_cents: pack.cents });
+  const { data: order, error } = await db.rpc("start_data_order", { p_owner: user.id, p_credits: pack.credits, p_cents: pack.cents, p_terms: agreedTo(form) });
   if (error || !order) return { error: say(error, "That didn't work. Try again.") };
 
   const back = `${SITE_URL}/data/account/credits`;

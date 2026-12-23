@@ -21,6 +21,8 @@ We may also make error messages clearer, so it helps to check `code` and leave t
 
 | Date | Change |
 |---|---|
+| 23 December 2026 | `[name removed]` can show up in a job's `title` and `description`, and in a `quote`, when a person asked us to take their name out. No field has changed |
+| 23 December 2026 | The [API terms](/terms/api), which you agree to when you make an account or buy credits |
 | 22 December 2026 | These docs, the [OpenAPI file](/docs/api/openapi), and a `docs` link in every error |
 | 22 December 2026 | Companies: search, count and get companies by tool, topic and signal. Jobs now list the tools and topics they name |
 | 22 December 2026 | Jobs: search, count, get one and check status |

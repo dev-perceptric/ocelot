@@ -48,6 +48,8 @@ const faq = (sales: boolean): Question[] => [
   ["How far back does the company data go?", "We started keeping these records in December 2026, so \"first seen\" can't be earlier than the oldest live job post we had then. Every day adds to it, and a tool stays on the company's record with its last date after the job post is gone."],
   ["Is this a subscription?", "No. You pay once for a pack, and nothing renews by itself. That way, you only come back when you need more."],
   ["Do credits run out over time?", `The free ones start fresh each month, so unused ones don't carry over. Bought credits last ${PACK_MONTHS} months, and we use whichever ones end soonest first.`],
+  ["Can I get my money back?", "Yes, within 30 days, as long as you haven't used any credits from the pack. Write to hello@joinocelot.com from the email address on your account. After that, it depends on what happened, and the API terms list each case."],
+  ["What can I do with the data?", "You can show jobs on your site, build the data into your product, or use it to find customers. The main thing you can't do is sell or pass on the data by itself. The API docs have a short page about it."],
   ["What happens when I don't have enough credits?", "If a page of results costs more than you have left, we don't send it and we don't charge you. You can ask for a smaller page, or add credits and try again."],
   ["How many calls can I make?", "A free account can make 2 calls a second and 500 a day. Once you've bought credits, that goes up to 5 a second with no daily limit."],
   ["Do the jobs include people's contact details?", "We take email addresses and phone numbers out of the job text, to protect the people named in it. The link to the original post is always there, so candidates can still apply."],
@@ -64,7 +66,7 @@ export default async function Pricing() {
 
         <PricePicker open={open} sales={sales} tools={TOOL_TERMS.length} topics={TOPIC_TERMS.length} />
         <p className="ask">Prices are in US dollars. Want to post a job instead? <Link href="#posting">See job board prices</Link></p>
-        <p className="ask">Want to see how it works first? <Link href="/docs/api">Read the API docs</Link>. Already invited? <Link href="/data/account">Open your account</Link></p>
+        <p className="ask">Want to see how it works first? <Link href="/docs/api">Read the API docs</Link>. Already invited? <Link href="/data/account">Open your account</Link>. The <Link href="/terms/api">API terms</Link> say what you can build.</p>
       </div></section>
 
       <section className="pb"><div className="w">

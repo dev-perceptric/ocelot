@@ -13,7 +13,7 @@ const account = (name) => {
   const id = sql(`insert into auth.users (id, email, email_confirmed_at) values (gen_random_uuid(), '${name}${stamp}@api.test', now()) returning id`);
   sql(`insert into data_invites (email) values ('${name}${stamp}@api.test')`);
   const as = `set request.jwt.claim.sub = '${id}'; set request.jwt.claims = '{"sub":"${id}","role":"authenticated"}'; set role authenticated;`;
-  const [acc, key] = sql(`${as} select create_data_account('${name}'); select create_data_key('test');`).split("\n");
+  const [acc, key] = sql(`${as} select create_data_account('${name}', data_terms_version()); select create_data_key('test');`).split("\n");
   return { user: id, acc, key };
 };
 const ask = async (key, method, path, body, headers = {}) => {

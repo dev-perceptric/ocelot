@@ -16,4 +16,6 @@ export const DATA_PACKS: DataPack[] = [
 ];
 // The pack someone picked, or null. The browser sends only the number of credits, so the price is always this list's.
 export const packOf = (credits: unknown): DataPack | null => DATA_PACKS.find((p) => String(p.credits) === credits) ?? null;
+// What the unused part of a pack cost, in cents. begin_data_refund (072_api_launch.sql) works it out the same way.
+export const unusedValue = (cents: number, credits: number, unused: number) => Math.round((cents * unused) / credits);
 export const perThousand = (p: DataPack) => dollars(Math.round((p.cents / p.credits) * 1000));

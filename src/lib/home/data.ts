@@ -75,7 +75,7 @@ const cachedSignals = unstable_cache(async (key: string): Promise<Signals> => {
   // For a first hire, the companies that say it about themselves come before that.
   const own = (r: SignalRow) => Number(pick.key.startsWith("first-") && isOwnFirst(r.quote));
   return { total, rows: rows.sort((a, b) => own(b) - own(a) || Number(Boolean(b.logo)) - Number(Boolean(a.logo))).slice(0, 6) };
-}, ["home-signals-v5"], { revalidate: 3600 });
+}, ["home-signals-v5"], { tags: ["posts"], revalidate: 3600 });
 
 export async function signalsFor(pick: Pick): Promise<Signals> {
   if (!supabaseReady) return { total: 0, rows: [] };
@@ -105,7 +105,7 @@ const cachedStack = unstable_cache(async (slug: string): Promise<Stack | null> =
   if (error) throw new Error(`company stack: ${error.message}`);
   const posts = data ?? [];
   return { company: c.name, slug, logo: c.logo_url, open: c.jobs, read: posts.length, tools: stackOf(c.name, posts) };
-}, ["company-stack-v2"], { revalidate: 86_400 });
+}, ["company-stack-v2"], { tags: ["posts"], revalidate: 86_400 });
 
 // Null: no such company on the list. Undefined: the database didn't answer.
 export async function companyStack(slug: string): Promise<Stack | null | undefined> {
@@ -146,7 +146,7 @@ const cachedExamples = unstable_cache(async (): Promise<Example[]> => {
   }
   if (out.length < SIGNAL_PAGES.length * 0.7) throw new Error("signal examples: too many empty");
   return out;
-}, ["signal-examples-v5"], { revalidate: 21_600 });
+}, ["signal-examples-v5"], { tags: ["posts"], revalidate: 21_600 });
 // Several parts of a page ask for these at once, so one request looks them up only once.
 export const signalExamples = cache(async (): Promise<Example[]> => {
   if (!supabaseReady) return [];

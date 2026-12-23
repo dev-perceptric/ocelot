@@ -91,6 +91,8 @@ test("links in the docs lead somewhere", () => {
   for (const f of COMPANY_FILTERS) known.get("/docs/api/search-companies")!.add(f.name);
   for (const f of JOB_FIELDS) known.get("/docs/api/job-fields")!.add(f.name);
   for (const f of COMPANY_FIELDS) known.get("/docs/api/company-fields")!.add(f.name);
+  const terms = readFileSync(new URL("../src/app/(site)/terms/api/page.tsx", import.meta.url), "utf8");
+  known.set("/terms/api", new Set([...terms.matchAll(/^\s+id: "([\w-]+)"/gm)].map((m) => m[1])));
   const others = ["/data/account", "/pricing", "/docs/api/openapi.json"];
   const check = (href: string, from: string) => {
     if (/^(https:|mailto:)/.test(href) || others.includes(href)) return;

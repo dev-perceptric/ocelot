@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 const KIND: Record<string, string> = { free: "Free this month", bought: "Bought", gift: "From Ocelot" };
 const STATUS = {
   paid: { label: "Paid", tone: "success" }, refunding: { label: "Refund on its way", tone: "warning" },
-  refunded: { label: "Refunded", tone: "neutral" }, failed: { label: "Not completed", tone: "neutral" },
+  refunded: { label: "Refunded", tone: "neutral" }, partly_refunded: { label: "Partly refunded", tone: "neutral" }, failed: { label: "Not completed", tone: "neutral" },
 } as const;
 const n = (x: number) => x.toLocaleString("en-US");
 const NOTE = "max-w-[640px] border border-border bg-surface p-4 text-body rounded-[var(--radius-card)]";
@@ -30,7 +30,7 @@ export default async function Credits({ searchParams }: { searchParams: Promise<
   if (noBalance) throw noBalance;
   const [{ data: lots, error: noLots }, { data: orders, error: noOrders }, sale] = await Promise.all([
     supabase.from("data_credits").select("id, kind, amount, used, expires_at").gt("expires_at", new Date().toISOString()).order("expires_at").order("created_at"),
-    supabase.from("data_orders").select("id, credits, amount_cents, currency, status, receipt_url, created_at").order("created_at", { ascending: false }).limit(100),
+    supabase.from("data_orders").select("id, credits, amount_cents, currency, status, refund_credits, refund_cents, receipt_url, created_at").order("created_at", { ascending: false }).limit(100),
     buying(supabase),
   ]);
   if (noLots ?? noOrders) throw noLots ?? noOrders;
@@ -82,7 +82,10 @@ export default async function Credits({ searchParams }: { searchParams: Promise<
                       <Td className="whitespace-nowrap text-meta">{utcDay(o.created_at)}</Td>
                       <Td>{n(o.credits)}</Td>
                       <Td>{dollars(o.amount_cents, o.currency)}</Td>
-                      <Td><Tag tone={st?.tone}>{st?.label ?? o.status}</Tag></Td>
+                      <Td>
+                        <Tag tone={st?.tone}>{st?.label ?? o.status}</Tag>
+                        {o.refund_cents && o.refund_credits ? <span className="block text-meta text-muted">{dollars(o.refund_cents, o.currency)} for {n(o.refund_credits)} unused credits</span> : null}
+                      </Td>
                       <Td className="text-right">{o.receipt_url ? <a href={o.receipt_url} target="_blank" rel="noopener" className="text-meta underline">Receipt</a> : null}</Td>
                     </tr>
                   );

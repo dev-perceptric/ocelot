@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeftRight, Briefcase, Building2, ChevronsUpDown, Contact, CreditCard, Database, FileText, Flag, BookOpen, History, Inbox, KeyRound,
+  ArrowLeftRight, Briefcase, Building2, ChevronsUpDown, Contact, CreditCard, Database, EyeOff, FileText, Flag, BookOpen, History, Inbox, KeyRound,
   LayoutDashboard, ListTodo, LogOut, Mail, Network, Search, Settings, Shapes, ShieldCheck, SquareKanban, UserRound, Users,
   type LucideIcon,
 } from "lucide-react";
@@ -14,7 +14,7 @@ const ICONS = {
   dashboard: LayoutDashboard, search: Search, tracker: SquareKanban, tasks: ListTodo, resume: FileText, profile: UserRound,
   settings: Settings, jobs: Briefcase, applicants: Users, company: Building2, team: Contact, billing: CreditCard,
   agency: Network, review: ShieldCheck, reports: Flag, sources: Database, people: UserRound, queue: Inbox, emails: Mail,
-  audit: History, parts: Shapes, early: Contact, key: KeyRound, guide: BookOpen,
+  audit: History, parts: Shapes, early: Contact, key: KeyRound, guide: BookOpen, removals: EyeOff,
 } satisfies Record<string, LucideIcon>;
 
 // One page in the sidebar. exact: only that address counts as open (an overview whose pages sit under it).

@@ -53,7 +53,7 @@ const cachedSearch = unstable_cache(async (key: string): Promise<{ jobs: JobWith
   if (counted.error) throw new Error(`searchJobs count: ${counted.error.message}`);
   const jobs = ((list.data ?? []) as unknown as Omit<JobWithOrg, "description">[]).map((j) => ({ ...j, description: "" }) as JobWithOrg);
   return { jobs, total: Number(counted.data ?? 0) };
-}, ["search-jobs-v5"], { revalidate: 300 });
+}, ["search-jobs-v5"], { tags: ["posts"], revalidate: 300 });
 
 // company (a company slug) keeps to one company: the company pages by area. agency (an agency slug) keeps to its
 // clients: the agency page.

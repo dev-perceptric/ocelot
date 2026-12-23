@@ -37,7 +37,7 @@ Nobody likes to apply for a job that's gone, so this step matters to the people 
 |---|---|---|
 | `open` | The employer still shows it | Keep it up |
 | `closed` | It's gone from the employer's career page | Hide it, or say that it's closed |
-| `removed` | The company asked us to stop sharing it, or we can't show it any more | Please delete your copy |
+| `removed` | Someone asked us to stop sharing it, or we can't show it any more | Please delete your copy |
 
 A job usually shows as closed within a day of when the employer takes it down.
 

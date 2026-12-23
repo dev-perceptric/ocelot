@@ -12,7 +12,7 @@ function Act({ label, variant = "outline", run, okText }: { label: string; varia
   const [pending, start] = useTransition();
   return (
     <Button variant={variant} disabled={pending} aria-busy={pending}
-      onClick={() => start(async () => { const r = await run(); if (r) toast(r.ok ? okText : r.message ?? "That didn't work."); })}>
+      onClick={() => start(async () => { const r = await run(); if (r) toast(r.ok ? r.message ?? okText : r.message ?? "That didn't work."); })}>
       {label}
     </Button>
   );
@@ -57,6 +57,41 @@ export function LeaveOut({ id, name, hidden }: { id: string; name: string; hidde
   );
 }
 
+// Takes one job, or one person's name, off the website and out of the API for good (072_api_launch.sql).
+export function RemoveJob({ id, title }: { id: string; title: string }) {
+  return (
+    <Act label="Take this job out" okText="Taken out" run={async () => {
+      const note = await askText({ title: `Take out ${title}`, label: "Who asked, and how?", confirm: "Take job out" });
+      return note ? A.removeJob(id, note) : null;
+    }} />
+  );
+}
+
+export function PutBackJob({ id, title }: { id: string; title: string }) {
+  return (
+    <Act label="Put back" okText="It opens again the next time its job board is read, if it's still there" run={async () =>
+      (await askConfirm({ title: `Put ${title} back?`, body: "It opens again the next time its job board is read, if the company still shows it.", confirm: "Put back" })) ? A.putBackJob(id) : null} />
+  );
+}
+
+export function HideName({ orgId, company, name }: { orgId: string; company: string; name?: string }) {
+  return (
+    <Act label="Take a name out" okText="Taken out" run={async () => {
+      const typed = await askText({ title: `Take a name out of ${company}'s posts`, label: "The name as the posts write it. An email address or phone number works too.", initial: name, confirm: "Next" });
+      if (!typed) return null;
+      const note = await askText({ title: `Take out ${typed}`, label: "Who asked, and how?", confirm: "Take name out" });
+      return note ? A.hideName(orgId, typed, note) : null;
+    }} />
+  );
+}
+
+export function ShowName({ id, name }: { id: string; name: string }) {
+  return (
+    <Act label="Put back" okText="It shows again once the job board is read" run={async () =>
+      (await askConfirm({ title: `Show ${name} again?`, body: "The name comes back as the company's job board is read, which can take up to two weeks.", confirm: "Put back" })) ? A.showName(id) : null} />
+  );
+}
+
 export function InviteToApi() {
   return (
     <Act label="Invite someone" okText="Invited. The email is on its way." run={async () => {
@@ -97,6 +132,14 @@ export function RefundPack({ id, what, credits }: { id: string; what: string; cr
   return (
     <Act label="Refund" okText="Refunded" run={async () =>
       (await askConfirm({ title: `Refund ${what}?`, body: `Stripe returns the money, and the ${credits} credits are taken back.`, confirm: "Refund", danger: true })) ? A.refundPack(id) : null} />
+  );
+}
+
+// back: what goes back for the credits nobody used, worked out again at the moment of the refund.
+export function RefundUnused({ id, name, back, unused, credits }: { id: string; name: string; back: string; unused: string; credits: string }) {
+  return (
+    <Act label="Refund unused" okText="Refunded" run={async () =>
+      (await askConfirm({ title: `Refund ${back} to ${name}?`, body: `${unused} of the ${credits} credits in this pack are unused. Stripe returns what they cost, and those credits are taken back. The ones already used aren't refunded.`, confirm: "Refund", danger: true })) ? A.refundPack(id) : null} />
   );
 }
 

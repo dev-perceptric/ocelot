@@ -72,6 +72,7 @@ const dialog = async (page, open, text, confirm) => {
   await d.reload();
   await snap(d, "create");
   await d.fill("#name", "Dana Data");
+  await d.getByRole("checkbox", { name: /API terms/ }).check();
   await d.getByRole("button", { name: "Create account" }).click();
   await d.getByRole("heading", { name: "Dana Data" }).waitFor();
   ok(await d.getByText("250 left", { exact: true }).isVisible(), "a new account has 250 credits");
