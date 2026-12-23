@@ -6,10 +6,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SignalIcon } from "@/components/data/SignalIcon";
 import { SolutionIcon } from "@/components/data/SolutionIcon";
+import { DATA_PACKS } from "@/lib/dataPacks";
+import { dollars, PACKAGES } from "@/lib/packages";
 import { GROUPS, SOLUTIONS } from "@/lib/solutions";
 import { SIGNAL_GROUPS } from "@/lib/signalPages";
 
-// The menus in the site header: Data, Solutions and Signals open a panel, Pricing, Job board and Post a job are plain links.
+// The menus in the site header: Data, Solutions, Signals and Pricing open a panel, Job board and Post a job are plain links.
 // On small screens they all fold into one Menu button.
 type Counts = { jobs: number; tools: number; topics: number };
 const DATA: { href: string; icon: typeof Layers; name: string; line: string; count: keyof Counts; unit: string; search: string; api: string; signals: string }[] = [
@@ -77,7 +79,25 @@ function SignalsPanel({ shut }: { shut: () => void }) {
   );
 }
 
-const MENUS = ["Data", "Solutions", "Signals"] as const;
+const PRICES = [
+  { href: "/pricing", icon: CodeXml, name: "API", line: `Job and company data, packs from ${dollars(DATA_PACKS[0].cents)}` },
+  { href: "/post-a-job", icon: Briefcase, name: "Job posting", line: `For employers, from ${dollars(PACKAGES.standard.cents)} per job` },
+];
+
+function PricingPanel({ shut }: { shut: () => void }) {
+  return (
+    <div className="bg-surface py-1 lg:w-[340px] lg:border lg:border-border lg:p-3 lg:shadow-lg lg:rounded-[var(--radius-card)]">
+      {PRICES.map(({ href, icon: Icon, name, line }) => (
+        <Link key={href} href={href} onClick={shut} className="flex items-center gap-3 p-2.5 hover:bg-canvas rounded-[var(--radius-control)]">
+          <span className={tile}><Icon size={18} aria-hidden /></span>
+          <span><span className="block font-bold">{name}</span><span className="block text-meta text-muted">{line}</span></span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+const MENUS = ["Data", "Solutions", "Signals", "Pricing"] as const;
 
 export function SiteMenu() {
   const path = usePathname();
@@ -122,16 +142,15 @@ export function SiteMenu() {
           <div key={m} className={m === "Solutions" ? "" : "lg:relative"}
             onPointerEnter={(e) => { if (e.pointerType === "mouse" && window.innerWidth >= 1024) setOpen(m); }}
             onPointerLeave={(e) => { if (e.pointerType === "mouse" && window.innerWidth >= 1024) setOpen(null); }}>
-            <button type="button" aria-expanded={open === m} onClick={(e) => { const mouse = (e.nativeEvent as PointerEvent).pointerType === "mouse" && window.innerWidth >= 1024; setOpen(open === m && !mouse ? null : m); }} className={`${link} w-full justify-between gap-1.5 aria-expanded:bg-canvas`}>
+            <button type="button" aria-expanded={open === m} onClick={(e) => { const mouse = (e.nativeEvent as PointerEvent).pointerType === "mouse" && window.innerWidth >= 1024; setOpen(open === m && !mouse ? null : m); }} className={`${link} w-full justify-between gap-1.5 ${m === "Pricing" && path === "/pricing" ? "bg-brand!" : "aria-expanded:bg-canvas"}`}>
               {m} <ChevronDown size={16} aria-hidden className={`transition-transform ${open === m ? "rotate-180" : ""}`} />
             </button>
             {/* The space above each panel belongs to it, so the pointer can cross from the button without closing it. */}
             <div className={`${open === m ? "" : "hidden"} lg:absolute lg:z-50 lg:pt-2 ${m === "Solutions" ? "lg:inset-x-0 lg:top-[56px] lg:mx-auto lg:max-w-[1160px] lg:px-5" : "lg:left-0 lg:top-full"}`}>
-              {m === "Data" ? <DataPanel counts={counts} shut={shut} /> : m === "Solutions" ? <SolutionsPanel shut={shut} /> : <SignalsPanel shut={shut} />}
+              {m === "Data" ? <DataPanel counts={counts} shut={shut} /> : m === "Solutions" ? <SolutionsPanel shut={shut} /> : m === "Signals" ? <SignalsPanel shut={shut} /> : <PricingPanel shut={shut} />}
             </div>
           </div>
         ))}
-        <Link href="/pricing" onClick={shut} aria-current={path === "/pricing" ? "page" : undefined} className={`${link} aria-[current]:bg-brand`}>Pricing</Link>
         <Link href="/jobs" onClick={shut} aria-current={onJobs ? "page" : undefined} className={`${link} aria-[current]:bg-brand`}>Job board</Link>
         <Link href="/post-a-job" onClick={shut} aria-current={path === "/post-a-job" ? "page" : undefined} className={`${link} aria-[current]:bg-brand`}>Post a job</Link>
         <Link href="/early-access" onClick={shut} className="mt-2 flex min-h-11 items-center justify-center bg-brand px-3 font-bold rounded-[var(--radius-control)] sm:hidden">Get early access</Link>
