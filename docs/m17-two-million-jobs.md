@@ -2,7 +2,7 @@
 
 Goal: 2 million open jobs, read from employers' own job boards, with the database still quick. Done when `count(*)` of live imported jobs passes 2 million, every job system in use has been read in the last 48 hours, and search still answers in the times in `docs/m15-full-job-sync.md`.
 
-**Status, 23 December 2026: steps 1 and 2 are built and tested on the branch, and not live yet. iCIMS (in step 1) still needs the server's own error. The rest is a plan.**
+**Status, 23 December 2026: steps 1 and 2 are live. iCIMS (in step 1) still needs the server's own error. The rest is a plan.**
 
 Two numbers to keep apart: **live jobs** (what this milestone counts) and **shown jobs**, which leave out copies of the same job. On 23 December there were 415,380 live and 342,431 shown.
 
@@ -69,6 +69,7 @@ Sample iCIMS, Dayforce, JOIN, Taleo and SuccessFactors, then build in order of j
 - Sample before building: at least 40 boards, with the count written here.
 - Read robots.txt and the system's terms first, and leave closed addresses alone.
 - Start slow, name Ocelot in the request, and slow down when asked.
+- Ship the reader first and its list of boards in a later push. The server applies migrations minutes before the new app arrives, and the older app marks boards it can't read as checked.
 - The same tests as today's readers: whole list read, closed only when it left the board, a failed page changes nothing.
 
 ## The server
