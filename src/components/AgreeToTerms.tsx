@@ -6,6 +6,6 @@ import { TERMS_VERSION } from "@/lib/apiTerms";
 export function AgreeToTerms() {
   return (
     <Checkbox id="terms" name="terms" value={TERMS_VERSION} required
-      label={<>I&apos;ve read the <Link href="/terms/api" target="_blank" className="underline">API terms</Link>, and I agree to them for my business.</>} />
+      label={<>I have read and agree to the <Link href="/terms/api" target="_blank" className="underline">API Terms of Service</Link> on behalf of the business I represent.</>} />
   );
 }

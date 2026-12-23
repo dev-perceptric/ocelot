@@ -101,7 +101,7 @@ async function code(email, after) {
 
     // The terms.
     await a.goto(`${APP}/terms/api`);
-    ok(await a.getByRole("heading", { name: /What isn't allowed/ }).first().isVisible() && !/registered address|Lawyer|draft/i.test(await a.locator("main").innerText()), "the API terms are up, with nothing left open");
+    ok(await a.getByRole("heading", { name: /Restrictions/ }).first().isVisible() && !/registered address|Lawyer|draft/i.test(await a.locator("main").innerText()), "the API terms are up, with nothing left open");
     await snap("terms");
     await a.setViewportSize({ width: 390, height: 844 }); await snap("terms-phone");
     ok(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "and they fit a phone");

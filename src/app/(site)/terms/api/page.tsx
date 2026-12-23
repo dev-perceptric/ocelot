@@ -1,246 +1,263 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { LegalPage } from "@/components/LegalPage";
 import { ADDRESS, TERMS_DAY } from "@/lib/apiTerms";
 
 export const metadata: Metadata = {
-  title: "API terms", alternates: { canonical: "/terms/api" },
-  description: "What you can build with the Ocelot API, what isn't allowed, and how credits, payments and refunds work.",
+  title: "API Terms of Service", alternates: { canonical: "/terms/api" },
+  description: "The agreement that governs access to the Ocelot API: license, restrictions, credits, fees, refunds, warranties and liability.",
 };
 
-// What API customers agree to with a tick (src/lib/apiTerms.ts keeps the version). When a rule here changes, its date changes
-// too, and customers get an email 30 days before (section 16). docs/legal.md lists the points for a lawyer.
+// What API customers agree to with a tick (src/lib/apiTerms.ts keeps the version). This page is a contract, so it's written
+// in formal legal language, unlike the rest of the site. The plain version is content/api-docs/using-the-data.md. When a
+// rule here changes, its version changes too, and customers get an email 30 days before (Section 16). Other pages and an
+// email name sections by number, so keep the order. docs/legal.md lists the points for a lawyer.
+const MAIL = <a href="mailto:hello@joinocelot.com">hello@joinocelot.com</a>;
+const Clause = ({ n, title, children }: { n: string; title: string; children: ReactNode }) => <p><strong>{n} {title}.</strong> {children}</p>;
+const Term = ({ children }: { children: ReactNode }) => <strong>“{children}”</strong>;
+
 export default function ApiTerms() {
   return (
     <LegalPage
-      title="Ocelot API terms"
+      title="Ocelot API Terms of Service"
       updated={TERMS_DAY}
-      intro={<p>These terms say what you can build with the Ocelot API, what you pay, and what we both promise each other. We&apos;ve kept them plain, so you can read them in one sitting. If something isn&apos;t clear, write to <a href="mailto:hello@joinocelot.com">hello@joinocelot.com</a> before you start building.</p>}
+      intro={
+        <>
+          <p>These API Terms of Service (these <Term>Terms</Term>) constitute a legally binding agreement between Perceptric LLC, a Delaware limited liability company with its address at {ADDRESS} (<Term>Provider</Term>), and the business that registers for, accesses or uses the API (<Term>Customer</Term>). Provider and Customer are each a <Term>Party</Term> and together the <Term>Parties</Term>.</p>
+          <p>BY SELECTING THE CHECKBOX INDICATING ACCEPTANCE OF THESE TERMS, CUSTOMER AGREES TO BE BOUND BY THEM. IF CUSTOMER DOES NOT AGREE TO THESE TERMS, CUSTOMER SHALL NOT ACCESS OR USE THE API.</p>
+        </>
+      }
       sections={[
         {
-          id: "who", title: "Who these terms are for", body: (
+          id: "who", title: "Definitions, Eligibility and Acceptance", body: (
             <>
-              <p>These terms cover the Ocelot API at api.joinocelot.com, the keys you make for it, and everything you get from it.</p>
-              <ul>
-                <li><strong>&quot;We&quot; and &quot;us&quot;</strong> mean Perceptric LLC, the company in Delaware, United States, that runs Ocelot. Our address is {ADDRESS}.</li>
-                <li><strong>&quot;You&quot;</strong> means the business that has the API account.</li>
-                <li><strong>&quot;The data&quot;</strong> means anything the API sends you, such as jobs, company details and counts.</li>
-              </ul>
-              <p>The API is for businesses, including people who work for themselves. It isn&apos;t meant for private or household use. You must be 18 or older, and allowed to agree to these terms for your business. You can&apos;t use the API if sanctions or export laws that apply to you or to us forbid it.</p>
-              <p>You agree to these terms when you tick the box to make an API account or buy credits. <Link href="/terms">Ocelot&apos;s general terms</Link> still cover the rest of the site. If the two disagree about the API, these terms count. If you&apos;ve signed a separate agreement with us, that one comes first.</p>
+              <Clause n="1.1" title="Definitions">In these Terms, the following capitalized terms have the meanings set forth below:</Clause>
+              <ol>
+                <li><Term>API</Term> means the Ocelot application programming interface made available at api.joinocelot.com, together with all API Keys and Documentation.</li>
+                <li><Term>API Key</Term> means any credential issued through the Customer Account for the purpose of authenticating requests to the API.</li>
+                <li><Term>Credit</Term> means a prepaid or complimentary unit of entitlement that is redeemable solely for Data in accordance with Section 9.</li>
+                <li><Term>Customer Account</Term> means the API account registered by or on behalf of Customer.</li>
+                <li><Term>Customer Product</Term> means any website, application, newsletter, product or service that is owned or operated by Customer.</li>
+                <li><Term>Data</Term> means all information returned by or obtained through the API, including Job Postings, company information and aggregate counts.</li>
+                <li><Term>Documentation</Term> means the technical and usage documentation published by Provider at <Link href="/docs/api">joinocelot.com/docs/api</Link>, as amended from time to time.</li>
+                <li><Term>End User</Term> means any customer or user of a Customer Product.</li>
+                <li><Term>Job Posting</Term> means any employment listing, or portion thereof, included in the Data.</li>
+                <li><Term>Personal Data</Term> means any information relating to an identified or identifiable natural person.</li>
+                <li><Term>Purchased Credits</Term> means Credits for which Customer has paid a fee.</li>
+                <li><Term>Source Company</Term> means the employer or other entity to which a Job Posting or item of company information relates.</li>
+              </ol>
+              <Clause n="1.2" title="Eligibility">The API is offered exclusively for business and professional use, including use by sole proprietors, and is not offered for personal, family or household purposes. The individual accepting these Terms represents and warrants that such individual (i) is at least eighteen (18) years of age; and (ii) has full power and authority to bind Customer to these Terms.</Clause>
+              <Clause n="1.3" title="Sanctions and Export Controls">Customer shall not access or use the API where such access or use is prohibited by any sanctions or export control laws applicable to either Party.</Clause>
+              <Clause n="1.4" title="Acceptance">Customer accepts these Terms upon selecting the applicable checkbox when registering a Customer Account or purchasing Credits.</Clause>
+              <Clause n="1.5" title="Order of Precedence">The <Link href="/terms">Ocelot Terms</Link> continue to govern all other use of the Ocelot website. In the event of a conflict with respect to the API, the following order of precedence shall apply: (i) any separate written agreement executed by the Parties; (ii) these Terms; and (iii) the Ocelot Terms.</Clause>
             </>
           ),
         },
         {
-          id: "account", title: "Your account and keys", body: (
+          id: "account", title: "Customer Account and API Keys", body: (
             <>
-              <ul>
-                <li><strong>Keep your details right.</strong> We use your email address to tell you about changes, so it needs to reach you.</li>
-                <li><strong>Use one account for each business.</strong> Making extra accounts to collect free credits, or to get around a limit, isn&apos;t allowed.</li>
-                <li><strong>Keep your keys secret.</strong> People who work for you can use them for your work, and that includes contractors. You&apos;re responsible for what they do with them.</li>
-                <li><strong>Act quickly if a key leaks.</strong> Switch it off on your account page, then write to us. Credits used before you switch it off count as yours, because we can&apos;t tell who made the calls.</li>
-              </ul>
+              <Clause n="2.1" title="Accuracy of Information">Customer shall provide, and shall at all times maintain, accurate and current account information, including a valid email address at which Customer is able to receive notices under these Terms.</Clause>
+              <Clause n="2.2" title="Single Account">Customer shall maintain no more than one (1) Customer Account per business. Customer shall not register additional accounts for the purpose of obtaining complimentary Credits or circumventing any usage limit.</Clause>
+              <Clause n="2.3" title="Confidentiality of API Keys">Customer shall keep all API Keys confidential. Customer may permit its employees and contractors to use API Keys solely on Customer’s behalf, and shall be liable for all acts and omissions of such persons in connection therewith.</Clause>
+              <Clause n="2.4" title="Compromised API Keys">Upon becoming aware of any actual or suspected unauthorized disclosure or use of an API Key, Customer shall promptly revoke the affected API Key through the Customer Account and notify Provider in writing. Customer shall be responsible for all Credits consumed through an API Key prior to its revocation, irrespective of whether such consumption was authorized by Customer.</Clause>
             </>
           ),
         },
         {
-          id: "use", title: "What you can do with the data", body: (
+          id: "use", title: "Grant of License", body: (
             <>
-              <p>You can use the data in your business anywhere in the world, as long as you follow these terms. This permission is for you alone, and we can give the same permission to others. For example, you can:</p>
-              <ul>
-                <li>Show jobs on your website, in your app or in your newsletter. That includes pages that anyone can open and that search engines can find.</li>
-                <li>Build the data into your own product, and show it to your customers there.</li>
-                <li>Find customers, fill in your own customer records, or study a market.</li>
-                <li>Share results with a client you work for. For example, an agency can give a client the list of companies it found for that client&apos;s campaign. The client can use it for its own work, and can&apos;t pass it on.</li>
-                <li>Publish totals, charts and findings that you work out from the data. Please name Ocelot as the source, so readers know where the numbers come from.</li>
-                <li>Use AI tools and other service providers that handle the data for you, as long as they don&apos;t use it for purposes of their own.</li>
-              </ul>
-              <p>You don&apos;t have to show our name or logo next to the jobs.</p>
+              <Clause n="3.1" title="License">Subject to Customer’s continuing compliance with these Terms, Provider grants to Customer a non-exclusive, worldwide license to access the API and to use the Data for Customer’s business purposes. Such license is non-transferable except as provided in Section 17.1, and may not be sublicensed except to the extent expressly provided in these Terms.</Clause>
+              <Clause n="3.2" title="Permitted Uses">Without limiting the generality of Section 3.1, Customer may:</Clause>
+              <ol>
+                <li>display Job Postings in a Customer Product, including on pages that are publicly accessible and capable of being indexed by search engines;</li>
+                <li>incorporate the Data into a Customer Product and make the Data available to End Users therein;</li>
+                <li>use the Data to identify prospective customers, to supplement Customer’s own customer records, and to conduct market research;</li>
+                <li>provide to a client the results of services performed by Customer for that client, <em>provided that</em> the client uses such results solely for its own internal purposes and does not further distribute them;</li>
+                <li>publish aggregate statistics, charts and findings derived from the Data, <em>provided that</em> Customer identifies Ocelot as the source thereof; and</li>
+                <li>engage third-party service providers, including providers of artificial intelligence tools, to process the Data on Customer’s behalf, <em>provided that</em> no such provider uses the Data for its own purposes.</li>
+              </ol>
+              <Clause n="3.3" title="Attribution">Except as provided in Section 3.2(e), Customer is not required to display Provider’s name or logo in connection with the Data.</Clause>
+              <Clause n="3.4" title="Reservation of Rights">All rights not expressly granted to Customer under these Terms are reserved by Provider.</Clause>
             </>
           ),
         },
         {
-          id: "not-allowed", title: "What isn't allowed", body: (
+          id: "not-allowed", title: "Restrictions", body: (
             <>
-              <p>These rules protect the companies and people in the data, and they keep the API worth paying for. You must not:</p>
-              <ul>
-                <li><strong>Sell or pass on the data by itself.</strong> For example, you can&apos;t offer it to others as a file, a feed or an API of your own, or list it on a data marketplace. Results for a client, as in section 3, are fine. Your customers can still export the records they&apos;ve picked in your product, for their own work. They can&apos;t get all of the data or a large part of it, and they can&apos;t pass it on.</li>
-                <li><strong>Build a replacement for Ocelot&apos;s data.</strong> That means a product whose main purpose is to supply job or company data to other businesses.</li>
-                <li><strong>Publish lists of companies by tool, topic or signal</strong> on pages that are open to everyone. You can show those lists to people who log in to your product. This rule doesn&apos;t cover jobs, which you can show in public.</li>
-                <li><strong>Train AI models for others.</strong> You can&apos;t use the data to train a model that you offer to other people, or sell it as training data.</li>
-                <li><strong>Judge a person with it.</strong> You can&apos;t use the data to decide on someone&apos;s job, loan, insurance or home, or to build a profile of a private person.</li>
-                <li><strong>Put back what we took out.</strong> We remove contact details from job posts. Please don&apos;t try to work them out or add them again.</li>
-                <li><strong>Mislead people or break the law.</strong> That includes spam, discrimination, and making it look like Ocelot or a company in the data works with you when it doesn&apos;t.</li>
-                <li><strong>Get around the rules of the API.</strong> For example, you can&apos;t share keys outside your business, avoid the limits, copy Ocelot&apos;s data with bots, or test our security without asking first.</li>
-              </ul>
-              <p>If you&apos;d like to do something on this list, tell us about it. We&apos;re open to talking, and we can agree on something separate in writing.</p>
+              <Clause n="4.1" title="Prohibited Conduct">Customer shall not, and shall not authorize or permit any third party to:</Clause>
+              <ol>
+                <li><strong>Resale and Redistribution:</strong> sell, license, distribute or otherwise make available the Data on a standalone basis, including by means of any file, feed, application programming interface or data marketplace, except as expressly permitted under Section 3.2(d) and Section 4.2;</li>
+                <li><strong>Competing Data Products:</strong> use the API or the Data to create or offer any product or service the principal purpose of which is to supply job data or company data to other businesses;</li>
+                <li><strong>Public Company Lists:</strong> publish, on any page accessible to the general public, any list of companies compiled by reference to a tool, topic or signal, <em>provided that</em> this restriction shall not apply to the display of such lists to authenticated End Users or to the public display of Job Postings;</li>
+                <li><strong>Training of Artificial Intelligence Models:</strong> use the Data to train any artificial intelligence or machine learning model that is made available to third parties, or sell or supply the Data as training data;</li>
+                <li><strong>Decisions Concerning Individuals:</strong> use the Data, in whole or in part, to determine any individual’s eligibility for employment, credit, insurance or housing, or to compile a profile of any private individual;</li>
+                <li><strong>Reidentification:</strong> derive, reconstruct or reinsert any contact details or other information that Provider has removed from the Data;</li>
+                <li><strong>Unlawful or Deceptive Conduct:</strong> use the API or the Data in violation of applicable law, to transmit unsolicited communications in violation of applicable law, to engage in unlawful discrimination, or to misrepresent any affiliation with, or endorsement by, Provider or any Source Company; or</li>
+                <li><strong>Circumvention:</strong> disclose any API Key outside Customer’s business other than as permitted under Section 2.3, circumvent any usage limit, extract data from Ocelot by automated means other than the API, or conduct any security testing of Provider’s systems without Provider’s prior written consent.</li>
+              </ol>
+              <Clause n="4.2" title="Exports by End Users">Notwithstanding Section 4.1(a), Customer may permit an End User to export individual records selected by that End User within a Customer Product for that End User’s own internal use. Customer shall not permit any End User to obtain all or a substantial portion of the Data, or to further distribute any exported records.</Clause>
+              <Clause n="4.3" title="Exceptions">Any exception to this Section 4 shall be effective only if set forth in a separate written agreement with Provider.</Clause>
             </>
           ),
         },
         {
-          id: "showing-jobs", title: "When you show jobs to people", body: (
+          id: "showing-jobs", title: "Display of Job Postings", body: (
             <>
-              <p>A job post matters a lot to the person reading it, so these rules are firm. When you show jobs:</p>
-              <ul>
-                <li>Link each one to the employer&apos;s own page, with the <code>url</code> or <code>apply_url</code> that comes with it.</li>
-                <li>Never ask anyone to pay to apply.</li>
-                <li>Don&apos;t take applications for an employer unless that employer has agreed to it.</li>
-                <li>Don&apos;t say or hint that the employer posted the job with you.</li>
-                <li>Don&apos;t change what the post means. You can shorten it, translate it or lay it out in your own way.</li>
-                <li>Follow the laws on job ads in the places where you show them.</li>
-              </ul>
+              <Clause n="5.1" title="Display Requirements">Where Customer displays any Job Posting, Customer shall:</Clause>
+              <ol>
+                <li>include with each Job Posting a link to the Source Company’s own page, using the <code>url</code> or <code>apply_url</code> value supplied with such Job Posting;</li>
+                <li>not charge, or permit any third party to charge, any individual a fee to apply for a position;</li>
+                <li>not accept applications on behalf of a Source Company without that Source Company’s authorization;</li>
+                <li>not state or imply that the Source Company placed the Job Posting with Customer;</li>
+                <li>not alter the meaning of any Job Posting, it being understood that Customer may abridge, translate or reformat a Job Posting; and</li>
+                <li>comply with all laws governing employment advertising in each jurisdiction in which the Job Posting is displayed.</li>
+              </ol>
             </>
           ),
         },
         {
-          id: "removed-jobs", title: "Closed and removed jobs", body: (
+          id: "removed-jobs", title: "Verification, Removal and Deletion of Data", body: (
             <>
-              <p>Checking whether your jobs are still open is free, and <Link href="/docs/api/job-status">Check job status</Link> shows how.</p>
-              <ul>
-                <li><strong>If you show jobs,</strong> you must check them at least every 3 days. Take down the closed ones, or label them as closed. Once a day is better for the people using your site.</li>
-                <li><strong>If a job comes back as <code>removed</code>,</strong> you must stop showing it and delete your copy within 7 days. That includes copies your customers can reach through your product. Copies in backups can stay until the backup runs out.</li>
-                <li><strong>If you keep jobs without showing them,</strong> you must check them at least once a month, and delete the removed ones.</li>
-                <li><strong>If we write to you</strong> and ask you to delete a job, a company or a person&apos;s details, you must do it within 7 days. We only ask when a company or a person has asked us, or when the law requires it.</li>
-              </ul>
-              <p>You can keep totals and findings that no longer contain the job or the company itself.</p>
+              <Clause n="6.1" title="Status Verification">Customer may verify the status of Job Postings without charge by the method described in the Documentation under <Link href="/docs/api/job-status">Check job status</Link>.</Clause>
+              <Clause n="6.2" title="Displayed Job Postings">Customer shall verify the status of each displayed Job Posting not less than once every three (3) days, and shall promptly remove each closed Job Posting from display or conspicuously identify it as closed.</Clause>
+              <Clause n="6.3" title="Stored Job Postings">Customer shall verify the status of each Job Posting that is stored but not displayed not less than once per month.</Clause>
+              <Clause n="6.4" title="Removed Job Postings">Where the API returns a status of <code>removed</code> for any Job Posting, Customer shall cease all display thereof and delete all copies within seven (7) days, including copies accessible to End Users. Copies retained in routine backups may be retained until such backups expire in the ordinary course.</Clause>
+              <Clause n="6.5" title="Deletion Requests">Customer shall delete any Job Posting, company information or Personal Data identified in a written request from Provider within seven (7) days of such request. Provider shall issue such a request only where a Source Company or affected individual has so requested, or where required by law.</Clause>
+              <Clause n="6.6" title="Retention of Aggregates">Nothing in this Section 6 requires Customer to delete aggregate statistics or findings that no longer contain the relevant Job Posting or company information.</Clause>
             </>
           ),
         },
         {
-          id: "people", title: "People's details", body: (
+          id: "people", title: "Personal Data", body: (
             <>
-              <p>Job posts can name people, such as a hiring manager. We take out email addresses and phone numbers with a program, and once in a while it may miss one.</p>
-              <ul>
-                <li>Once you have the data, you&apos;re responsible for any personal details in your copy, under the privacy laws that apply to you. We&apos;re responsible for ours. Neither of us handles them for the other.</li>
-                <li>Keep the data secure, and delete personal details when you no longer need them.</li>
-                <li>If someone asks you to correct or delete their details, please do what the law asks. Then let us know, so we can fix our copy too.</li>
-              </ul>
-              <p>Our <Link href="/privacy">Privacy page</Link> explains how we handle your own details.</p>
+              <Clause n="7.1" title="Presence of Personal Data">Customer acknowledges that Job Postings may contain Personal Data, including the names of hiring personnel. Provider employs automated means to remove email addresses and telephone numbers from Job Postings, but does not warrant that all such information will be removed.</Clause>
+              <Clause n="7.2" title="Independent Responsibility">Each Party is independently responsible for the Personal Data in its possession or control and shall comply with all privacy and data protection laws applicable to it. Neither Party processes such Personal Data on behalf of the other.</Clause>
+              <Clause n="7.3" title="Security and Retention">Customer shall implement and maintain appropriate safeguards to protect the Data, and shall delete Personal Data when it is no longer required for the purpose for which it is held.</Clause>
+              <Clause n="7.4" title="Requests of Individuals">Where Customer receives a request from an individual to correct or delete Personal Data contained in the Data, Customer shall respond to such request in accordance with applicable law and shall notify Provider thereof, so that Provider may correct its own records.</Clause>
+              <Clause n="7.5" title="Customer Information">Provider’s collection and use of information relating to Customer and its personnel is described in the <Link href="/privacy">Ocelot Privacy Policy</Link>.</Clause>
             </>
           ),
         },
         {
-          id: "ownership", title: "Who owns what", body: (
+          id: "ownership", title: "Intellectual Property", body: (
             <>
-              <ul>
-                <li><strong>Job posts belong to the companies that wrote them.</strong> Company names and logos belong to their owners too. We don&apos;t own these, so we can&apos;t give you rights in them that we don&apos;t have.</li>
-                <li><strong>The API, its docs and the work we add are ours.</strong> That covers how the data is collected and sorted, such as job areas, tools, topics and signals. You can use them as these terms say, and they stay ours.</li>
-                <li><strong>What you build is yours.</strong></li>
-                <li><strong>Your ideas help us.</strong> If you suggest something, we can use it without paying you or asking again.</li>
-                <li><strong>We&apos;ll ask before we use your name.</strong> We won&apos;t put your name or logo in our marketing unless you&apos;ve said yes.</li>
-              </ul>
+              <Clause n="8.1" title="Third-Party Content">As between the Parties and any Source Company, Job Postings, company names, trademarks and logos remain the property of their respective owners. Provider claims no ownership thereof and grants no rights therein beyond those that Provider is entitled to grant.</Clause>
+              <Clause n="8.2" title="Provider Property">As between the Parties, Provider retains all right, title and interest in and to the API, the Documentation, and the selection, arrangement, classification and enrichment of the Data, including the assignment of job areas, tools, topics and signals, subject only to the license granted in Section 3.</Clause>
+              <Clause n="8.3" title="Customer Property">As between the Parties, and subject to Sections 8.1 and 8.2, Customer retains all right, title and interest in and to each Customer Product.</Clause>
+              <Clause n="8.4" title="Feedback">Provider may use any suggestion or other feedback submitted by Customer without restriction, compensation or further consent.</Clause>
+              <Clause n="8.5" title="Publicity">Provider shall not use Customer’s name or logo in any marketing material without Customer’s prior consent.</Clause>
             </>
           ),
         },
         {
           id: "credits", title: "Credits", body: (
             <>
-              <ul>
-                <li><strong>What they buy:</strong> a new job costs 1 credit, and a new company costs 3. A job or company you already had is free again for 90 days. <Link href="/docs/api/credits">Understand credits</Link> has the details.</li>
-                <li><strong>Free credits:</strong> each account gets 250 a month. They arrive on the 1st, and unused ones don&apos;t carry over. They&apos;re an extra, so we may change or stop them. We&apos;ll email you at least 30 days before we do.</li>
-                <li><strong>Bought credits:</strong> they last 12 months from the day they&apos;re added. We use the ones that end soonest first.</li>
-                <li><strong>They aren&apos;t money.</strong> You can&apos;t swap them for cash, sell them or move them to another account. The refunds in section 10 are the exception.</li>
-                <li><strong>Price changes don&apos;t touch credits you already have.</strong> They&apos;ll still get you the same number of jobs and companies.</li>
-              </ul>
+              <Clause n="9.1" title="Consumption">One (1) Credit shall be consumed for each new Job Posting, and three (3) Credits for each new company, delivered through the API. No additional Credit shall be consumed for redelivery of the same Job Posting or company within ninety (90) days. Further particulars are set forth in the Documentation under <Link href="/docs/api/credits">Understand credits</Link>.</Clause>
+              <Clause n="9.2" title="Complimentary Credits">Provider makes available to each Customer Account two hundred fifty (250) complimentary Credits per calendar month, issued on the first day of the month. Unused complimentary Credits expire at the end of the month in which they are issued. Provider may modify or discontinue complimentary Credits upon not less than thirty (30) days’ prior notice by email.</Clause>
+              <Clause n="9.3" title="Purchased Credits">Purchased Credits expire twelve (12) months after the date on which they are added to the Customer Account. Credits shall be consumed in order of expiration, commencing with those that expire earliest.</Clause>
+              <Clause n="9.4" title="No Cash Value">Credits do not constitute currency or property, have no cash value, and may not be redeemed for cash, resold or transferred to another account, except for refunds expressly provided for in these Terms.</Clause>
+              <Clause n="9.5" title="Price Changes">No change in Provider’s prices shall reduce the quantity of Data for which previously issued Purchased Credits may be redeemed.</Clause>
             </>
           ),
         },
         {
-          id: "payment", title: "Payment, tax and refunds", body: (
+          id: "payment", title: "Fees, Taxes and Refunds", body: (
             <>
-              <ul>
-                <li><strong>Payment:</strong> you pay once for a pack, in US dollars, and nothing renews by itself. Stripe takes the payment on its own page.</li>
-                <li><strong>Tax:</strong> our prices don&apos;t include tax. If we have to collect tax from you, you&apos;ll see it before you pay. Any other tax on your purchase is yours to handle, such as VAT that a business reports itself.</li>
-                <li><strong>Changed your mind?</strong> You can get the full price back within 30 days, as long as you haven&apos;t used any credits from that pack. Write to <a href="mailto:hello@joinocelot.com">hello@joinocelot.com</a> from the email address on your account.</li>
-                <li><strong>Something went wrong?</strong> If we charged you by mistake, or the API sent you broken data, tell us within 30 days. We&apos;ll give back the credits or the money for what went wrong.</li>
-                <li><strong>In other cases,</strong> we don&apos;t refund packs that are partly used or older than 30 days, unless these terms or the law say so.</li>
-              </ul>
-              <p>Please write to us before you ask your bank to take a payment back, because we can usually fix it faster. We may pause your account while a bank looks into a payment.</p>
+              <Clause n="10.1" title="Fees">Purchased Credits are sold in packs for a one-time fee, payable in advance in United States dollars. Purchases do not renew automatically. Payments are processed by Stripe on its own payment page.</Clause>
+              <Clause n="10.2" title="Taxes">All fees are stated exclusive of taxes. Any tax that Provider is required by law to collect shall be disclosed to Customer prior to payment. Customer shall be responsible for all other taxes arising from its purchase, including any value added tax subject to self-assessment by Customer.</Clause>
+              <Clause n="10.3" title="Refund of Unused Packs">Customer may obtain a full refund of the fee paid for a pack by written request sent to {MAIL}, from the email address associated with the Customer Account, within thirty (30) days of purchase, <em>provided that</em> no Credit from such pack has been consumed.</Clause>
+              <Clause n="10.4" title="Billing Errors and Defective Data">Where Customer has been charged in error, or the API has delivered materially defective Data, Customer shall notify Provider within thirty (30) days of the occurrence, and Provider shall restore the affected Credits or refund the corresponding amount.</Clause>
+              <Clause n="10.5" title="No Other Refunds">Except as expressly provided in these Terms or required by applicable law, fees are non-refundable, including fees for any pack that has been partially consumed or was purchased more than thirty (30) days prior to the request.</Clause>
+              <Clause n="10.6" title="Payment Disputes">Customer shall use reasonable efforts to resolve any billing dispute with Provider before initiating a chargeback or payment reversal. Provider may suspend the Customer Account while any such chargeback or reversal is pending.</Clause>
             </>
           ),
         },
         {
-          id: "changes-to-the-api", title: "Limits and changes to the API", body: (
+          id: "changes-to-the-api", title: "Usage Limits, Modification and Discontinuation", body: (
             <>
-              <ul>
-                <li><strong>Limits:</strong> the <Link href="/docs/api/limits">limits page</Link> says how many calls you can make. We may slow down calls that put the API at risk for others.</li>
-                <li><strong>Names stay the same:</strong> we keep the promises on the <Link href="/docs/api/changes">changes page</Link>, so an update shouldn&apos;t break what you&apos;ve built.</li>
-                <li><strong>The data can change.</strong> A company may ask to be left out, a job board system may stop sharing its jobs, or the law may make us leave out a field, such as the full job text. If a change takes away a large part of what you paid for, you can ask for your money back for the credits you haven&apos;t used.</li>
-                <li><strong>If we close the API,</strong> we&apos;ll email you at least 90 days before. We&apos;ll also refund the bought credits you haven&apos;t used by then.</li>
-              </ul>
+              <Clause n="11.1" title="Usage Limits">Use of the API is subject to the limits published in the Documentation under <Link href="/docs/api/limits">Limits</Link>. Provider may restrict the rate of any requests that jeopardize the availability of the API to others.</Clause>
+              <Clause n="11.2" title="Compatibility">Provider shall make changes to the API in accordance with the commitments published in the Documentation under <Link href="/docs/api/changes">Changes</Link>.</Clause>
+              <Clause n="11.3" title="Changes to the Data">Customer acknowledges that the scope of the Data may change, including where a Source Company requests exclusion, a job board system ceases to make its listings available, or applicable law requires the omission of any field, including the full text of Job Postings. Where any such change removes a substantial part of that for which Customer has paid, Customer may request a refund of the fees attributable to its unused Purchased Credits.</Clause>
+              <Clause n="11.4" title="Discontinuation">Provider may discontinue the API upon not less than ninety (90) days’ prior notice by email, in which event Provider shall refund the fees attributable to all Purchased Credits remaining unused on the date of discontinuation.</Clause>
             </>
           ),
         },
         {
-          id: "ending", title: "Ending or pausing an account", body: (
+          id: "ending", title: "Term, Suspension and Termination", body: (
             <>
-              <p><strong>You can leave at any time.</strong> Deleting your Ocelot login also deletes your API account, its keys and any credits you haven&apos;t used. If you&apos;d like a refund that section 10 gives you, write to us before you delete it.</p>
-              <p><strong>You can keep the data you already have.</strong> Sections 3 to 8 still apply to it. You won&apos;t be able to check whether jobs are still open, so you must stop showing them as open within 3 days.</p>
-              <p><strong>We may pause or close an account</strong> if it breaks these terms, puts people or the API at risk, or has a payment that was taken back. We may also have to do it by law.</p>
-              <ul>
-                <li>We&apos;ll tell you why, unless the law stops us.</li>
-                <li>If you can put it right, we&apos;ll give you 10 days to do so. In serious cases, we may act right away.</li>
-                <li>If we close your account because you seriously broke these terms, you must delete the data within 30 days, and we don&apos;t refund unused credits.</li>
-                <li>If we close it for any other reason, we&apos;ll refund the bought credits you haven&apos;t used.</li>
-              </ul>
+              <Clause n="12.1" title="Term">These Terms take effect upon Customer’s acceptance and remain in effect until terminated in accordance with this Section 12.</Clause>
+              <Clause n="12.2" title="Termination by Customer">Customer may terminate these Terms at any time by deleting its Ocelot login. Such deletion permanently deletes the Customer Account, all API Keys and all unused Credits. Any request for a refund to which Customer is entitled under Section 10 must be submitted prior to such deletion.</Clause>
+              <Clause n="12.3" title="Suspension and Termination by Provider">Provider may suspend or terminate the Customer Account where (i) Customer is in breach of these Terms; (ii) Customer’s use poses a risk to any individual or to the API; (iii) any payment has been reversed; or (iv) Provider is required to do so by law.</Clause>
+              <Clause n="12.4" title="Notice and Cure">Provider shall notify Customer of the grounds for any suspension or termination, unless prohibited by law. Where the breach is capable of cure, Customer shall have ten (10) days from such notice in which to cure it, <em>provided that</em> Provider may act with immediate effect in serious cases.</Clause>
+              <Clause n="12.5" title="Effect of Termination">Upon termination:</Clause>
+              <ol>
+                <li>Customer may retain and use Data obtained prior to termination, subject to Sections 3 through 8, which shall continue to apply thereto, and shall cease to display any Job Posting as open within three (3) days;</li>
+                <li>where Provider terminates for Customer’s serious breach of these Terms, Customer shall, notwithstanding paragraph (a), delete all Data within thirty (30) days, and no refund of unused Credits shall be due; and</li>
+                <li>where Provider terminates for any other reason, Provider shall refund the fees attributable to Customer’s unused Purchased Credits.</li>
+              </ol>
             </>
           ),
         },
         {
-          id: "expect", title: "What to expect from the data", body: (
+          id: "expect", title: "Disclaimer of Warranties", body: (
             <>
-              <p>We work hard to keep the data right, and <Link href="/docs/api/about-the-data">Where the data comes from</Link> is open about its limits. Some of it is our own reading of a job post. For example, a post that names a tool doesn&apos;t prove that the company uses it. It&apos;s best to check anything important before you act on it.</p>
-              <p>As far as the law allows, we provide the API and the data &quot;as is&quot; and &quot;as available&quot;. We don&apos;t promise that they&apos;ll be complete, correct or always there. We also give no other warranties, including implied ones about quality, fitness for a purpose, or not infringing other people&apos;s rights. It&apos;s up to you to make sure that your use of the data is allowed where you are.</p>
+              <Clause n="13.1" title="Nature of the Data">Customer acknowledges that certain Data reflects Provider’s own interpretation of Job Postings, as described in the Documentation under <Link href="/docs/api/about-the-data">Where the data comes from</Link>. By way of example, a reference to a tool in a Job Posting does not establish that the Source Company uses such tool. Customer shall independently verify any Data upon which it intends to rely.</Clause>
+              <Clause n="13.2" title="Disclaimer">TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE API AND THE DATA ARE PROVIDED “AS IS” AND “AS AVAILABLE”, AND PROVIDER DISCLAIMS ALL WARRANTIES, WHETHER EXPRESS, IMPLIED, STATUTORY OR OTHERWISE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. PROVIDER DOES NOT WARRANT THAT THE API OR THE DATA WILL BE ACCURATE, COMPLETE, UNINTERRUPTED OR ERROR-FREE.</Clause>
+              <Clause n="13.3" title="Lawfulness of Use">Customer is solely responsible for determining that its use of the Data is lawful in each jurisdiction in which it operates.</Clause>
             </>
           ),
         },
         {
-          id: "problems", title: "If something goes wrong", body: (
+          id: "problems", title: "Indemnification and Limitation of Liability", body: (
             <>
-              <p><strong>Claims about how you use the data.</strong> If someone makes a claim against us because you broke these terms or the law, or because of how you used the data, you&apos;ll cover the costs. That includes reasonable legal fees. We&apos;ll tell you about the claim quickly, let you lead the defense, and give you reasonable help.</p>
-              <p><strong>Limits on what we owe each other.</strong> As far as the law allows:</p>
-              <ul>
-                <li>Our total responsibility to you is limited to what you paid us in the 12 months before the claim, or $100 if that&apos;s more.</li>
-                <li>Neither of us is responsible for indirect losses, such as lost profit, lost customers or lost data.</li>
-                <li>These limits don&apos;t cover claims you have to pay for under this section, money you owe us, or use of the data that section 4 forbids.</li>
-              </ul>
-              <p>Nothing here limits a responsibility that the law doesn&apos;t let us limit, such as for fraud.</p>
+              <Clause n="14.1" title="Indemnification by Customer">Customer shall defend, indemnify and hold harmless Provider from and against all third-party claims, and all resulting damages, liabilities, costs and expenses, including reasonable attorneys’ fees, arising out of or relating to (i) Customer’s breach of these Terms; (ii) Customer’s violation of applicable law; or (iii) Customer’s use of the Data.</Clause>
+              <Clause n="14.2" title="Indemnification Procedure">Provider shall give Customer prompt notice of any such claim, permit Customer to control the defense thereof, and provide reasonable cooperation.</Clause>
+              <Clause n="14.3" title="Exclusion of Damages">TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, NEITHER PARTY SHALL BE LIABLE TO THE OTHER FOR ANY INDIRECT, INCIDENTAL, SPECIAL OR CONSEQUENTIAL DAMAGES, INCLUDING LOSS OF PROFITS, CUSTOMERS OR DATA, ARISING OUT OF OR RELATING TO THESE TERMS.</Clause>
+              <Clause n="14.4" title="Limitation of Liability">TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, PROVIDER’S TOTAL AGGREGATE LIABILITY ARISING OUT OF OR RELATING TO THESE TERMS SHALL NOT EXCEED THE GREATER OF (I) THE AMOUNTS PAID BY CUSTOMER TO PROVIDER FOR THE API DURING THE TWELVE (12) MONTHS PRECEDING THE EVENT GIVING RISE TO THE CLAIM; AND (II) ONE HUNDRED UNITED STATES DOLLARS (US$100).</Clause>
+              <Clause n="14.5" title="Exceptions">Sections 14.3 and 14.4 shall not limit (i) Customer’s obligations under Section 14.1; (ii) Customer’s obligation to pay amounts due to Provider; or (iii) Customer’s liability for any use of the API or the Data in breach of Section 4. Nothing in these Terms excludes or limits any liability that may not be excluded or limited under applicable law, including liability for fraud.</Clause>
             </>
           ),
         },
         {
-          id: "law", title: "Law and disputes", body: (
+          id: "law", title: "Governing Law and Dispute Resolution", body: (
             <>
-              <p>The laws of the State of Delaware, United States, apply to these terms, without its rules on choosing another law. The United Nations convention on selling goods doesn&apos;t apply.</p>
-              <p>If we disagree, let&apos;s talk first. Write to us, and we&apos;ll both try to settle it within 30 days. If that doesn&apos;t work, the state and federal courts in Delaware will decide, and we both accept that. Either of us can still go to any court right away to stop misuse of data or keys.</p>
+              <Clause n="15.1" title="Governing Law">These Terms shall be governed by and construed in accordance with the laws of the State of Delaware, United States of America, without regard to its conflict of laws principles. The United Nations Convention on Contracts for the International Sale of Goods shall not apply.</Clause>
+              <Clause n="15.2" title="Informal Resolution">Prior to commencing any proceeding, the Party asserting a dispute shall give written notice thereof to the other Party, and the Parties shall attempt in good faith to resolve the dispute within thirty (30) days of such notice.</Clause>
+              <Clause n="15.3" title="Jurisdiction and Venue">Any dispute not so resolved shall be subject to the exclusive jurisdiction of the state and federal courts located in the State of Delaware, and each Party irrevocably submits to the personal jurisdiction and venue of such courts.</Clause>
+              <Clause n="15.4" title="Injunctive Relief">Notwithstanding the foregoing, either Party may at any time seek injunctive or other equitable relief in any court of competent jurisdiction to prevent or restrain the misuse of Data or API Keys.</Clause>
             </>
           ),
         },
         {
-          id: "changes", title: "Changes to these terms", body: (
+          id: "changes", title: "Amendments", body: (
             <>
-              <p>We may update these terms. We&apos;ll email you at least 30 days before an important change takes effect, unless the law gives us less time. If you don&apos;t agree with it, you can stop using the API before then and get your money back for the bought credits you haven&apos;t used. Using the API after that date means you accept the new terms. Small fixes, such as a spelling mistake, only change the date at the top.</p>
+              <Clause n="16.1" title="Material Amendments">Provider may amend these Terms from time to time. Provider shall give Customer not less than thirty (30) days’ prior notice by email of any material amendment, unless a shorter period is required by law.</Clause>
+              <Clause n="16.2" title="Right to Reject">If Customer does not agree to a material amendment, Customer may cease using the API before the amendment takes effect and obtain a refund of the fees attributable to its unused Purchased Credits. Customer’s use of the API after the effective date of an amendment constitutes acceptance thereof.</Clause>
+              <Clause n="16.3" title="Non-Material Amendments">Corrections and other non-material amendments take effect upon publication of the revised Terms.</Clause>
             </>
           ),
         },
         {
-          id: "last-rules", title: "A few last rules", body: (
+          id: "last-rules", title: "General Provisions", body: (
             <>
-              <ul>
-                <li>You can&apos;t hand your account to someone else without asking us, unless they&apos;re buying your whole business. If someone else takes over Ocelot, these terms move with it, and we&apos;ll tell you.</li>
-                <li>If a court says one part of these terms doesn&apos;t count, the rest still does.</li>
-                <li>If one of us doesn&apos;t act on a broken rule right away, we can still act on it later.</li>
-                <li>Neither of us is responsible for delays that we can&apos;t control, such as a natural disaster.</li>
-                <li>Sections 3 to 8, 10, and 12 to 17 still apply after your account ends.</li>
-                <li>These terms and the pages they link to are the whole agreement between us about the API. If there&apos;s a translation, the English version counts.</li>
-              </ul>
+              <Clause n="17.1" title="Assignment">Customer shall not assign or transfer these Terms or the Customer Account without Provider’s prior consent, except to a successor to all of Customer’s business. Provider may assign these Terms to any successor to the operation of Ocelot upon notice to Customer. These Terms are binding upon and inure to the benefit of the Parties and their permitted successors and assigns.</Clause>
+              <Clause n="17.2" title="Severability">If any provision of these Terms is held to be invalid or unenforceable, the remaining provisions shall remain in full force and effect.</Clause>
+              <Clause n="17.3" title="No Waiver">No failure or delay by either Party in exercising any right under these Terms shall operate as a waiver thereof.</Clause>
+              <Clause n="17.4" title="Force Majeure">Neither Party shall be liable for any delay in performance caused by circumstances beyond its reasonable control, including natural disasters.</Clause>
+              <Clause n="17.5" title="Survival">Sections 3 through 8, 10, and 12 through 17 shall survive termination of these Terms.</Clause>
+              <Clause n="17.6" title="Entire Agreement">These Terms, together with the pages expressly referenced herein, constitute the entire agreement between the Parties with respect to the API, subject to any separate written agreement described in Section 1.5.</Clause>
+              <Clause n="17.7" title="Governing Language">In the event of any inconsistency between the English version of these Terms and any translation, the English version shall prevail.</Clause>
+              <Clause n="17.8" title="Interpretation">Headings are for convenience only and shall not affect interpretation. The word “including” means “including without limitation”.</Clause>
             </>
           ),
         },
         {
-          id: "contact", title: "Contact", body: (
+          id: "contact", title: "Notices", body: (
             <>
-              <p>Write to <a href="mailto:hello@joinocelot.com">hello@joinocelot.com</a> with any question about these terms. If you&apos;re not sure whether your idea is allowed, tell us what you&apos;d like to build. We&apos;re happy to look at it with you before you spend time on it.</p>
+              <Clause n="18.1" title="Notices to Provider">All notices, requests and inquiries to Provider under these Terms shall be made in writing and sent to {MAIL}.</Clause>
+              <Clause n="18.2" title="Notices to Customer">Provider may give notice to Customer by email to the address associated with the Customer Account.</Clause>
+              <Clause n="18.3" title="Inquiries Regarding Permitted Use">Customer may submit an inquiry as to whether a proposed use is permitted under these Terms. The submission of an inquiry does not itself constitute authorization of the proposed use.</Clause>
             </>
           ),
         },

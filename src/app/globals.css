@@ -93,6 +93,10 @@ body {
 /* Long-form text on Terms and Privacy. */
 .legal p + p, .legal p + ul, .legal ul + p { margin-top: 12px; }
 .legal ul { list-style: disc; padding-left: 24px; }
+.legal p + ol, .legal ol + p { margin-top: 12px; }
+.legal ol { counter-reset: item; padding-left: 40px; }
+.legal ol > li { counter-increment: item; position: relative; }
+.legal ol > li::before { content: "(" counter(item, lower-alpha) ")"; position: absolute; left: -36px; }
 .legal li + li { margin-top: 6px; }
 .legal a { text-decoration: underline; }
 .legal strong { font-family: var(--font-ui); }

@@ -8,9 +8,21 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 
 test("the website and the database agree on which terms are the newest", () => {
   const all = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort().map((f) => read(`supabase/migrations/${f}`)).join("\n");
-  const versions = [...all.matchAll(/function public\.data_terms_version\(\)[\s\S]*?select '([\d-]+)'/g)].map((m) => m[1]);
+  const versions = [...all.matchAll(/function public\.data_terms_version\(\)[\s\S]*?select '([\d.-]+)'/g)].map((m) => m[1]);
   assert.equal(versions.at(-1), TERMS_VERSION);
   assert.match(TERMS_DAY, /^\d{1,2} \w+ 20\d\d$/);
+});
+
+test("clauses are numbered in order, and every section the terms refer to exists", () => {
+  const page = read("src/app/(site)/terms/api/page.tsx");
+  const parts = page.split(/^\s+id: "/m).slice(1), all = new Set<string>();
+  parts.forEach((part, i) => {
+    const found = [...part.matchAll(/<Clause n="([\d.]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(found, found.map((_, n) => `${i + 1}.${n + 1}`));
+    for (const n of [`${i + 1}`, ...found]) all.add(n);
+  });
+  assert.equal(parts.length, 18);
+  for (const [, first, second] of page.matchAll(/Sections? (\d+(?:\.\d+)?)(?:(?: and| through) (\d+(?:\.\d+)?))?/g)) for (const n of [first, second]) if (n) assert.ok(all.has(n), `Section ${n}`);
 });
 
 test("the terms have no open questions left in them", () => {

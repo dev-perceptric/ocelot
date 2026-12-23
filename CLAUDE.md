@@ -34,7 +34,7 @@ Where things are: tables and access rules in `supabase/migrations/`, boundary te
 
 ## Warm voice for everything people read
 
-This covers articles, blog posts, landing pages, docs, help text, emails, social posts, release notes and any other prose for readers. Buttons, labels and short UI text keep this file's copy rules, and they stay kind and respectful too.
+This covers articles, blog posts, landing pages, docs, help text, emails, social posts, release notes and any other prose for readers. Buttons, labels and short UI text keep this file's copy rules, and they stay kind and respectful too. The one exception is the API Terms of Service (`/terms/api`): the owner wants it in strict, formal legal language, so keep it that way, with numbered clauses and defined terms. Its plain version is `content/api-docs/using-the-data.md`.
 
 - Write like a friendly expert helping a smart beginner. Readers should feel welcome, respected and helped, and never lectured or rushed.
 - Speak to the reader as "you" and use contractions (you're, it's, don't). Use plain 9th grade words, and explain any term a beginner might not know the first time it shows up.

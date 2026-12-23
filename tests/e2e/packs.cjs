@@ -95,7 +95,7 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     await page.setViewportSize({ width: 1280, height: 900 });
   };
   const agree = (page, name) => page.locator("dialog[open]").getByRole("button", { name, exact: true }).click();
-  const terms = (page) => page.getByRole("checkbox", { name: /API terms/ });
+  const terms = (page) => page.getByRole("checkbox", { name: /API Terms of Service/ });
   const pay = async (page) => { await terms(page).check(); await page.getByRole("button", { name: "Continue to payment" }).click(); await page.waitForURL(/4243\/pay\//); };
   const a = await open(), s = await open(), v = await open();
   try {

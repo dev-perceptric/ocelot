@@ -72,7 +72,7 @@ const dialog = async (page, open, text, confirm) => {
   await d.reload();
   await snap(d, "create");
   await d.fill("#name", "Dana Data");
-  await d.getByRole("checkbox", { name: /API terms/ }).check();
+  await d.getByRole("checkbox", { name: /API Terms of Service/ }).check();
   await d.getByRole("button", { name: "Create account" }).click();
   await d.getByRole("heading", { name: "Dana Data" }).waitFor();
   ok(await d.getByText("250 left", { exact: true }).isVisible(), "a new account has 250 credits");
@@ -91,14 +91,14 @@ const dialog = async (page, open, text, confirm) => {
   ok(!(await d.content()).includes(key), "and never the key again");
   ok(sql(`select count(*) from api_key_account(encode(sha256(convert_to('${key}', 'UTF8')), 'hex'))`) === "1", "the key works on the server");
   await snap(d, "account");
-  await d.getByRole("link", { name: "first steps", exact: true }).click();
-  await d.getByRole("heading", { name: "Get your first jobs" }).waitFor();
-  await d.getByRole("button", { name: "Copy: Count jobs" }).click();
+  await d.getByRole("link", { name: "the docs", exact: true }).click();
+  await d.getByRole("heading", { name: "3. Count jobs first" }).waitFor();
+  await d.getByRole("button", { name: "Copy: Example" }).first().click();
   await d.getByText("Copied", { exact: true }).waitFor();
   const example = await d.evaluate(() => navigator.clipboard.readText());
   ok(/^curl https:\/\/api\.joinocelot\.com\/v1\/jobs\/count \\\n/.test(example), "the guide's examples copy");
   // The copied command, run for real against the local API.
-  const run = JSON.parse(execSync(example.replace("https://api.joinocelot.com", "http://localhost:3101").replace("YOUR_KEY", key) + " -s").toString());
+  const run = JSON.parse(execSync(example.replace("https://api.joinocelot.com", "http://localhost:3101")+ " -s", { env: { ...process.env, OCELOT_API_KEY: key } }).toString());
   ok(typeof run.count === "number", "and run as they are");
   await snap(d, "guide");
   await d.setViewportSize({ width: 390, height: 844 });
@@ -167,4 +167,4 @@ const dialog = async (page, open, text, confirm) => {
   ok(await d.getByRole("heading", { name: "Companies left out" }).count() === 0, "Dana can't open the admin page");
   sql("update app_settings set data_open = false");
   await browser.close();
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => { console.error("CRASH", e); process.exit(1); });
