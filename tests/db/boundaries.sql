@@ -2239,6 +2239,8 @@ select pg_temp.expect((select pg_temp.names(array_agg(id order by newest desc)) 
 select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Kiwi' from api_company_search(p_all_tools => '{zorbix,plimsol}')), 'or every one of several');
 select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Lark' from api_company_search(p_tools => '{zorbix}', p_without_tools => '{plimsol}')), 'or one without another');
 select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Kiwi' and min(matching_jobs) = 1 from api_company_search(p_tools => '{zorbix}', p_countries => '{CA}', p_levels => '{director}')), 'the job filters describe one open job');
+select pg_temp.expect((select bool_and(s.org_id = f.id and s.published_at = f.newest) from api_company_search(p_countries => '{CA}') f left join private.search_rows s on s.id = f.newest_job),
+  'and each company says which job fits, the newest one');
 select pg_temp.expect((select count(*) = 0 from api_company_search(p_tools => '{zorbix}', p_countries => '{US}', p_levels => '{director}')), 'so a US job and a director''s job in Canada don''t add up to one');
 select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Lark' from api_company_search(p_signals => '{growing_team}', p_words => 'quokka')), 'by signal, with words');
 select pg_temp.expect((select pg_temp.names(array_agg(id)) = 'Lark' from api_company_search(p_tools => '{zorbix}', p_named_after => now() - interval '7 days')), 'or only when the tool is new to the company');
@@ -2402,6 +2404,82 @@ select pg_temp.expect((select status = 'closed' and not closed_by_company from j
 select pg_temp.fails(format($$select put_back_job(%L)$$, :'n1'), 'and is off the list');
 delete from auth.users where id = :'lea_id';
 delete from orgs where id in (:'nim', :'oth');
+
+-- ---------- Unlimited accounts and companies by website (078_unlimited_accounts.sql) ----------
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-000000000d91', 'omni@data.test', now()),
+  ('00000000-0000-0000-0000-000000000d92', 'pat@data.test', now());
+insert into data_invites (email) values ('omni@data.test'), ('pat@data.test');
+\set omni_id '00000000-0000-0000-0000-000000000d91'
+\set pat_id '00000000-0000-0000-0000-000000000d92'
+select pg_temp.act(:'pat_id');
+select create_data_account('Pat Data', data_terms_version()) as pat \gset
+select pg_temp.fails($$update data_accounts set unlimited = true$$, 'nobody makes their own account unlimited');
+select pg_temp.fails($$select * from api_companies_by_site('{kiwi.test}')$$, 'or looks companies up past the API');
+select pg_temp.fails($$select * from unnamed_boards()$$, 'or sees which boards have no name');
+select pg_temp.fails($$select * from due_logos_and_sites()$$, 'or which companies still need a website');
+select pg_temp.fails($$select move_board(gen_random_uuid(), gen_random_uuid())$$, 'or moves a board');
+select pg_temp.act(:'omni_id');
+select create_data_account('Omni', data_terms_version()) as omni \gset
+select create_data_key('Omni key') as omni_key \gset
+reset role;
+select encode(sha256(convert_to(:'omni_key', 'UTF8')), 'hex') as omni_hash \gset
+select pg_temp.expect((select not unlimited and not paid from api_call(:'omni_hash')), 'an account starts with limits');
+update data_accounts set unlimited = true where id = :'omni';
+select pg_temp.act(:'omni_id');
+select pg_temp.expect((select unlimited from data_accounts), 'the owner sees that it''s unlimited');
+select pg_temp.fails($$update data_accounts set unlimited = false$$, 'and can''t change it');
+select pg_temp.act(:'pat_id');
+select pg_temp.expect((select count(*) = 1 and not bool_or(unlimited) from data_accounts), 'nobody else is, or sees it');
+reset role;
+update data_usage set calls = 5000 where account_id = :'omni';
+select pg_temp.expect((select unlimited and paid and allowed and calls = 5001 from api_call(:'omni_hash')), 'an unlimited account has no daily limit');
+
+update orgs set website = 'https://www.kiwi.test/about' where id = :'kiwi';
+update orgs set website = 'http://kiwi.test' where id = :'nest';
+update orgs set website = 'https://zorbix.test' where id = :'zorb';
+update orgs set website = 'https://greenhouse.test' where id = :'green';
+select pg_temp.expect((select count(*) = 2 and bool_and(id = case site when 'kiwi.test' then :'kiwi'::uuid else :'zorb'::uuid end) from api_companies_by_site('{kiwi.test,kiwi.test,zorbix.test,nobody.test,greenhouse.test}')),
+  'companies by website: the one with the most jobs when two share it, and never a job board''s own name');
+insert into data_hidden_orgs (org_id, note) values (:'kiwi', 'asked');
+select pg_temp.expect((select array_agg(id) = array[:'nest'::uuid] from api_companies_by_site('{kiwi.test}')), 'a company that asked to be left out isn''t found by its website');
+select pg_temp.expect((select ok and companies = '{}' from api_take_companies(:'omni', array[:'kiwi']::uuid[])), 'or sent to an unlimited account');
+select pg_temp.expect((select ok and jobs = '{}' from api_take(:'omni', array[(select id from jobs where slug = 'ki-1')])), 'and neither are its jobs');
+delete from data_hidden_orgs where org_id = :'kiwi';
+
+update jobs set posted_at = '2026-12-01' where slug = 'ki-1';
+select pg_temp.expect((select terms @> '[{"term":"zorbix","job":{"title":"Quokka ki-1","posted_at":"2026-12-01"}}]' from api_company_facts(array[:'kiwi'::uuid])), 'the job shown as proof has the day it was posted');
+
+update data_credits set used = amount where account_id = :'omni';
+select pg_temp.expect((select ok and fresh = 2 and charged = 0 and left_now = 0 and not low and cardinality(companies) = 2 from api_take_companies(:'omni', array[:'kiwi', :'zorb']::uuid[])), 'companies are free for it, with no credits left');
+select pg_temp.expect((select ok and fresh = 1 and charged = 0 and not low and cardinality(jobs) = 1 from api_take(:'omni', array[(select id from jobs where slug = 'ki-1')])), 'and so are jobs');
+select pg_temp.expect((select status = 'open' from api_status(:'omni', array[(select id from jobs where slug = 'ki-1')])), 'whose status it can check');
+select pg_temp.expect((select credits = 0 and companies = 2 and jobs = 1 from data_usage where account_id = :'omni'), 'its use is still counted');
+select pg_temp.expect((select charged = 3 from api_take_companies(:'pat', array[:'kiwi']::uuid[])), 'everyone else pays as before');
+update data_credits set used = amount where account_id = :'pat';
+select pg_temp.expect((select not ok and reason = 'not_enough_credits' from api_take_companies(:'pat', array[:'zorb']::uuid[])), 'and needs credits');
+update data_accounts set suspended_at = now(), suspended_reason = 'x' where id = :'omni';
+select pg_temp.expect((select suspended and not allowed from api_call(:'omni_hash')) and (select not ok from api_take_companies(:'omni', array[:'kiwi']::uuid[])), 'suspending stops an unlimited account too');
+delete from auth.users where id in (:'omni_id', :'pat_id');
+
+-- ---------- Company names and websites (079_company_names_and_sites.sql) ----------
+insert into orgs (id, name, slug) values ('00000000-0000-0000-0000-0000000005b1', 'BambooHR', 'bamboohr-board'), ('00000000-0000-0000-0000-0000000005b2', 'Pine Labs', 'pine-labs-x');
+insert into job_sources (org_id, provider, board) values ('00000000-0000-0000-0000-0000000005b1', 'bamboohr', 'pinelabsx') returning id as pine_src \gset
+insert into jobs (org_id, slug, title, description, status, source, source_id, external_id, apply_method, apply_url, published_at, eligible_countries, workplace)
+  select '00000000-0000-0000-0000-0000000005b1', 'pine-' || g, 'Tree surgeon ' || g, 'x', case g when 3 then 'closed' else 'published' end, 'ats', :'pine_src', 'p' || g, 'external', 'https://x.test', now(), '{CA}', 'remote' from generate_series(1, 3) g;
+select pg_temp.expect((select array_agg(board) = '{pinelabsx}' from unnamed_boards()), 'a board filed under BambooHR''s own name is found');
+select pg_temp.fails(format($$select move_board(%L, gen_random_uuid())$$, :'pine_src'), 'a board only moves to a company that exists');
+select pg_temp.expect(move_board(:'pine_src', '00000000-0000-0000-0000-0000000005b2') = 3, 'it moves with every job, also closed ones');
+select pg_temp.expect((select count(*) = 2 from private.search_rows where org_id = '00000000-0000-0000-0000-0000000005b2') and not exists (select 1 from private.search_rows where org_id = '00000000-0000-0000-0000-0000000005b1')
+  and not exists (select 1 from unnamed_boards()), 'search follows');
+update orgs set logo_url = 'https://x.test/l.png' where id = '00000000-0000-0000-0000-0000000005b2';
+select pg_temp.expect(exists (select 1 from due_logos_and_sites(1000) where org_id = '00000000-0000-0000-0000-0000000005b2'), 'a company with a logo and no website is still looked at');
+insert into org_members (org_id, user_id, role) select '00000000-0000-0000-0000-0000000005b2', id, 'owner' from auth.users limit 1;
+select pg_temp.expect(not exists (select 1 from due_logos_and_sites(1000) where org_id = '00000000-0000-0000-0000-0000000005b2'), 'unless people run it here: its website is theirs to set');
+delete from org_members where org_id = '00000000-0000-0000-0000-0000000005b2';
+update orgs set website = 'https://pine.test' where id = '00000000-0000-0000-0000-0000000005b2';
+select pg_temp.expect(not exists (select 1 from due_logos_and_sites(1000) where org_id = '00000000-0000-0000-0000-0000000005b2'), 'or once it has one');
+delete from orgs where id in ('00000000-0000-0000-0000-0000000005b1', '00000000-0000-0000-0000-0000000005b2');
 
 select set_payments(false);
 \echo 'All boundary tests passed.'

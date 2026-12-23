@@ -14,7 +14,8 @@ import {
 // 1. The company's website, known from where its jobs link to, where its board sends people, the site its board
 //    links to, the site its job posts name, or a website in its name. The logo is the site's icon (phone icon, drawn icon, largest icon,
 //    then the icon search engines keep for it).
-// 2. The logo the company uploaded to its job board.
+// 2. The logo the company uploaded to its job board. Its website is still looked for as in 3, because customers of the
+//    API match companies by their website.
 // 3. A guess at its website (<name>.com, .io and others) whose page title names the company, and that links to the
 //    company's job board or talks about the same things as its job posts (siteFits). Then that site's icon.
 // 4. <name>.com when that site turns robots away: the icon search engines keep for it.
@@ -196,32 +197,34 @@ export async function findLogo(name: string, provider: Provider, board: string, 
   }
 
   // 1. A known website. One that won't show us its home page still gets the icon search engines keep for it.
+  let opened: URL | null = null; // a known website that opens, and shows no icon
   for (const site of [...new Set(known)].slice(0, 3)) {
     const page = await homePage(`${site}/`, name, fetchImpl, false);
     if (page === "parked") continue;
+    if (page) opened ??= page.url;
     const home = page ?? { url: new URL(`${site}/`), html: "" };
     const icon = await siteIcon(home, fetchImpl);
     if (icon) return found(icon, home.url);
   }
   // 2. The logo on the job board.
-  if (page) {
-    const logo = await pickImage(logosFromBoardPage(page.html, page.url.toString(), name).slice(0, 4), fetchImpl);
-    if (logo) return found(logo, null);
-  }
+  const boardLogo = page ? await pickImage(logosFromBoardPage(page.html, page.url.toString(), name).slice(0, 4), fetchImpl) : null;
+  if (boardLogo && opened) return found(boardLogo, opened);
+  const withoutSite = boardLogo ? found(boardLogo, null) : null;
   // 3. A guessed website whose title names the company, and that fits its job posts (for up to a minute).
   const stopAt = Date.now() + 60_000;
   const full = guessLabels(name)[0];
   let closed: URL | null = null; // <name>.com that turns robots away
   for (const tld of GUESS_TLDS) {
     for (const label of guessLabels(name).slice(0, 3)) {
-      if (Date.now() > stopAt) return null;
+      if (Date.now() > stopAt) return withoutSite;
       const exact = tld === "com" && label === full && full.length >= 5;
       const home = await homePage(`https://${label}.${tld}/`, name, fetchImpl, true, exact ? (u) => { closed = u; } : undefined);
       if (!home || home === "parked" || !(linksToBoard(home.html, provider, board) || siteFits(home.html, jobText, name, home.url.hostname, exact))) continue;
-      const icon = await siteIcon(home, fetchImpl);
+      const icon = boardLogo ?? await siteIcon(home, fetchImpl);
       if (icon) return found(icon, home.url);
     }
   }
+  if (withoutSite) return withoutSite;
   // 4. The company's exact name as a .com that turns robots away (big companies often do): its search engine icon.
   if (closed) {
     const icon = await siteIcon({ url: closed, html: "" }, fetchImpl);
@@ -230,7 +233,7 @@ export async function findLogo(name: string, provider: Provider, board: string, 
   return null;
 }
 
-// Looks for one company's logo and saves it. Only fills a logo or website the company hasn't set.
+// Looks for one company's logo and website and saves them. Only fills what the company hasn't set.
 export async function saveLogo(org: { org_id: string; name: string; provider: string; board: string }, fetchImpl: typeof fetch = fetch): Promise<boolean> {
   const db = createAdmin();
   let found: FoundLogo | null = null;
@@ -244,18 +247,20 @@ export async function saveLogo(org: { org_id: string; name: string; provider: st
   } catch (e) { console.error(`logo ${org.name} failed`, e); }
   await db.from("orgs").update({ logo_checked_at: new Date().toISOString() }).eq("id", org.org_id);
   if (!found) return false;
+  if (found.website) await db.from("orgs").update({ website: found.website }).eq("id", org.org_id).is("website", null);
+  const { data: has } = await db.from("orgs").select("logo_url").eq("id", org.org_id).single();
+  if (has?.logo_url) return false; // it only needed a website
   const path = `${org.org_id}/board-logo.${found.ext}`;
   const { error } = await db.storage.from("logos").upload(path, found.body, { contentType: found.type, upsert: true });
   if (error) { console.error(`logo ${org.name} not saved`, error.message); return false; }
   const logo_url = `${db.storage.from("logos").getPublicUrl(path).data.publicUrl}?v=${Date.now().toString(36)}`;
   const { data } = await db.from("orgs").update({ logo_url }).eq("id", org.org_id).is("logo_url", null).select("id");
-  if (found.website) await db.from("orgs").update({ website: found.website }).eq("id", org.org_id).is("website", null);
   return !!data?.length;
 }
 
 // One hourly run: every company due (up to 1,000), twelve at a time, for at most 8 minutes.
 export async function runLogos(fetchImpl: typeof fetch = fetch, budgetMs = 480_000): Promise<number> {
-  const { data: due, error } = await createAdmin().rpc("due_logos", { p_limit: 1000 });
+  const { data: due, error } = await createAdmin().rpc("due_logos_and_sites", { p_limit: 1000 });
   if (error) throw error;
   const queue = [...(due ?? [])];
   const stopAt = Date.now() + budgetMs;

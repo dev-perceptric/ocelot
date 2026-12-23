@@ -7,8 +7,8 @@ import { toJob } from "./normalize";
 import { COUNTRIES } from "@/lib/places";
 import { runLanes } from "./lanes";
 import { pacer, RateLimited } from "./pace";
-import { anyTitle, BOARD_MINUTES, loadBoard, syncSource, type Room } from "./sync";
-import type { Read } from "./readers";
+import { anyTitle, BOARD_MINUTES, getter, loadBoard, syncSource, type Room } from "./sync";
+import { bambooCompany, type Read } from "./readers";
 
 // Looks for companies' job boards by itself. Each name on the list is tried on every board type whose address is
 // the company's name (or its known board) once a week; a board with jobs that pass the default filters becomes a
@@ -78,6 +78,38 @@ async function check(c: Candidate, fetchImpl: typeof fetch, room: Room): Promise
   await db.from("board_candidates").update({ source_id: src.id }).eq("slug", c.slug);
   try { await syncSource(src, { fetchImpl, room, read: found.read }); } catch (e) { console.error(`first sync ${PROVIDERS[found.provider].name} ${found.board} failed`, e); }
   return true;
+}
+
+// Boards filed under "BambooHR" because their page didn't say whose they are (079_company_names_and_sites.sql) go to the
+// company they belong to. Runs before the sync, so no board is moved while its jobs are being written.
+export async function nameBoards(fetchImpl: typeof fetch = fetch, budgetMs = 5 * 60_000): Promise<number> {
+  const db = createAdmin();
+  const { data, error } = await db.rpc("unnamed_boards", { p_limit: 1000 });
+  if (error) throw error;
+  const queue = [...data], get = getter("bamboohr", fetchImpl), stopAt = Date.now() + budgetMs;
+  let moved = 0, limited = false;
+  // Two boards of one company at the same moment would each make the company, so names are saved one at a time.
+  let saving: Promise<unknown> = Promise.resolve();
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let b = queue.shift(); b && !limited && Date.now() < stopAt; b = queue.shift()) {
+      const { source_id, board } = b;
+      try {
+        const name = await bambooCompany(board, get);
+        if (!name) continue;
+        const mine = saving.then(async () => {
+          const { error: e } = await db.rpc("move_board", { p_source: source_id, p_org: await companyFor(cleanCompanyName(name)) });
+          if (e) throw e;
+          moved++;
+        });
+        saving = mine.catch(() => {});
+        await mine;
+      } catch (e) {
+        if (e instanceof RateLimited) limited = true;
+        else console.error(`naming bamboohr/${board} failed`, e);
+      }
+    }
+  }));
+  return moved;
 }
 
 // One hourly run: names and boards never looked at first, eight at a time and the systems taking turns (lanes.ts). It

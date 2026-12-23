@@ -9,7 +9,7 @@ import { PAGES, pathOf } from "../src/lib/apiDocs/pages.ts";
 import { pretty, samples } from "../src/lib/apiDocs/samples.ts";
 import { CALLS, COMPANY_FACTS, COMPANY_FIELDS, COMPANY_FILTERS, ERRORS, EXAMPLE_COMPANY, EXAMPLE_JOB, HEADERS, JOB_FIELDS, JOB_FILTERS, JOB_ROW, NEXT_TEXT, PAGE_FILTERS, type Field, type Filter } from "../src/lib/apiDocs/spec.ts";
 import { toCompany } from "../src/lib/dataApi/company.ts";
-import { COMPANY_FILTER_NAMES, FILTER_NAMES, readCompanySearch, readIds, readSearch, writeNext } from "../src/lib/dataApi/request.ts";
+import { COMPANY_FILTER_NAMES, FILTER_NAMES, readCompanySearch, readIds, readSearch, readSites, writeNext } from "../src/lib/dataApi/request.ts";
 import { toJob } from "../src/lib/dataApi/shape.ts";
 
 // The docs and the API have to say the same thing. When one of these fails, the API changed and the docs didn't, or the
@@ -28,7 +28,7 @@ test("the API takes every example in the docs", () => {
   for (const f of [...JOB_FILTERS, ...PAGE_FILTERS]) assert.deepEqual([f.name, readSearch(send(f)).ok], [f.name, true]);
   for (const f of [...COMPANY_FILTERS, ...PAGE_FILTERS]) assert.deepEqual([f.name, readCompanySearch(send(f)).ok], [f.name, true]);
   for (const c of CALLS) if (c.send) {
-    const read = c.id === "checkJobs" ? readIds : c.path.startsWith("/jobs") ? readSearch : readCompanySearch;
+    const read = c.id === "checkJobs" ? readIds : c.id === "matchCompanies" ? readSites : c.path.startsWith("/jobs") ? readSearch : readCompanySearch;
     assert.equal(read(c.send).ok, true, c.id);
   }
   assert.equal(NEXT_TEXT, writeNext(JOB_ROW.published_at!, JOB_ROW.id));
@@ -61,7 +61,7 @@ test("the example job and company are what the API makes of their rows, with eve
 
 test("every call, error and header of the API is in the docs, and nothing else", () => {
   const table = /const CALLS[^{]+\{([\s\S]+?)\n\};/.exec(server)![1];
-  const calls = [...table.matchAll(/(?:"([\w/*]+)"|(\w+)): \{ (GET|POST):/g)].map((m) => `${m[3]} /${(m[1] ?? m[2]).replace("*", "{id}")}`);
+  const calls = [...table.matchAll(/(?:"([\w/*-]+)"|(\w+)): \{ (GET|POST):/g)].map((m) => `${m[3]} /${(m[1] ?? m[2]).replace("*", "{id}")}`);
   assert.ok(calls.length >= 10);
   assert.deepEqual(sorted(calls), sorted(CALLS.map((c) => `${c.method} ${c.path}`)));
   const errors = new Set([...server.matchAll(/(?:new Refusal|mistake)\((\d+), "(\w+)"/g)].map((m) => `${m[2]} ${m[1]}`));

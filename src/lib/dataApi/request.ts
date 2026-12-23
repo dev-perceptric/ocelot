@@ -167,6 +167,19 @@ export const readCompanySearch = (body: unknown): Read<CompanySearch> => read(()
   return search;
 });
 
+// Websites come as people write them ("https://www.Acme.com/jobs"), and are compared as website_domain does in the
+// database: "acme.com". A company is only found by its own address, so parts in front such as "careers." count.
+export const readSites = (body: unknown): Read<string[]> => read(() => {
+  const { websites, ...rest } = object(body);
+  if (Object.keys(rest).length || !Array.isArray(websites) || !websites.length) throw new Mistake('Send the websites as {"websites": ["acme.com"]}.');
+  if (websites.length > MAX_PAGE) throw new Mistake(`Send up to ${MAX_PAGE} websites at a time.`);
+  return [...new Set(websites.map((w) => {
+    const site = typeof w === "string" ? w.trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "").replace(/[/:?#].*$/, "") : "";
+    if (site.length > 253 || !/^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+$/u.test(site)) throw new Mistake(`"${String(w).slice(0, 60)}" isn't a website. Send addresses like acme.com.`);
+    return site;
+  }))];
+});
+
 export const readIds = (body: unknown): Read<string[]> => read(() => {
   const { ids, ...rest } = object(body);
   if (Object.keys(rest).length || !Array.isArray(ids) || !ids.length) throw new Mistake('Send the job ids as {"ids": ["..."]}.');

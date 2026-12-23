@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { withoutContacts } from "../src/lib/dataApi/contacts.ts";
 import { sentence, toCompany, type Facts } from "../src/lib/dataApi/company.ts";
 import { Gate, Rate } from "../src/lib/dataApi/limits.ts";
-import { COMPANY_FILTER_NAMES, FILTER_NAMES, readCompanySearch, readIds, readSearch, writeNext } from "../src/lib/dataApi/request.ts";
+import { COMPANY_FILTER_NAMES, FILTER_NAMES, readCompanySearch, readIds, readSearch, readSites, writeNext } from "../src/lib/dataApi/request.ts";
 import { toJob } from "../src/lib/dataApi/shape.ts";
 import { lastDays, topOf } from "../src/lib/dataApi/usage.ts";
 import { termOf } from "../src/lib/terms.ts";
@@ -84,6 +84,14 @@ test("search: next carries the exact place, to the microsecond", () => {
 test("status: takes up to 1,000 ids, each once", () => {
   assert.deepEqual(readIds({ ids: [ID, ID.toUpperCase()] }), { ok: true, value: [ID] });
   for (const body of [{}, { ids: [] }, { ids: "x" }, { ids: ["x"] }, { ids: Array(1001).fill(ID) }, { jobs: [ID] }]) assert.equal(readIds(body).ok, false);
+});
+
+test("companies by website: addresses the way people write them, each once", () => {
+  assert.deepEqual(readSites({ websites: ["https://www.Acme.com/jobs?x=1", " acme.com ", "http://careers.acme.com:443", "münchen.de"] }), { ok: true, value: ["acme.com", "careers.acme.com", "münchen.de"] });
+  const why = (body: unknown) => { const r = readSites(body); return r.ok ? "" : r.message; };
+  for (const w of ["acme", "", "jobs@acme.com", "a b.com", 5, null, `${"a".repeat(260)}.com`]) assert.match(why({ websites: [w] }), /isn't a website/, String(w));
+  for (const body of [{}, { websites: [] }, { websites: "acme.com" }, { websites: ["acme.com"], limit: 5 }]) assert.match(why(body), /Send the websites as/);
+  assert.match(why({ websites: Array.from({ length: 101 }, (_, i) => `a${i}.com`) }), /up to 100/);
 });
 
 test("a job in the shape customers get", () => {
@@ -176,7 +184,7 @@ test("companies: a mistake is explained before anything is charged", () => {
 
 test("a company is sent with its tools, topics and signals, and a sentence only where it was asked for", () => {
   const term = (kind: "tool" | "topic" | "signal", id: string, job: string) => ({
-    kind, term: id, open_jobs: 2, areas: ["sales"], first_seen: "2026-12-01T10:00:00.123+00:00", last_seen: "2026-12-22T10:00:00.5+00:00", job: { id: job, title: "Seller", url: "https://x.test/1" },
+    kind, term: id, open_jobs: 2, areas: ["sales"], first_seen: "2026-12-01T10:00:00.123+00:00", last_seen: "2026-12-22T10:00:00.5+00:00", job: { id: job, title: "Seller", url: "https://x.test/1", posted_at: "2026-11-30" },
   });
   const facts: Facts = {
     id: ID, name: "Acme", slug: "acme", website: null, industry: null, open_jobs: 3, areas: [{ id: "sales", open_jobs: 3 }], levels: [], countries: [{ id: "CA", open_jobs: 3 }],

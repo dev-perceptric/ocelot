@@ -243,6 +243,18 @@ Measured with 1 million jobs, one core and the live database's 2 GB (100 jobs a 
 - **Part of a pack.** Admin → API → Refund unused sends back what the unused credits cost. Stripe is asked first whether that order already had its refund, so a second press can't pay twice.
 - **Running cost.** $0 at Beta and $0 at Growth: it's a few small tables and an email now and then.
 
+### Unlimited accounts, for Ocelot's own products (`078_unlimited_accounts.sql`)
+
+Omniscient (the CRM at tryomniscient.com) reads hiring data here for its lead lists. Its account is unlimited: Admin → API → Make unlimited.
+
+- An unlimited account uses no credits, has no daily limit and can make 50 calls a second. What it uses is still counted, so Admin shows it.
+- Two rules stay, even for this account. Companies that asked to be left out aren't sent, and the 3 searches at once are shared with every customer, because the website uses the same database.
+- The switch is only in Admin, and it's written to the audit log. Turning it off takes effect right away.
+- It uses three things everyone can use: `POST /v1/companies/by-website` (up to 100 websites at once), `matching_job` in a company search (`080_company_search_job.sql`), and `posted_at` on the job behind each signal.
+- A search with `matching_job` took as long as one without it on 350,000 made-up jobs: 130 ms for one country and one area, and 360 ms with a word (300 ms before).
+- Boards filed under "BambooHR" now move to the company they belong to, and companies with only a logo get their website looked for (`079_company_names_and_sites.sql`, `docs/job-boards.md`). Without a website, a company can't be matched.
+- Adds $0 a month at Beta and $0 at Growth. It runs on the servers Ocelot already has.
+
 ## Tests
 
 - `tests/db/boundaries.sql`: one account can't read or spend another's credits, keys or history. No browser can write credits. Each payment counts once. A repeat within 90 days is free. Two calls at once can't overspend. Old credits end.

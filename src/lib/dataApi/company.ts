@@ -7,7 +7,7 @@ import { withoutContacts } from "./contacts.ts";
 import { seconds } from "./shape.ts";
 
 type Counted = { id: string; open_jobs: number }[];
-export type FactTerm = { kind: TermKind; term: string; open_jobs: number; areas: string[]; first_seen: string; last_seen: string; job: { id: string; title: string; url: string | null } | null };
+export type FactTerm = { kind: TermKind; term: string; open_jobs: number; areas: string[]; first_seen: string; last_seen: string; job: { id: string; title: string; url: string | null; posted_at: string | null } | null };
 // One row of api_company_facts (071_company_data.sql).
 export type Facts = { id: string; name: string; slug: string; website: string | null; industry: string | null; open_jobs: number; areas: Counted; levels: Counted; countries: Counted; terms: FactTerm[] };
 

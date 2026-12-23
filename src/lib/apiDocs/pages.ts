@@ -20,7 +20,7 @@ export const GROUPS: DocGroup[] = [
     { slug: "job-board", menu: "Keep a job board up to date", title: "Keep a job board up to date", about: "A script that brings in new jobs each day and marks the closed ones, in JavaScript and Python." },
     { slug: "find-companies", menu: "Find companies to sell to", title: "Find companies to sell to", about: "Build a list of companies by the tools and projects in their job posts, and open it in a spreadsheet." },
     { slug: "watch-companies", menu: "Watch for new tools", title: "Watch for new tools and signals", about: "Hear about it when a company starts naming a tool or begins a new project." },
-    { slug: "look-up-companies", menu: "Look up your companies", title: "Look up companies you know", about: "Match the companies in your CRM by name and website, and add what their job posts say." },
+    { slug: "look-up-companies", menu: "Look up your companies", title: "Look up companies you know", about: "Match the companies in your CRM by their website, and add what their job posts say." },
   ] },
   { name: "Jobs", pages: [
     { slug: "search-jobs", menu: "Search jobs", title: "Search jobs", about: "POST /v1/jobs/search: every filter, the answer, and examples in curl, JavaScript and Python." },
@@ -32,6 +32,7 @@ export const GROUPS: DocGroup[] = [
   { name: "Companies", pages: [
     { slug: "search-companies", menu: "Search companies", title: "Search companies", about: "POST /v1/companies/search: find companies by tool, topic, signal and who they're hiring." },
     { slug: "count-companies", menu: "Count companies", title: "Count companies", about: "POST /v1/companies/count: see how many companies fit before you pay for them." },
+    { slug: "companies-by-website", menu: "Find companies by website", title: "Find companies by website", about: "POST /v1/companies/by-website: turn up to 100 websites into companies, with their tools and signals." },
     { slug: "get-company", menu: "Get one company", title: "Get one company", about: "GET /v1/companies/{id}: one company, with the sentence behind each tool and topic." },
     { slug: "find-company", menu: "Find a company by name", title: "Find a company by name", about: "GET /v1/companies: turn a company's name into its id, for free." },
     { slug: "company-fields", menu: "What a company looks like", title: "What a company looks like", about: "Every field of a company in the Ocelot API, what it means and when it's empty." },

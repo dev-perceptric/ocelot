@@ -401,6 +401,15 @@ export async function giveDataCredits(accountId: string, typed: string): Promise
   return done(["/admin/data"]);
 }
 
+// For Ocelot's own products: no credits and no daily limit (078_unlimited_accounts.sql).
+export async function setDataUnlimited(accountId: string, unlimited: boolean): Promise<Result> {
+  const { user } = await requireAdmin();
+  const { error } = await createAdmin().from("data_accounts").update({ unlimited }).eq("id", accountId);
+  if (error) return { ok: false, message: error.message };
+  await audit(user.id, unlimited ? "data.unlimited" : "data.limited", { table: "data_accounts", id: accountId });
+  return done(["/admin/data"]);
+}
+
 // With a reason: suspends. Without: lifts it.
 export async function suspendDataAccount(accountId: string, reason: string | null): Promise<Result> {
   const { user } = await requireAdmin();

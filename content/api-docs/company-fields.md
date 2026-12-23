@@ -12,7 +12,7 @@ Every field is always there. When we don't know something, its value is `null`, 
 
 {{shape company}}
 
-A search also adds `matching_jobs`, which is how many of the company's open jobs fit your job filters.
+A search also adds `matching_jobs`, which is how many of the company's open jobs fit your job filters, and `matching_job`, which is the newest one with its title and link.
 
 ## Is the tool really in use?
 

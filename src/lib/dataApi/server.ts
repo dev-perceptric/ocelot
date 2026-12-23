@@ -10,20 +10,21 @@ import { COMPANY_CREDITS } from "@/lib/dataPacks";
 import { SIGNAL_TERMS, TOOL_TERMS, TOPIC_TERMS, type Term } from "@/lib/terms";
 import { toCompany, type Facts, type FactTerm } from "./company";
 import { tellLow } from "./low";
-import { isId, LEVEL_WORDS, readCompanySearch, readIds, readSearch, TYPE_WORDS, WORKPLACE_WORDS, writeNext, type Read } from "./request";
+import { isId, LEVEL_WORDS, readCompanySearch, readIds, readSearch, readSites, TYPE_WORDS, WORKPLACE_WORDS, writeNext, type Read } from "./request";
 import { JOB_COLUMNS, seconds, toJob, type JobRow } from "./shape";
 
 // The jobs API at api.joinocelot.com (docs/m16-jobs-api.md). It runs in its own container (API_ONLY=1); the key is
 // checked in answer(), before any call below runs, and only then is the server's own database access used.
 
 const DAILY = 500;
-const PER_SECOND = { free: 2, paid: 5 };
+// Unlimited accounts are Ocelot's own products (078_unlimited_accounts.sql). They still take turns in the gate below.
+const PER_SECOND = { free: 2, paid: 5, unlimited: 50 };
 const MAX_BODY = 100_000;
 const rate = new Rate();
 // The database serves the website too, so only 3 searches run at the same moment.
 const gate = new Gate({ each: 4, all: 3, waiting: 12 });
 // Remembered to hold back fast callers before asking the database. Never used to let someone in.
-const known = new Map<string, { account: string; paid: boolean }>();
+const known = new Map<string, { account: string; perSecond: number }>();
 
 class Refusal extends Error {
   status: number; code: string; headers: Record<string, string>;
@@ -139,9 +140,21 @@ const companySearch: Call = async (db, who, req) => {
   return heavy(who, async () => {
     const found = must(await db.rpc("api_company_search", { ...f, p_limit: limit + 1, ...(after ? { p_at: after.at, p_id: after.id } : {}) }));
     const page = found.slice(0, limit), last = page.at(-1);
+    const jobs = must(await db.from("jobs").select("id, title, url:source_url, posted_at").eq("source", "ats").in("id", page.map((c) => c.newest_job)));
     const { companies, credits } = await sellCompanies(db, who, page.map((c) => c.id), (t) => wanted.has(`${t.kind} ${t.term}`));
-    const matching = new Map(page.map((c) => [c.id, c.matching_jobs]));
-    return { companies: companies.map((c) => ({ ...c, matching_jobs: matching.get(c.id) ?? 0 })), next: found.length > limit && last ? writeNext(last.newest, last.id) : null, credits };
+    const matching = new Map(page.map((c) => [c.id, { matching_jobs: c.matching_jobs, matching_job: jobs.find((j) => j.id === c.newest_job) ?? null }]));
+    return { companies: companies.map((c) => ({ ...c, ...matching.get(c.id)! })), next: found.length > limit && last ? writeNext(last.newest, last.id) : null, credits };
+  });
+};
+
+// Companies by the address of their website. Without sentences, so a hundred companies stay quick to read.
+const companiesBySite: Call = async (db, who, req) => {
+  const sites = valid(readSites(await readBody(req)));
+  return heavy(who, async () => {
+    const found = must(await db.rpc("api_companies_by_site", { p_sites: sites }));
+    const { companies, credits } = await sellCompanies(db, who, found.map((f) => f.id), () => false);
+    const siteOf = new Map(found.map((f) => [f.id, f.site])), got = companies.map((c) => ({ ...c, matched_website: siteOf.get(c.id)! })), had = new Set(got.map((c) => c.matched_website));
+    return { companies: got, unknown: sites.filter((s) => !had.has(s)), credits };
   });
 };
 
@@ -194,7 +207,7 @@ const credits: Call = async (db, who) => {
 // The address after /v1/, then the method. "jobs/*" is one job by its id, and "companies/*" one company.
 const CALLS: Record<string, Partial<Record<string, Call>>> = {
   "jobs/search": { POST: search }, "jobs/count": { POST: count }, "jobs/status": { POST: status }, "jobs/*": { GET: oneJob },
-  companies: { GET: companies }, "companies/search": { POST: companySearch }, "companies/count": { POST: companyCount }, "companies/*": { GET: oneCompany }, lists: { GET: lists }, credits: { GET: credits },
+  companies: { GET: companies }, "companies/search": { POST: companySearch }, "companies/count": { POST: companyCount }, "companies/by-website": { POST: companiesBySite }, "companies/*": { GET: oneCompany }, lists: { GET: lists }, credits: { GET: credits },
 };
 
 export async function answer(req: Request, path: string[]): Promise<Response> {
@@ -203,7 +216,7 @@ export async function answer(req: Request, path: string[]): Promise<Response> {
   const limits: Record<string, string> = {};
   try {
     const call = CALLS[path.join("/")] ?? (path.length === 2 && ["jobs", "companies"].includes(path[0]) ? CALLS[`${path[0]}/*`] : undefined);
-    if (!call) throw new Refusal(404, "not_found", `There's no call at /v1/${path.join("/").slice(0, 80)}. The calls are jobs/search, jobs/count, jobs/{id}, jobs/status, companies, companies/search, companies/count, companies/{id}, lists and credits.`);
+    if (!call) throw new Refusal(404, "not_found", `There's no call at /v1/${path.join("/").slice(0, 80)}. The calls are jobs/search, jobs/count, jobs/{id}, jobs/status, companies, companies/search, companies/count, companies/by-website, companies/{id}, lists and credits.`);
     const run = call[req.method];
     if (!run) throw new Refusal(405, "wrong_method", `Use ${Object.keys(call)[0]} for this call.`, { Allow: Object.keys(call).join(", ") });
 
@@ -221,7 +234,7 @@ export async function answer(req: Request, path: string[]): Promise<Response> {
     };
     const seen = known.get(hash);
     // Traefik puts the caller's address last.
-    if (seen) hold(seen.account, seen.paid ? PER_SECOND.paid : PER_SECOND.free);
+    if (seen) hold(seen.account, seen.perSecond);
     else hold(`from ${req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "nowhere"}`, 5);
 
     const db = createAdmin();
@@ -229,8 +242,9 @@ export async function answer(req: Request, path: string[]): Promise<Response> {
     if (!who) { known.delete(hash); throw new Refusal(401, "unknown_key", "This key doesn't work. It may have been switched off. You can make a new one at https://joinocelot.com/data/account."); }
     if (who.suspended) throw suspended();
     if (known.size > 10_000) known.clear();
-    known.set(hash, { account: who.account_id, paid: who.paid });
-    if (!seen) hold(who.account_id, who.paid ? PER_SECOND.paid : PER_SECOND.free);
+    const perSecond = PER_SECOND[who.unlimited ? "unlimited" : who.paid ? "paid" : "free"];
+    known.set(hash, { account: who.account_id, perSecond });
+    if (!seen) hold(who.account_id, perSecond);
     if (!who.paid) {
       limits["X-Daily-Limit"] = String(DAILY);
       limits["X-Daily-Remaining"] = String(Math.max(0, DAILY - who.calls));

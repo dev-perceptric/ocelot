@@ -59,9 +59,9 @@ export default async function DataAccount() {
       <section aria-labelledby="credits" className="flex max-w-[640px] flex-wrap items-center justify-between gap-4 border border-border bg-surface p-5 rounded-[var(--radius-card)]">
         <div>
           <h2 id="credits" className="text-meta font-bold text-muted">Credits</h2>
-          <p className="text-title font-bold">{balance.left_now.toLocaleString("en-US")} left</p>
+          <p className="text-title font-bold">{account.unlimited ? "Unlimited" : `${balance.left_now.toLocaleString("en-US")} left`}</p>
         </div>
-        <ButtonLink href="/data/account/credits" variant="outline">{sale === "off" || account.suspended_at ? "See your credits" : "Add credits"}</ButtonLink>
+        {account.unlimited ? null : <ButtonLink href="/data/account/credits" variant="outline">{sale === "off" || account.suspended_at ? "See your credits" : "Add credits"}</ButtonLink>}
       </section>
 
       <Keys max={MAX_KEYS} canCreate={!account.suspended_at && Boolean(terms)}

@@ -22,7 +22,7 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
   const now = new Date().toISOString();
   const [{ data: settings }, { data, error }, { data: hidden }, { data: invites }, { data: orders, error: noOrders }] = await Promise.all([
     db.from("app_settings").select("data_open, data_texts, data_sales").single(),
-    db.from("data_accounts").select("id, name, owner_id, suspended_at, suspended_reason, created_at, data_keys(revoked_at), data_credits(amount, used, expires_at), data_agreements(version), data_usage(jobs, companies, credits, calls)")
+    db.from("data_accounts").select("id, name, owner_id, unlimited, suspended_at, suspended_reason, created_at, data_keys(revoked_at), data_credits(amount, used, expires_at), data_agreements(version), data_usage(jobs, companies, credits, calls)")
       .order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE),
     db.from("data_hidden_orgs").select("org_id, note, created_at, org:orgs(name)").order("created_at", { ascending: false }),
     db.from("data_invites").select("email, created_at").order("created_at", { ascending: false }),
@@ -48,19 +48,19 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <Td>
-                      <span className="font-bold">{r.name}</span>{r.suspended_at ? <span className="ml-2"><Tag tone="danger">Suspended</Tag></span> : null}
+                      <span className="font-bold">{r.name}</span>{r.suspended_at ? <span className="ml-2"><Tag tone="danger">Suspended</Tag></span> : null}{r.unlimited ? <span className="ml-2"><Tag>Unlimited</Tag></span> : null}
                       <Link href={`/admin/people/${r.owner_id}`} className="block text-meta text-muted underline">{email.get(r.owner_id)}</Link>
                       {r.suspended_at ? <span className="block text-meta">{r.suspended_reason}</span> : null}
                       {r.data_agreements.length ? null : <span className="block text-meta text-muted">Hasn&apos;t agreed to the terms yet</span>}
                     </Td>
-                    <Td>{sum(r.data_credits.filter((c) => c.expires_at > now).map((c) => c.amount - c.used))}</Td>
+                    <Td>{r.unlimited ? "No limit" : sum(r.data_credits.filter((c) => c.expires_at > now).map((c) => c.amount - c.used))}</Td>
                     <Td>{sum(r.data_usage.map((u) => u.credits))}</Td>
                     <Td>{sum(r.data_usage.map((u) => u.jobs))}</Td>
                     <Td>{sum(r.data_usage.map((u) => u.companies))}</Td>
                     <Td>{sum(r.data_usage.map((u) => u.calls))}</Td>
                     <Td>{r.data_keys.filter((k) => !k.revoked_at).length}</Td>
                     <Td className="whitespace-nowrap text-meta">{day(r.created_at)}</Td>
-                    <Td><DataAccountActions id={r.id} name={r.name} suspended={Boolean(r.suspended_at)} /></Td>
+                    <Td><DataAccountActions id={r.id} name={r.name} suspended={Boolean(r.suspended_at)} unlimited={r.unlimited} /></Td>
                   </tr>
                 ))}
               </tbody>

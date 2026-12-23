@@ -273,14 +273,14 @@ isOneToOne: false
                   ]
                 },"data_accounts": {
                   Row: {
-                    "created_at": string,"id": string,"low_mailed_at": string | null,"name": string,"owner_id": string,"suspended_at": string | null,"suspended_reason": string | null
+                    "created_at": string,"id": string,"low_mailed_at": string | null,"name": string,"owner_id": string,"suspended_at": string | null,"suspended_reason": string | null,"unlimited": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"low_mailed_at"?: string | null,"name": string,"owner_id": string,"suspended_at"?: string | null,"suspended_reason"?: string | null
+                    "created_at"?: string,"id"?: string,"low_mailed_at"?: string | null,"name": string,"owner_id": string,"suspended_at"?: string | null,"suspended_reason"?: string | null,"unlimited"?: boolean
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"low_mailed_at"?: string | null,"name"?: string,"owner_id"?: string,"suspended_at"?: string | null,"suspended_reason"?: string | null
+                    "created_at"?: string,"id"?: string,"low_mailed_at"?: string | null,"name"?: string,"owner_id"?: string,"suspended_at"?: string | null,"suspended_reason"?: string | null,"unlimited"?: boolean
                   }
                   Relationships: [
                     
@@ -1345,12 +1345,17 @@ isOneToOne: false
                            },
 "api_call":
 { Args: { "p_hash": string }; Returns: {
-              "account_id": string,"allowed": boolean,"calls": number,"paid": boolean,"suspended": boolean,"texts": boolean
+              "account_id": string,"allowed": boolean,"calls": number,"paid": boolean,"suspended": boolean,"texts": boolean,"unlimited": boolean
             }[]
                            },
 "api_companies":
 { Args: { "p_name": string }; Returns: {
               "id": string,"industry": string,"name": string,"open_jobs": number,"website": string
+            }[]
+                           },
+"api_companies_by_site":
+{ Args: { "p_sites": (string)[] }; Returns: {
+              "id": string,"site": string
             }[]
                            },
 "api_company_count":
@@ -1363,7 +1368,7 @@ isOneToOne: false
                            },
 "api_company_search":
 { Args: { "p_all_tools"?: (string)[],"p_areas"?: (string)[],"p_at"?: string,"p_city"?: string,"p_countries"?: (string)[],"p_has_pay"?: boolean,"p_id"?: string,"p_industry"?: string,"p_levels"?: (string)[],"p_limit"?: number,"p_max_open_jobs"?: number,"p_min_open_jobs"?: number,"p_min_pay"?: number,"p_named_after"?: string,"p_no_agencies"?: boolean,"p_posted_after"?: string,"p_region"?: string,"p_role"?: string,"p_seen_after"?: string,"p_seen_before"?: string,"p_signals"?: (string)[],"p_tools"?: (string)[],"p_topics"?: (string)[],"p_types"?: (string)[],"p_without_tools"?: (string)[],"p_words"?: string,"p_workplaces"?: (string)[] }; Returns: {
-              "id": string,"matching_jobs": number,"newest": string
+              "id": string,"matching_jobs": number,"newest": string,"newest_job": string
             }[]
                            },
 "api_count":
@@ -1404,6 +1409,9 @@ isOneToOne: false
 { Args: { "p_order": string }; Returns: {
               "cents": number,"credits": number,"payment": string
             }[]
+                           },
+"board_lane":
+{ Args: { "p_board": string,"p_provider": string }; Returns: string
                            },
 "can_create_data_account":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1524,6 +1532,11 @@ isOneToOne: false
             }[]
                            },
 "due_logos":
+{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
+              "board": string,"name": string,"org_id": string,"provider": string
+            }[]
+                           },
+"due_logos_and_sites":
 { Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
               "board": string,"name": string,"org_id": string,"provider": string
             }[]
@@ -1652,6 +1665,9 @@ isOneToOne: false
                            },
 "mark_jobs_seen":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"move_board":
+{ Args: { "p_org": string,"p_source": string }; Returns: number
                            },
 "my_email":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1842,6 +1858,11 @@ isOneToOne: false
 "term_runs":
 { Args: Record<PropertyKey, never>; Returns: {
               "done_at": string,"kind": string,"term": string,"words": (string)[]
+            }[]
+                           },
+"unnamed_boards":
+{ Args: { "p_limit"?: number }; Returns: {
+              "board": string,"source_id": string
             }[]
                            },
 "unsuspend_agency":
