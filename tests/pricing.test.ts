@@ -33,7 +33,8 @@ test("prices are on /pricing, and posting a job has its own page", () => {
   assert.ok(existsSync(new URL("../src/app/(site)/post-a-job/page.tsx", import.meta.url)));
   assert.ok(read("src/app/(site)/for-employers/page.tsx").includes('"/post-a-job"'));
   const menu = read("src/components/SiteMenu.tsx");
-  assert.ok(menu.includes('href="/pricing"') && menu.includes('href="/post-a-job"'));
+  assert.ok(menu.includes('href: "/pricing"') && menu.includes('href: "/post-a-job"'), "the Pricing menu opens to the API and to job posting");
+  assert.ok(menu.includes('href="/post-a-job"'));
   // No page still says there are no prices.
   for (const f of ["src/app/(site)/page.tsx", "src/app/(site)/data/jobs/page.tsx", "src/lib/solutions.ts"]) assert.ok(!/haven't set prices|planning an API/.test(read(f).replaceAll("&apos;", "'")), f);
 });
