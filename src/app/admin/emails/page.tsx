@@ -3,7 +3,9 @@ import { SITE_URL } from "@/lib/env";
 import { samples } from "@/lib/email/samples";
 import { createAdmin } from "@/lib/supabase/server";
 import { Table, Tag, Td, Th } from "@/components/ui";
+import { EFFECTIVE_DAY, inTime, NOTICE_KIND, PER_DAY } from "@/lib/termsNotice";
 import { SendSample } from "./SendSample";
+import { TermsNotice } from "./TermsNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +13,26 @@ const TONE = { sent: "success", failed: "danger", skipped: "neutral" } as const;
 
 export default async function AdminEmails() {
   await requireAdmin();
-  const { data: log } = await createAdmin().from("email_log").select("*").order("created_at", { ascending: false }).limit(25);
+  const db = createAdmin();
+  const [{ data: log }, { data: due, error }] = await Promise.all([
+    db.from("email_log").select("*").order("created_at", { ascending: false }).limit(25),
+    db.rpc("terms_notice_due", { p_kind: NOTICE_KIND, p_limit: 1 }),
+  ]);
+  if (error) throw error;
+  const people = due[0]?.total ?? 0;
 
   return (
     <div className="flex flex-col gap-12">
       <h1 className="text-title font-bold">Emails</h1>
+      <section className="max-w-[640px]">
+        <h2 className="text-card font-bold">Notice about the Terms</h2>
+        <p className="mt-2 text-body text-muted">Section 11, on Delaware law, takes effect on {EFFECTIVE_DAY}. The Terms promise that everyone hears about it before then. You can read the email below, and send it to yourself first.</p>
+        <div className="mt-4">
+          {!people ? <p className="text-body">Everyone with an account has it, or it&apos;s on its way.</p>
+            : inTime(people, new Date()) ? <TermsNotice people={people} days={Math.ceil(people / PER_DAY)} />
+              : <p className="text-body">There isn&apos;t enough time left to reach everyone. Move the date in src/lib/termsNotice.ts first.</p>}
+        </div>
+      </section>
       {samples(SITE_URL).map((s) => (
         <section key={s.kind} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">

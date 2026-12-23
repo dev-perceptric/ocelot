@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { agreedTo, TERMS_DAY, TERMS_VERSION } from "../src/lib/apiTerms.ts";
+import { EFFECTIVE, inTime, PER_DAY, sendAt } from "../src/lib/termsNotice.ts";
 import { unusedValue } from "../src/lib/dataPacks.ts";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -13,7 +14,7 @@ test("the website and the database agree on which terms are the newest", () => {
   assert.match(TERMS_DAY, /^\d{1,2} \w+ 20\d\d$/);
 });
 
-for (const [path, sections] of [["src/app/(site)/terms/api/page.tsx", 18], ["src/app/(site)/terms/page.tsx", 11]] as const) test(`${path}: clauses are numbered in order, and every section named in it exists`, () => {
+for (const [path, sections] of [["src/app/(site)/terms/api/page.tsx", 18], ["src/app/(site)/terms/page.tsx", 12]] as const) test(`${path}: clauses are numbered in order, and every section named in it exists`, () => {
   const page = read(path);
   const parts = page.split(/^\s+id: "/m).slice(1), all = new Set<string>();
   parts.forEach((part, i) => {
@@ -27,6 +28,14 @@ for (const [path, sections] of [["src/app/(site)/terms/api/page.tsx", 18], ["src
 
 test("the terms have no open questions left in them", () => {
   assert.doesNotMatch(read("src/app/(site)/terms/api/page.tsx"), /\[[a-z][^\]{}]*\][^(]|Lawyer|[Dd]raft/);
+});
+
+test("the notice about new terms goes out in small batches, and only while there's time", () => {
+  const now = new Date("2026-12-28T09:00:00Z");
+  assert.equal(+sendAt(PER_DAY - 1, now), +now);
+  assert.equal(+sendAt(PER_DAY, now) - +now, 86_400_000);
+  assert.ok(inTime(0, now) && inTime(PER_DAY * 30, now));
+  assert.ok(!inTime(PER_DAY * 40, now) && !inTime(1, new Date(EFFECTIVE)));
 });
 
 test("only a ticked box counts as agreeing", () => {

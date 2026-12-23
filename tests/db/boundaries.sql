@@ -2389,5 +2389,18 @@ select pg_temp.fails(format($$select put_back_job(%L)$$, :'n1'), 'and is off the
 delete from auth.users where id = :'lea_id';
 delete from orgs where id in (:'nim', :'oth');
 
+-- ---------- Telling people about new terms (074_terms_notice.sql) ----------
+insert into auth.users (id, email, email_confirmed_at) values (gen_random_uuid(), 'tn1@notice.test', now()), (gen_random_uuid(), 'tn2@notice.test', now()), (gen_random_uuid(), 'tn3@notice.test', null);
+select pg_temp.expect((select string_agg(email, ',' order by email) = 'tn1@notice.test,tn2@notice.test' from terms_notice_due('t_notice', 9999) where email like '%@notice.test'), 'everyone with a confirmed email is due the notice');
+select pg_temp.expect((select count(*) = 1 and max(total) > 1 from terms_notice_due('t_notice', 1)), 'a short list still says how many there are');
+insert into jobs_queue (kind, payload) select 'email', jsonb_build_object('kind', 't_notice', 'user_id', id) from auth.users where email = 'tn1@notice.test';
+insert into email_log (user_id, to_email, kind, status) select id, email, 't_notice', 'failed' from auth.users where email = 'tn2@notice.test';
+select pg_temp.expect((select string_agg(email, ',') = 'tn2@notice.test' from terms_notice_due('t_notice', 9999) where email like '%@notice.test'), 'not someone whose email is waiting, but someone whose email failed');
+insert into email_log (user_id, to_email, kind, status) select id, email, 't_notice', 'sent' from auth.users where email = 'tn2@notice.test';
+select pg_temp.expect(not exists (select 1 from terms_notice_due('t_notice', 9999) where email like '%@notice.test'), 'and nobody twice');
+select pg_temp.expect(not has_function_privilege('authenticated', 'terms_notice_due(text,int)', 'execute') and not has_function_privilege('anon', 'terms_notice_due(text,int)', 'execute'), 'only the server can list them');
+delete from jobs_queue where payload->>'kind' = 't_notice';
+delete from auth.users where email like '%@notice.test';
+
 select set_payments(false);
 \echo 'All boundary tests passed.'

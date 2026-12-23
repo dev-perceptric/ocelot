@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Clause, LegalPage, Term } from "@/components/LegalPage";
 import { ADDRESS } from "@/lib/apiTerms";
+import { EFFECTIVE_DAY } from "@/lib/termsNotice";
 
 export const metadata: Metadata = {
   title: "Terms of Service", alternates: { canonical: "/terms" },
@@ -138,11 +139,23 @@ export default function Terms() {
           ),
         },
         {
+          id: "law", title: "Governing Law and Dispute Resolution", body: (
+            <>
+              <Clause n="11.1" title="Effective Date">This Section 11 takes effect on {EFFECTIVE_DAY}.</Clause>
+              <Clause n="11.2" title="Governing Law">These Terms shall be governed by and construed in accordance with the laws of the State of Delaware, United States of America, without regard to its conflict of laws principles.</Clause>
+              <Clause n="11.3" title="Informal Resolution">Prior to commencing any proceeding, the party asserting a dispute shall give written notice thereof to the other party, and User and Provider shall attempt in good faith to resolve the dispute within thirty (30) days of such notice.</Clause>
+              <Clause n="11.4" title="Jurisdiction and Venue">Subject to Section 11.5, any dispute not so resolved shall be subject to the exclusive jurisdiction of the state and federal courts located in the State of Delaware, and User and Provider each submit to the personal jurisdiction and venue of such courts.</Clause>
+              <Clause n="11.5" title="Consumer Protections">Where User uses the Services for purposes outside User’s trade, business or profession, nothing in this Section 11 deprives User of (i) any protection afforded by mandatory provisions of the law of User’s country of residence; or (ii) any right under such law to bring or defend proceedings in the courts of that country.</Clause>
+              <Clause n="11.6" title="Urgent Relief">Nothing in this Section 11 prevents User or Provider from seeking urgent injunctive relief in any court of competent jurisdiction.</Clause>
+            </>
+          ),
+        },
+        {
           id: "contact", title: "Notices and Interpretation", body: (
             <>
-              <Clause n="11.1" title="Notices to Provider">All notices and inquiries regarding these Terms shall be sent to {MAIL}.</Clause>
-              <Clause n="11.2" title="Reporting of Listings">User may report a Listing by means of the “Report this job” function on the page of that Listing.</Clause>
-              <Clause n="11.3" title="Interpretation">Headings are for convenience only and shall not affect interpretation. The word “including” means “including without limitation”.</Clause>
+              <Clause n="12.1" title="Notices to Provider">All notices and inquiries regarding these Terms shall be sent to {MAIL}.</Clause>
+              <Clause n="12.2" title="Reporting of Listings">User may report a Listing by means of the “Report this job” function on the page of that Listing.</Clause>
+              <Clause n="12.3" title="Interpretation">Headings are for convenience only and shall not affect interpretation. The word “including” means “including without limitation”.</Clause>
             </>
           ),
         },

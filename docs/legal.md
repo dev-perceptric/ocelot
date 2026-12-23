@@ -5,7 +5,7 @@
 | # | Point | Why it matters |
 |---|---|---|
 | 1 | The legal entity that runs Ocelot, its registered address and country | The Terms name Perceptric LLC and its address. The Privacy page still says "Ocelot" |
-| 2 | Governing law and where disputes are handled | Not in the Terms yet. The API terms use Delaware law and courts. Adding it to `/terms` is an important change, so users need a notice first (Section 10.2) |
+| 2 | Governing law and where disputes are handled | Delaware law and courts in both. In `/terms` (Section 11) it starts on the date in `src/lib/termsNotice.ts`, after an email to everyone with an account, sent from Admin → Emails. Check the consumer part (11.5) for the countries where candidates live |
 | 3 | Vietnam Decree 13/2023 on personal data protection: consent wording, the data protection impact assessment, and the cross-border transfer filing (data is stored in Singapore) | Most candidates are in Vietnam (check) |
 | 4 | Singapore PDPA and other Southeast Asian laws for candidates and employers there | Launch market is Vietnam and Southeast Asia |
 | 5 | Minimum age (16 now) | Labour and data rules for minors differ by country |

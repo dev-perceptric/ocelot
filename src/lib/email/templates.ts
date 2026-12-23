@@ -100,6 +100,28 @@ export function updateCopies(o: { account: string; jobs: string[] }): Email {
   };
 }
 
+// To everyone with an account, before an important change to /terms takes effect. Section 10.2 promises it, so it's always
+// sent. It says the same as Section 11, in plain words.
+export function termsChange(o: { day: string; siteUrl: string }): Email {
+  return {
+    subject: `A change to Ocelot's Terms on ${o.day}`,
+    pref: null,
+    ...layout({
+      title: "We're adding a section to our Terms",
+      preview: `It says which law applies, and it takes effect on ${o.day}.`,
+      blocks: [
+        { p: `We're adding one new section to Ocelot's Terms of Service. It takes effect on ${o.day}, and you don't need to do anything.` },
+        { p: "The new Section 11 says that the law of Delaware, in the United States, applies to the Terms. We chose it because Perceptric LLC, the company that runs Ocelot, is registered there. If you and Ocelot ever disagree, we'd first try to sort it out in writing for 30 days. After that, the courts in Delaware would decide." },
+        { p: "If you use Ocelot for yourself, such as to look for a job, you keep the consumer protections you have where you live. If the law there lets you go to your local courts, you still can." },
+        { p: "We've also rewritten the rest of the Terms in formal legal language, and added our company's name and address. The rules themselves are the same as before." },
+        { button: { label: "Read the Terms", url: `${o.siteUrl}/terms#law` } },
+        { p: `If you keep using Ocelot from ${o.day}, it means you accept the change. If you'd rather not, you can delete your account in Settings at any time.` },
+        { small: "We're sending this to everyone with an account, because we promised to tell you before an important change. If you have a question, reply to this email and we'll help." },
+      ],
+    }),
+  };
+}
+
 const AGENCY_ROLE: Record<string, string> = { owner: "an owner", admin: "an admin", recruiter: "a recruiter" };
 
 export function agencyInvite(o: { agency: string; inviter: string; role: string; url: string; expiresDays: number }): Email {

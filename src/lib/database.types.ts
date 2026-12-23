@@ -1844,6 +1844,11 @@ isOneToOne: false
               "done_at": string,"kind": string,"term": string,"words": (string)[]
             }[]
                            },
+"terms_notice_due":
+{ Args: { "p_kind": string,"p_limit"?: number }; Returns: {
+              "email": string,"total": number,"user_id": string
+            }[]
+                           },
 "unsuspend_agency":
 { Args: { "p_agency": string }; Returns: undefined
                            },
