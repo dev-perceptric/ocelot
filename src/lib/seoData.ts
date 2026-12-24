@@ -1,6 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { supabaseReady } from "@/lib/env";
+import { remember } from "@/lib/remember";
 import { AREAS, EXTRAS, extraOf, PLACES, seoPath } from "@/lib/seo";
 import { readFilters, type Filters } from "@/lib/search";
 import { createVisitor } from "@/lib/supabase/server";
@@ -161,22 +162,23 @@ export async function pageSummary(f: Filters, company?: string): Promise<PageSum
   }
 }
 
-// Live jobs by company and area (3 or more), for company pages by area, kept for an hour.
+// Live jobs by company and area (3 or more), for company pages by area, kept in memory for an hour. The list outgrew the
+// Next.js data cache (2 MB) in December 2026: every view of a company page then counted every live job again, once per
+// thousand rows, until the pages timed out. In a fixed order, so no row is missed or read twice between pages.
 export type CompanyArea = { slug: string; name: string; area: string; jobs: number };
-const cachedCompanyAreas = unstable_cache(async (): Promise<CompanyArea[]> => {
+const rememberedAreas = remember(async (): Promise<CompanyArea[]> => {
   const out: CompanyArea[] = [];
   for (let from = 0; from < 100_000; from += 1000) {
-    const { data, error } = await createVisitor().rpc("company_area_counts").range(from, from + 999);
+    const { data, error } = await createVisitor().rpc("company_area_counts").order("slug").order("area").range(from, from + 999);
     if (error) throw new Error(`company_area_counts: ${error.message}`);
     out.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
   return out;
-}, ["company-area-counts-v2"], { revalidate: 3600 });
+}, { keepMs: 3_600_000, retryMs: 10 * 60_000 });
 
 export async function companyAreas(): Promise<CompanyArea[]> {
-  if (!supabaseReady) return [];
-  try { return await cachedCompanyAreas(); } catch (e) { console.error(e); return []; }
+  return supabaseReady ? (await rememberedAreas()) ?? [] : [];
 }
 
 type SitemapJob = { slug: string; published_at: string | null };
