@@ -62,6 +62,10 @@ Boards read through several calls (`src/lib/ats/readers.ts`) list every job but 
 - Discovery checks the name: a board whose company name isn't the company Ocelot looked for (the same name without words like "Inc" or "Careers", or that name plus one word) is left out. Page names like "HackerRank Careers" become "HackerRank".
 - Imported jobs keep their US states and Canadian provinces, read from the location text ("Austin, TX", "Remote - Texas") and their office cities.
 
+## BambooHR names
+
+BambooHR's careers page doesn't say whose it is, so boards used to be filed under "BambooHR". The name comes from `{board}.bamboohr.com/careers/company-info`. Each hourly run starts by moving up to 1,000 boards that are still filed there, with all their jobs, to the right company (`nameBoards` in `src/lib/ats/discover.ts`, at most 5 minutes). It goes before the sync, so a board never moves while its jobs are being saved.
+
 ## Logos
 
 - Each hourly run, after sync and discovery, looks for logos for every company that has a job board and no logo (up to 1,000, for at most 8 minutes) (`due_logos`, migration 024). A company is looked at again after 30 days if nothing was found.
@@ -75,6 +79,7 @@ Boards read through several calls (`src/lib/ats/readers.ts`) list every job but 
 - Pictures are PNG, JPEG, WebP or SVG. An SVG is kept only when it has no scripts, events, embedded pages or outside links. An .ico gives its largest PNG.
 - Logos show in their own shape (as tall as the spot, as wide as they are), with no frame. Tracker cards show the logo when the company is on Ocelot.
 - Only https addresses with real public names are opened, each redirect is checked, and pages are cut at 2 MB and images refused over 1 MB.
+- Companies with a logo and no website are looked at too, once nobody is waiting for a logo, because customers of the API match companies by their website. Until 23 December 2026 a logo from the job board ended the search. Companies that someone runs on Ocelot are left alone, since the website decides their "Email verified" label (`079_company_names_and_sites.sql`).
 - A company that set its own logo or website keeps it. A live check on the 42 live companies that had no logo found 41, all right; the one left is a wrongly imported board.
 
 ## Running cost

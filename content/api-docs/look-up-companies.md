@@ -1,12 +1,12 @@
 If you already have a list of companies, such as your customers or the accounts in your CRM, this guide adds what their job posts say about them. A CRM is the app where a sales team keeps its customers.
 
-## Match by name, then check the website
+## Match by website
 
-Finding a company by its name is free. Many companies share a name, though, so it helps to compare the website before you use a match. The script does that for you:
+Many companies share a name, while a website usually belongs to one company. That's why this script goes by website:
 
-1. It looks up the name and gets up to 20 companies.
-2. It picks the one with the same website.
-3. It gets that company, which costs {{company}} credits the first time.
+1. It sends your websites, 100 at a time.
+2. It gets back the companies we know, which cost {{company}} credits each the first time.
+3. It tells you which websites had no match. Those cost nothing.
 
 {{script look-up-companies}}
 
@@ -18,12 +18,12 @@ This can happen for a few reasons, and none of them mean that you did something 
 
 - The company has no open jobs right now. You can only find companies that are hiring.
 - We don't read its career page yet. [Where the data comes from](/docs/api/about-the-data) lists the job board systems we read.
-- We don't know its website. In that case, `website` is null, and you may want to check by hand.
-- It goes by another name in its job posts, such as a short form or a parent company.
+- We don't know its website yet. You can still [find it by name](/docs/api/find-company), which is free. There, `website` is null when we don't know it, so you may want to check by hand.
+- Its jobs are listed under another website, such as a parent company's.
 
 ## Keep the id
 
-Once you have a match, save the company's `id` next to your own record. Ids never change, so you can skip the name next time and go straight to [Get one company](/docs/api/get-company).
+Once you have a match, save the company's `id` next to your own record. Ids never change, so next time you can go straight to [Get one company](/docs/api/get-company).
 
 With the id, you can also get the company's open jobs. This shows its 5 newest:
 

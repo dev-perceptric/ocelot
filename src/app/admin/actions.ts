@@ -401,6 +401,15 @@ export async function giveDataCredits(accountId: string, typed: string): Promise
   return done(["/admin/data"]);
 }
 
+// For Ocelot's own products: no credits and no daily limit (078_unlimited_accounts.sql).
+export async function setDataUnlimited(accountId: string, unlimited: boolean): Promise<Result> {
+  // Asked as the person, so the database checks that it's Ocelot's owner. It writes the audit log too.
+  const { supabase } = await requireAdmin();
+  const { error } = await supabase.rpc("set_data_unlimited", { p_account: accountId, p_on: unlimited });
+  if (error) return { ok: false, message: error.message };
+  return done(["/admin/data"]);
+}
+
 // With a reason: suspends. Without: lifts it.
 export async function suspendDataAccount(accountId: string, reason: string | null): Promise<Result> {
   const { user } = await requireAdmin();

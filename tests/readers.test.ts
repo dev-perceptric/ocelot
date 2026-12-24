@@ -15,7 +15,7 @@ const all = { wanted: () => true };
 
 const cases: [MoreProvider, string, [RegExp, () => unknown][]][] = [
   ["workday", "salesforce.wd12.External_Career_Site", [[/\/jobs$/, () => json("workday-list.json")], [/\/job\//, () => json("workday-job.json")]]],
-  ["bamboohr", "womensbeanproject", [[/\/careers\/list$/, () => json("bamboohr-list.json")], [/\/detail$/, () => json("bamboohr-job.json")], [/\/careers$/, () => "<title>Careers | Women's Bean Project</title>"]]],
+  ["bamboohr", "womensbeanproject", [[/\/careers\/list$/, () => json("bamboohr-list.json")], [/\/detail$/, () => json("bamboohr-job.json")], [/\/careers\/company-info$/, () => ({ result: { name: "Women's Bean Project" } })]]],
   ["breezy", "socradar", [[/\/json$/, () => json("breezy-list.json")], [/\/p\//, () => fx("breezy-job.html")]]],
   ["rippling", "15-lightyears-careers", [[/\/jobs$/, () => json("rippling-list.json")], [/\/jobs\/[0-9a-f-]+$/, () => json("rippling-job.json")]]],
   ["pinpoint", "accenture", [[/postings\.json$/, () => json("pinpoint-list.json")]]],

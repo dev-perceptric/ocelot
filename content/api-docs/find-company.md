@@ -18,6 +18,6 @@ It looks for your text anywhere in the name, so `acme` finds "Acme" and "New Acm
 
 {{fields}}
 
-You'll only find companies that have open jobs. When a few come back, the `website` usually tells you which one you're after. You can't search by website yet, and [Look up companies you know](/docs/api/look-up-companies) shows a way to match a whole list by name and website.
+You'll only find companies that have open jobs. When a few come back, the `website` usually tells you which one you're after. If you already know the website, [Find companies by website](/docs/api/companies-by-website) is quicker, because it takes up to 100 at once.
 
 {{problems}}

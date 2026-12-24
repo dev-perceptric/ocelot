@@ -183,6 +183,12 @@ async function workday(board: string, { get, wanted, all, need, maxNew }: ReadOp
   return { ...read, complete, company: company ?? titleCase(w.tenant) };
 }
 
+// Whose board it is. The careers page itself only says "BambooHR", whoever's it is. null when it doesn't say.
+export async function bambooCompany(board: string, get: Get): Promise<string | null> {
+  const name = s(obj(obj(await get(`https://${board}.bamboohr.com/careers/company-info`)).result).name);
+  return name && !/^bamboohr$/i.test(name) ? name : null;
+}
+
 async function bamboohr(board: string, { get, wanted, need, maxNew, name = true }: ReadOpts): Promise<Read> {
   const base = `https://${board}.bamboohr.com/careers`;
   const list = arr(obj(await get(`${base}/list`)).result);
@@ -200,7 +206,7 @@ async function bamboohr(board: string, { get, wanted, need, maxNew, name = true 
   }, { need, maxNew });
   let company: string | null = null;
   if (name && read.jobs.length) {
-    try { company = pageTitle(String(await get(base, { text: true })))?.replace(/^(careers?|jobs?)\s*[|–—-]\s*/i, "").replace(/\s*[|–—-]\s*(careers?|jobs?)$/i, "") ?? null; } catch { /* name from the board */ }
+    try { company = await bambooCompany(board, get); } catch { /* name from the board */ }
   }
   return { ...read, complete: true, company: company ?? titleCase(board) };
 }

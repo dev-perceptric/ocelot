@@ -57,7 +57,7 @@ async function ask(provider: string, url: string, init: RequestInit, fetchImpl: 
 const AGENT = "Ocelot job sync (joinocelot.com)";
 
 // Boards read through several calls. Tests send every address to the local stand-in (/web/<host>/<path>).
-function getter(provider: Provider, fetchImpl: typeof fetch): Get {
+export function getter(provider: Provider, fetchImpl: typeof fetch): Get {
   return async (url, init) => {
     const u = new URL(url);
     const res = await ask(provider, TEST_BASE ? `${TEST_BASE.replace(/\/$/, "")}/web/${u.host}${u.pathname}${u.search}` : url, {

@@ -143,9 +143,17 @@ export function RefundUnused({ id, name, back, unused, credits }: { id: string; 
   );
 }
 
-export function DataAccountActions({ id, name, suspended }: { id: string; name: string; suspended: boolean }) {
+// owner: only Ocelot's owner sees the unlimited switch, and the database checks it again.
+export function DataAccountActions({ id, name, suspended, unlimited, owner }: { id: string; name: string; suspended: boolean; unlimited: boolean; owner: boolean }) {
   return (
     <div className="flex flex-wrap justify-end gap-2">
+      {!owner ? null : unlimited ? (
+        <Act label="Use credits" okText="It uses credits again" run={async () =>
+          (await askConfirm({ title: `Stop unlimited use for ${name}?`, body: "It goes back to using credits and the usual limits right away, so whatever depends on it may stop working.", confirm: "Stop unlimited", danger: true })) ? A.setDataUnlimited(id, false) : null} />
+      ) : (
+        <Act label="Unlimited" okText="No more credits or daily limit" run={async () =>
+          (await askConfirm({ title: `Give ${name} unlimited use?`, body: "It gets every job and company for free, with no daily limit. This is meant for Ocelot's own products.", confirm: "Make unlimited" })) ? A.setDataUnlimited(id, true) : null} />
+      )}
       <Act label="Give credits" okText="Credits added" run={async () => {
         const n = await askText({ title: `Give credits to ${name}`, label: "How many? They last 12 months.", initial: "1000", confirm: "Give credits" });
         return n ? A.giveDataCredits(id, n) : null;

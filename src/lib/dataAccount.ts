@@ -5,7 +5,7 @@ import { currentUser } from "@/lib/supabase/server";
 export async function myDataAccount() {
   const { supabase, user } = await currentUser();
   if (!user) return null;
-  const { data: account, error } = await supabase.from("data_accounts").select("id, name, suspended_at").eq("owner_id", user.id).maybeSingle();
+  const { data: account, error } = await supabase.from("data_accounts").select("id, name, suspended_at, unlimited").eq("owner_id", user.id).maybeSingle();
   if (error) throw error;
   return { supabase, user, account };
 }

@@ -21,6 +21,9 @@ We may also make error messages clearer, so it helps to check `code` and leave t
 
 | Date | Change |
 |---|---|
+| 23 December 2026 | [Find companies by website](/docs/api/companies-by-website), up to 100 at a time |
+| 23 December 2026 | A company search sends `matching_job`, the newest job that fits your job filters |
+| 23 December 2026 | The `job` behind each tool, topic and signal has `posted_at`, the day the employer posted it |
 | 23 December 2026 | `[name removed]` can show up in a job's `title` and `description`, and in a `quote`, when a person asked us to take their name out. No field has changed |
 | 23 December 2026 | The [API terms](/terms/api), which you agree to when you make an account or buy credits |
 | 22 December 2026 | These docs, the [OpenAPI file](/docs/api/openapi), and a `docs` link in every error |

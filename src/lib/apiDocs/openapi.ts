@@ -35,7 +35,7 @@ export function openapi(): Json {
       ...(c.path.includes("{id}") ? { parameters: [{ name: "id", in: "path", required: true, schema: TYPES.id, description: c.path.startsWith("/jobs") ? "The job's id." : "The company's id." }] } : {}),
       ...(c.asks ? { parameters: [{ name: c.asks.name, in: "query", required: true, description: c.asks.what, schema: { type: "string", minLength: 2, maxLength: 100 }, example: c.asks.example }] } : {}),
       ...(c.takes ? { requestBody: { required: true, content: { "application/json": {
-        schema: { type: "object", additionalProperties: false, ...(c.id === "checkJobs" ? { required: ["ids"] } : {}), properties: Object.fromEntries(c.takes.map((f) => [f.name, filter(f)])) }, example: c.send,
+        schema: { type: "object", additionalProperties: false, ...(c.id === "checkJobs" ? { required: ["ids"] } : c.id === "matchCompanies" ? { required: ["websites"] } : {}), properties: Object.fromEntries(c.takes.map((f) => [f.name, filter(f)])) }, example: c.send,
       } } } } : {}),
       responses: {
         200: { description: "It worked.", headers: usual, content: { "application/json": { schema: objectOf(c.gives), example: c.answer } } },

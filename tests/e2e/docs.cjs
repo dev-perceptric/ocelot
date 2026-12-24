@@ -162,7 +162,7 @@ const runCode = (key, lang, code, name) => {
   }
   for (const x of await both("look-up-companies")) {
     const a = await x.go();
-    ok(a.ok && a.out.includes(`${name}: Salesforce, HubSpot`) && /Another Company: no match\. Ocelot found \d+/.test(a.out), `${x.label}: it finds the company by its website`, a.err || a.out);
+    ok(a.ok && a.out.includes(`${name}: Salesforce, HubSpot`) && a.out.includes("another.example: no match"), `${x.label}: it finds the company by its website`, a.err || a.out);
   }
 
   // ---------- The pages ----------

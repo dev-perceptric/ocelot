@@ -13,6 +13,9 @@ type Item = { id: number; title: string; place: string; broken?: boolean; posted
 let items: Item[] = [];
 let opened: string[] = [];
 let limited = false;
+// Whose BambooHR board it is, by its address.
+const bamboos: Record<string, string> = { pines: "Pines Inc", oaks: "Oaks", oaksuk: "Oaks", itself: "BambooHR" };
+const PNG = Buffer.concat([Buffer.from("89504e470d0a1a0a0000000d49484452000000800000008008060000", "hex"), Buffer.alloc(2000)]);
 const job = (id: number, over: Partial<Item> = {}): Item => ({ id, title: `Account Executive ${id}`, place: "Austin, TX", ...over });
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => job(from + i));
 
@@ -51,6 +54,7 @@ function oracle(res: ServerResponse, url: URL) {
 let board: Server, rest: Server;
 let sync: typeof import("../../src/lib/ats/sync.ts");
 let discover: typeof import("../../src/lib/ats/discover.ts");
+let logo: typeof import("../../src/lib/ats/logo.ts");
 before(async () => {
   board = createServer((req, res) => {
     const url = new URL(req.url!, "http://x");
@@ -58,6 +62,10 @@ before(async () => {
     if (url.pathname.startsWith("/web/acme.wd1.")) return void workday(req, res, url.pathname);
     if (url.pathname.startsWith("/web/acme.fa.us2.")) return oracle(res, url);
     if (url.pathname.startsWith("/smartrecruiters/")) return smart(res, url);
+    const bamboo = /^\/web\/(\w+)\.bamboohr\.com\/careers\/company-info$/.exec(url.pathname)?.[1];
+    if (bamboo && bamboos[bamboo]) return reply(res, { result: { name: bamboos[bamboo] } });
+    if (url.pathname === "/web/pinewoodtools.com/") { res.writeHead(200, { "Content-Type": "text/html" }); return void res.end('<title>Pinewood Tools</title><a href="https://boards.greenhouse.io/pinewood">Jobs</a>'); }
+    if (url.pathname === "/web/pinewoodtools.com/apple-touch-icon.png") { res.writeHead(200, { "Content-Type": "image/png" }); return void res.end(PNG); }
     if (url.pathname.startsWith("/greenhouse/")) return reply(res, { jobs: items.map((i) => ({ id: i.id, title: i.title, absolute_url: `https://boards.greenhouse.io/acme/jobs/${i.id}`, location: { name: i.place }, content: `Job ${i.id}`, first_published: i.posted, company_name: "Acme" })) });
     reply(res, {}, 404);
   }).listen(0);
@@ -74,6 +82,7 @@ before(async () => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
   sync = await import("../../src/lib/ats/sync.ts");
   discover = await import("../../src/lib/ats/discover.ts");
+  logo = await import("../../src/lib/ats/logo.ts");
 });
 after(() => { board.close(); rest.close(); });
 
@@ -326,4 +335,26 @@ test("an Oracle board comes in whole, with dates, and a job that leaves it close
   src = again();
   const r = await run();
   assert.deepEqual([r.closed, r.added], [1, 0]);
+});
+
+test("boards filed under BambooHR's own name go to their companies, with their jobs", async () => {
+  sql("delete from job_sources; delete from jobs; delete from orgs where slug in ('acme', 'bamboo')");
+  sql("insert into orgs (name, slug) values ('BambooHR', 'bamboo')");
+  for (const b of ["pines", "oaks", "oaksuk", "itself", "gone"]) {
+    const id = sql(`insert into job_sources (org_id, provider, board) select id, 'bamboohr', '${b}' from orgs where slug = 'bamboo' returning id`);
+    sql(`insert into jobs (org_id, slug, title, description, status, source, source_id, external_id, apply_method, apply_url, published_at, eligible_countries) select id, 'bb-${b}', 'Ranger', 'x', 'published', 'ats', '${id}', '1', 'external', 'https://x.test', now(), '{US}' from orgs where slug = 'bamboo'`);
+  }
+  assert.equal(await discover.nameBoards(), 3);
+  assert.equal(sql("select string_agg(o.name || ':' || s.board, ' ' order by s.board) from job_sources s join orgs o on o.id = s.org_id"), "BambooHR:gone BambooHR:itself Oaks:oaks Oaks:oaksuk Pines Inc:pines");
+  assert.equal(count("source_id is not null and org_id <> (select org_id from job_sources s where s.id = source_id)"), 0, "every job is with its board");
+  assert.equal(Number(sql("select count(*) from orgs where name = 'Oaks'")), 1, "two boards of one company share it");
+  assert.equal(await discover.nameBoards(), 0);
+});
+
+test("a company with a logo and no website gets its website, and keeps its logo", async () => {
+  sql("delete from job_sources; delete from jobs; delete from orgs where slug = 'pinewood'");
+  sql("insert into orgs (name, slug, logo_url) values ('Pinewood Tools', 'pinewood', 'https://x.test/own.png')");
+  sql("insert into job_sources (org_id, provider, board) select id, 'greenhouse', 'pinewood' from orgs where slug = 'pinewood'");
+  assert.equal(await logo.runLogos(), 0);
+  assert.equal(sql("select website || ' ' || logo_url from orgs where slug = 'pinewood'"), "https://pinewoodtools.com https://x.test/own.png");
 });

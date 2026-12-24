@@ -110,7 +110,7 @@ const ask = async (key, method, path, body, headers = {}) => {
   ok(r.status === 402 && /2 new companies at 3 credits each, and you have 5 credits\. Ask for 1 or fewer/.test(r.body.error.message), "5 credits are enough for one, and the message says so");
   r = await a("POST", "companies/search", { tools: ["salesforce"], words: "keeper", limit: 1 });
   const okapi = r.body.companies[0];
-  ok(r.status === 200 && r.body.credits.used === 3 && r.body.credits.left === 2 && r.body.next && okapi.id === org2 && okapi.matching_jobs === 1, "one company, 3 credits, newest first");
+  ok(r.status === 200 && r.body.credits.used === 3 && r.body.credits.left === 2 && r.body.next && okapi.id === org2 && okapi.matching_jobs === 1 && okapi.matching_job.title && "posted_at" in okapi.matching_job, "one company, 3 credits, newest first");
   ok(okapi.tools.map((t) => t.id).sort().join() === "hubspot,salesforce" && okapi.tools.find((t) => t.id === "salesforce").quote === "Salesforce and HubSpot, every day." && okapi.tools.find((t) => t.id === "hubspot").quote === null
     && okapi.signals[0].id === "new_leader" && okapi.tools[0].job.url === "https://okapi.test/" && okapi.countries[0].id === "US", "with all its tools and signals, a job as proof, and the sentence for the one asked about");
   r = await a("GET", `companies/${org2}`);
@@ -145,6 +145,29 @@ const ask = async (key, method, path, body, headers = {}) => {
   r = await a("POST", "jobs/count", { words: `x' or 1=1; -- %_ "` });
   ok(r.status === 200, "odd characters are only text");
 
+
+  // By website: the ones Ocelot has, and the rest named back.
+  r = await a("POST", "companies/by-website", { websites: ["https://www.zebra.test/about", "nobody.test"] });
+  ok(r.status === 200 && r.body.companies.length === 1 && r.body.companies[0].id === org && r.body.companies[0].matched_website === "zebra.test" && r.body.unknown.join() === "nobody.test", "companies by website");
+  ok(r.body.companies[0].tools.every((t) => t.quote === null && /^\d{4}-\d\d-\d\d$/.test(t.job.posted_at)), "without sentences, and with the day each job was posted");
+  r = await a("POST", "companies/by-website", { websites: ["zebra"] });
+  ok(r.status === 400 && r.body.error.code === "bad_request", "a website that isn't one");
+
+  // An unlimited account: no credits, no daily limit, and faster.
+  const omni = account("omni");
+  sql(`update data_accounts set unlimited = true where id = '${omni.acc}'; insert into data_usage (account_id, day, calls) values ('${omni.acc}', (now() at time zone 'utc')::date, 9000)`);
+  const all = Number(sql(`select count(*) from jobs where org_id = '${org}' and source = 'ats' and status = 'published'`));
+  let sent = 0, spent = 0; next = null;
+  do {
+    r = await ask(omni.key, "POST", "jobs/search", { company: org, limit: 100, ...(next ? { next } : {}) });
+    sent += r.body.jobs?.length ?? 0; spent += r.body.credits?.used ?? 0; next = r.body.next;
+  } while (next);
+  ok(sent === all && all > 250 && spent === 0, `unlimited: ${sent} of ${all} jobs, more than the free credits, for nothing`);
+  ok(r.h.get("x-ratelimit-limit") === "50" && !r.h.has("x-daily-limit"), "unlimited: 50 calls a second, after 9,000 calls today");
+  await sleep(1000);
+  const quick = await Promise.all(Array.from({ length: 20 }, () => ask(omni.key, "GET", "lists")));
+  ok(quick.every((x) => x.status === 200), "unlimited: 20 calls at once are all answered");
+  sql(`delete from auth.users where id = '${omni.user}'`);
 
   // Limits.
   await sleep(1000);

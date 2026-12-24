@@ -61,6 +61,10 @@ export const JOB_FIELDS: Field[] = [
 const COUNTED = (name: string, what: string): Field => ({ name, kind: "object", list: true, what, of: [
   { name: "id", kind: "text", what: "The id." }, { name: "open_jobs", kind: "whole number", what: "How many of the company's open jobs it covers." },
 ] });
+const PROOF_FIELDS: Field[] = [
+  { name: "id", kind: "id", what: "The job's id." }, { name: "title", kind: "text", what: "The job title." }, { name: "url", kind: "link", empty: true, what: "The original post." },
+  { name: "posted_at", kind: "date", empty: true, what: "The day the employer posted it, when their job board says so." },
+];
 const TERM = (name: string, what: string, group: boolean): Field => ({ name, kind: "object", list: true, what, of: [
   { name: "id", kind: "text", what: "The id you use in filters." },
   { name: "name", kind: "text", what: "The name to show people." },
@@ -69,10 +73,8 @@ const TERM = (name: string, what: string, group: boolean): Field => ({ name, kin
   { name: "areas", kind: "text", list: true, what: "The kinds of work those jobs are in, which tells you the team." },
   { name: "first_seen_at", kind: "time", empty: true, what: "When Ocelot first saw a job that says it." },
   { name: "last_seen_at", kind: "time", empty: true, what: "The last time an open job said it. We check about once a day." },
-  { name: "job", kind: "object", empty: true, what: "The newest job that says it, so you can check for yourself.", of: [
-    { name: "id", kind: "id", what: "The job's id." }, { name: "title", kind: "text", what: "The job title." }, { name: "url", kind: "link", empty: true, what: "The original post." },
-  ] },
-  { name: "quote", kind: "text", empty: true, what: "The sentence it was in. A company search shows it for the first 5 things you asked for, and GET /v1/companies/{id} shows it for all of them. It's null when there's no clear sentence to show." },
+  { name: "job", kind: "object", empty: true, what: "The newest job that says it, so you can check for yourself.", of: PROOF_FIELDS },
+  { name: "quote", kind: "text", empty: true, what: "The sentence it was in. A company search shows it for the first 5 things you asked for, and GET /v1/companies/{id} shows it for all of them. Finding companies by website leaves it out. It's null when there's no clear sentence to show." },
 ] });
 export const COMPANY_FIELDS: Field[] = [
   { name: "id", kind: "id", what: "The company's id. It never changes." },
@@ -126,6 +128,8 @@ export const PAGE_FILTERS: Filter[] = [
 ];
 export const IDS_FILTER: Filter = { name: "ids", kind: "id", list: true, example: ["5f0c2a9e-8b1d-4c7a-9e3f-2d6b7a1c4e50"], what: `The jobs to check, up to ${MAX_IDS.toLocaleString("en-US")}. You can only check jobs you've had from us.` };
 
+export const SITES_FILTER: Filter = { name: "websites", kind: "text", list: true, example: ["example.com"], what: `The websites to look for, up to ${MAX_PAGE}. A whole address works too, and we only use the part like example.com.` };
+
 // ---------- Errors ----------
 // again: the same call can work later without a change.
 export type Problem = { code: string; status: number; when: string; fix: string; again: boolean };
@@ -175,7 +179,7 @@ export const EXAMPLE_JOB = {
   description: "You'll keep our Salesforce tidy and help the sales team get more out of it.\n\nWhat you'll do\n• Build reports in Salesforce and Tableau\n• Help us get ready for our first SOC 2 audit\n\nQuestions? Write to [email removed].",
   url: "https://careers.example.com/jobs/1042", apply_url: "https://careers.example.com/jobs/1042/apply",
 };
-const PROOF = { id: JOB_ID, title: JOB_ROW.title, url: JOB_ROW.source_url };
+const PROOF = { id: JOB_ID, title: JOB_ROW.title, url: JOB_ROW.source_url, posted_at: JOB_ROW.posted_at };
 export const COMPANY_FACTS: Facts = {
   id: ORG_ID, name: "Example Co.", slug: "example-co", website: "https://example.com", industry: "software", open_jobs: 42,
   areas: [{ id: "engineering", open_jobs: 30 }, { id: "sales", open_jobs: 12 }], levels: [{ id: "mid", open_jobs: 25 }, { id: "senior", open_jobs: 17 }], countries: [{ id: "CA", open_jobs: 36 }, { id: "US", open_jobs: 6 }],
@@ -241,14 +245,24 @@ export const CALLS: Call[] = [
     id: "searchCompanies", page: "search-companies", method: "POST", path: "/companies/search", name: "Search companies", cost: PER_COMPANY,
     what: `Finds companies by the tools they name, what they're working on and who they're hiring, up to ${MAX_PAGE} at a time.`,
     takes: [...COMPANY_FILTERS, ...JOB_FILTERS.filter((f) => f.name !== "company"), ...PAGE_FILTERS], send: { tools: ["salesforce"], countries: ["CA"], areas: ["sales"], limit: 5 },
-    gives: [{ name: "companies", kind: "object", list: true, what: "The companies. The one with the newest job that fits comes first.", of: [...COMPANY_FIELDS, { name: "matching_jobs", kind: "whole number", what: "How many of its open jobs fit your job filters." }] }, NEXT, CREDITS],
-    answer: { companies: [{ ...EXAMPLE_COMPANY, matching_jobs: 7 }], next: NEXT_TEXT, credits: { used: 15, left: 230 } }, errors: ["bad_request", "not_enough_credits", ...HEAVY],
+    gives: [{ name: "companies", kind: "object", list: true, what: "The companies. The one with the newest job that fits comes first.", of: [...COMPANY_FIELDS, { name: "matching_jobs", kind: "whole number", what: "How many of its open jobs fit your job filters." }, { name: "matching_job", kind: "object", empty: true, what: "The newest of those jobs.", of: PROOF_FIELDS }] }, NEXT, CREDITS],
+    answer: { companies: [{ ...EXAMPLE_COMPANY, matching_jobs: 7, matching_job: PROOF }], next: NEXT_TEXT, credits: { used: 15, left: 230 } }, errors: ["bad_request", "not_enough_credits", ...HEAVY],
   },
   {
     id: "countCompanies", page: "count-companies", method: "POST", path: "/companies/count", name: "Count companies", cost: "Free",
     what: "Tells you how many companies fit your filters.",
     takes: [...COMPANY_FILTERS, ...JOB_FILTERS.filter((f) => f.name !== "company")], send: { tools: ["salesforce"], countries: ["CA"], areas: ["sales"] },
     gives: [{ name: "count", kind: "whole number", what: "How many companies fit." }], answer: { count: 96 }, errors: ["bad_request", ...HEAVY],
+  },
+  {
+    id: "matchCompanies", page: "companies-by-website", method: "POST", path: "/companies/by-website", name: "Find companies by website", cost: PER_COMPANY,
+    what: `Finds companies by their website, up to ${MAX_PAGE} at a time. You only pay for the ones we have.`,
+    takes: [SITES_FILTER], send: { websites: ["example.com", "another.example"] },
+    gives: [
+      { name: "companies", kind: "object", list: true, what: "The companies we found, one for each website.", of: [...COMPANY_FIELDS, { name: "matched_website", kind: "text", what: "The website from your list that it belongs to, written like example.com." }] },
+      { name: "unknown", kind: "text", list: true, what: "Websites from your list that we couldn't match to a company with open jobs." }, CREDITS,
+    ],
+    answer: { companies: [{ ...EXAMPLE_COMPANY, tools: [{ ...EXAMPLE_COMPANY.tools[0], quote: null }], matched_website: "example.com" }], unknown: ["another.example"], credits: { used: 3, left: 227 } }, errors: ["bad_request", "too_big", "not_enough_credits", ...HEAVY],
   },
   {
     id: "getCompany", page: "get-company", method: "GET", path: "/companies/{id}", name: "Get one company", cost: PER_COMPANY,
