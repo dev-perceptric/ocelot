@@ -40,13 +40,18 @@ The server's database runs with 512 MB. The repo and every test use 2 GB. On 23 
 
 ### 1. Let the waiting boards in
 - **The line.** `due_candidates` sorted by a name that starts with the system's two letters, so Workday (`wd-`) and Workable (`wk-`) waited behind every other system, and 10,530 boards had never been checked. The systems now take turns (migration 075).
-- **The first look.** `runDiscovery` had 8 minutes an hour, and each new board loaded up to 1,000 jobs before the next one got a turn, so the last run added 6. A board is now added after a look at 12 jobs, the normal sync loads the rest, and finding runs beside the sync for the whole 41 minutes.
+- **The first look.** `runDiscovery` had 8 minutes an hour, and each new board loaded up to 1,000 jobs before the next one got a turn, so the last run added 6. A board is now added after a look at 12 jobs, the normal sync loads the rest, and finding runs beside the sync the whole time.
 - **Workday counted as one system** in `runSources`, 4 boards at a time, though each of its data centers has its own pace. Each data center now has its own turn (`src/lib/ats/lanes.ts`).
 - **iCIMS.** Find the cause from `last_error` and fix it.
 - **Restarts.** A deploy ends a run halfway, and the next one starts with the boards that have waited longest, so nothing is lost.
 - Done when no board has waited more than 48 hours and Workday has more than 4,000 boards in.
 
-Workday's jobs need one page each. The busiest data center (`wd1`) holds about 39% of the boards. At 4 pages a second and 41 minutes an hour, its share takes about a day, so expect days if Workday never asks Ocelot to slow down, and longer if it does.
+Workday's jobs need one page each. The busiest data center (`wd1`) holds about 39% of the boards. At 4 pages a second, its share takes most of a day, so expect days if Workday never asks Ocelot to slow down, and longer if it does.
+
+### Nonstop (25 December 2026)
+Boards were read for 41 minutes an hour. The rest went to words, names and logos, and to waiting for the next hour. A run could also last past the hour, because a board already being read is finished first, and then the next hourly call skipped the boards.
+
+Now one round follows another, as `docs/job-boards.md` describes. That's up to about 55 minutes of reading an hour, a third more, and no skipped hours. The pace per system (`src/lib/ats/pace.ts`) is the same, so no job board gets faster requests, only fewer breaks. The database has fewer breaks too: look at its processor and memory the first day (Admin → Overview). It adds $0 a month at Beta and at Growth, because it uses the same server.
 
 ### 2. Oracle
 A reader for Oracle's public careers API: the whole list with places and dates, then one page per new job. It is the biggest single gain. Boards with more than one careers site need each site read.

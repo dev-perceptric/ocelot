@@ -112,8 +112,8 @@ export async function nameBoards(fetchImpl: typeof fetch = fetch, budgetMs = 5 *
   return moved;
 }
 
-// One hourly run: names and boards never looked at first, eight at a time and the systems taking turns (lanes.ts). It
-// runs beside the sync for the same 41 minutes, and both keep to one pace per system (pace.ts).
+// One round: names and boards never looked at first, eight at a time and the systems taking turns (lanes.ts). It
+// runs beside the sync for the same 55 minutes, and both keep to one pace per system (pace.ts).
 export async function runDiscovery(room: Room, fetchImpl: typeof fetch = fetch, budgetMs = BOARD_MINUTES * 60_000): Promise<number> {
   const db = createAdmin();
   let added = 0;

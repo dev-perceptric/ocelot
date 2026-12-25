@@ -12,8 +12,8 @@ Each folder here is one Docker Compose project in `/docker` on the server:
 | `sb-public-ocelot/` | `db.joinocelot.com` through Traefik to the gateway | 64 MB |
 | `ocelot-migrate/` | Applies new `supabase/migrations/NNN_*.sql` from `main` every 2 minutes, recorded in `ops.schema_migrations` | 128 MB |
 | `ocelot-web/` | `joinocelot.com` (and `www`), image `ghcr.io/dev-perceptric/ocelot-web`. Only serves visitors (`CRON_DISABLED=1`), with twice the default CPU weight | 768 MB |
-| `ocelot-jobs/` | The same image with no public address: runs the hourly alerts and job board sync, discovery and logos, so that work never slows the site. At most one CPU core | 1 GB |
-| `ocelot-worker/` | The background worker, image `ghcr.io/dev-perceptric/ocelot-worker`. Calls `ocelot-jobs` hourly over the `ocelot-jobs` network | 256 MB |
+| `ocelot-jobs/` | The same image with no public address: runs the hourly alerts, and job board sync, discovery and logos all the time, so that work never slows the site. At most two CPU cores | 1 GB |
+| `ocelot-worker/` | The background worker, image `ghcr.io/dev-perceptric/ocelot-worker`. Calls `ocelot-jobs` every minute over the `ocelot-jobs` network | 256 MB |
 | `ocelot-backup/` | Nightly `pg_dump` at 03:15 UTC into `/opt/backups/ocelot`, 14 days; copies to Backblaze B2 when set | 128 MB |
 | `ocelot-move/` | The one-time data move from Supabase Cloud | runs once |
 | `uptime/gatus-endpoint.yaml` | The health checks for the `uptime` project's Gatus | |
@@ -211,7 +211,7 @@ with pay and 125 promoted. Postgres 16 on one CPU core in a 2 GB memory limit, w
 | Hourly role and place page counts | 6.0 s | 4.2 s |
 | Adding 2,000 jobs in one call | 3.4 s | 1.3 s |
 
-The page counts are the slowest hourly step left. They run once an hour from `ocelot-jobs`, away from visitors.
+The page counts are the slowest hourly step left. They run about once an hour from `ocelot-jobs`, away from visitors.
 Visitors' calls stop after 3 seconds. The slowest search left is a word found in almost every job, at under a second on
 one core. The test data puts "engineer" in 96% of jobs, likely far more than any word in real job text.
 

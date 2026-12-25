@@ -1,6 +1,7 @@
 // The Ocelot worker. Every minute: close jobs past their end date, then run due tasks from jobs_queue.
 // Every hour: ask the app to queue alerts, reminders and digests (POST /api/cron with a key made from the service role secret).
-// On the VPS that call goes to ocelot-jobs (CRON_URL), a copy of the app with no public address, so the board work never
+// Every minute in between: ask it to go on with the job boards (PUT /api/cron), which starts a round if none is running.
+// On the VPS both calls go to ocelot-jobs (CRON_URL), a copy of the app with no public address, so the board work never
 // slows the site visitors use (deploy/ocelot-jobs).
 // Talks to Supabase over its REST API with the service role key, so it needs no packages.
 // Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY (for email), EMAIL_FROM.
@@ -67,20 +68,22 @@ export function makeWorker({ url, key, resendKey, from = "Ocelot <hello@joinocel
   };
 
   async function cron() {
-    if (now() - lastCron < cronEveryMs) return;
-    lastCron = now();
+    const hourly = now() - lastCron >= cronEveryMs;
+    if (hourly) lastCron = now();
+    const name = hourly ? "hourly" : "boards";
     try {
       // A one-time pass in the database proves this is the worker, whatever server key each app holds.
       const pass = randomBytes(24).toString("hex");
       const made = await rest("cron_passes", { method: "POST", body: JSON.stringify({ token: pass }), headers: { Prefer: "return=minimal" } });
       const auth = made.ok ? pass : cronKey;
       if (!made.ok) log.error(`cron pass not saved: ${made.status}`);
-      const res = await fetchImpl(`${cronUrl.replace(/\/$/, "")}/api/cron`, { method: "POST", headers: { Authorization: `Bearer ${auth}` } });
+      const res = await fetchImpl(`${cronUrl.replace(/\/$/, "")}/api/cron`, { method: hourly ? "POST" : "PUT", headers: { Authorization: `Bearer ${auth}` } });
       const body = await res.text();
-      if (res.ok) log.log(`hourly: ${body}`);
-      else log.error(`hourly run failed: ${res.status} ${body.slice(0, 200)}`);
+      if (!res.ok) log.error(`${name} call failed: ${res.status} ${body.slice(0, 200)}`);
+      // Most minutes a round is already going, and that isn't worth a line in the logs.
+      else if (hourly || body.includes("started")) log.log(`${name}: ${body}`);
     } catch (err) {
-      log.error("hourly run failed:", err.message);
+      log.error(`${name} call failed:`, err.message);
     }
   }
 

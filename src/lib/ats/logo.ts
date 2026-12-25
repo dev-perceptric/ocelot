@@ -258,7 +258,7 @@ export async function saveLogo(org: { org_id: string; name: string; provider: st
   return !!data?.length;
 }
 
-// One hourly run: every company due (up to 1,000), twelve at a time, for at most 8 minutes.
+// One round (rounds.ts), beside the sync: every company due (up to 1,000), twelve at a time, for at most 8 minutes.
 export async function runLogos(fetchImpl: typeof fetch = fetch, budgetMs = 480_000): Promise<number> {
   const { data: due, error } = await createAdmin().rpc("due_logos_and_sites", { p_limit: 1000 });
   if (error) throw error;

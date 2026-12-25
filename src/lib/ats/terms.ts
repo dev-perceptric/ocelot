@@ -3,7 +3,8 @@ import { createAdmin } from "@/lib/supabase/server";
 import { dueTerms, TERMS } from "@/lib/terms";
 
 // Looks for the tools, topics and signals of src/lib/terms.ts in every live job, each about once a day, and saves what
-// it finds per company (071_company_data.sql). Part of the hourly run, a few minutes at a time.
+// it finds per company (071_company_data.sql). Part of each round of board work (rounds.ts), a few
+// minutes at a time.
 const BUDGET = 4 * 60_000;
 export async function runTerms(): Promise<number> {
   const db = createAdmin();

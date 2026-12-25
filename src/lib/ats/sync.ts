@@ -6,6 +6,7 @@ import { guessRole, importedSlug, toJob } from "./normalize";
 import { runLanes } from "./lanes";
 import { paceKey, pacer, RateLimited } from "./pace";
 import { goneFrom, recheckNow, savedRef, type Live } from "./plan";
+import type { Room } from "./rounds";
 import { openJobs, READERS, type Get, type Read, type ReadOpts } from "./readers";
 
 // Keeps one company's Ocelot jobs in step with its job board. New jobs go live, changed ones update, and jobs
@@ -17,7 +18,7 @@ import { openJobs, READERS, type Get, type Read, type ReadOpts } from "./readers
 type Source = { id: string; org_id: string; provider: string; board: string; countries: string[]; niche_only: boolean; sync_hours: number; last_synced_at: string | null; feed_hash: string | null; refused: string[]; last_imported: number | null };
 export type SyncResult = { seen: number; imported: number; added: number; updated: number; closed: number };
 // How many more jobs fit under the cap (app_settings.max_imported_jobs), shared by every board in a run.
-export type Room = { left: number };
+export type { Room } from "./rounds";
 
 const TEST_BASE = process.env.ATS_TEST_URL;
 const LIVE_DAYS = 30;
@@ -291,9 +292,10 @@ export async function roomLeft(): Promise<Room> {
   return { left: Math.max(0, settings.max_imported_jobs - (count ?? 0)) };
 }
 
-// One hourly run: every board due a sync, 24 at a time, the systems taking turns (lanes.ts), for up to 41 minutes. A
-// system that asked us to slow down is left alone, and its boards stay first in line.
-export const BOARD_MINUTES = 41;
+// One round: every board due a sync, 24 at a time, the systems taking turns (lanes.ts), for up to 55 minutes. A system
+// that asked us to slow down is left alone, and its boards stay first in line. The next round follows within about a
+// minute (rounds.ts). Rounds end so the space under the cap is counted again and big boards get their next turn.
+export const BOARD_MINUTES = 55;
 export async function runSources(room: Room, budgetMs = BOARD_MINUTES * 60_000): Promise<number> {
   const db = createAdmin();
   let ok = 0;

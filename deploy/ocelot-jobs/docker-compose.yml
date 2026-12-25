@@ -1,5 +1,5 @@
-# /docker/ocelot-jobs on the OVH server. A second copy of the Ocelot app that only does the hourly run: alerts,
-# reminders and digests, then job board sync, discovery and logos (src/app/api/cron/route.ts). It has no public
+# /docker/ocelot-jobs on the OVH server. A second copy of the Ocelot app that does the background work: alerts,
+# reminders and digests every hour, and job board sync, discovery and logos all the time (src/app/api/cron/route.ts). It has no public
 # address (Traefik ignores it), so that work never slows joinocelot.com, and it may use at most two CPU cores (of 6) so it
 # never starves the other apps. ocelot-worker calls it at http://ocelot-jobs:3000 on the ocelot-jobs network.
 # Its .env is the same as ocelot-web's. autodeploy keeps it on :latest.

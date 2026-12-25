@@ -119,7 +119,7 @@ Monthly totals. Anything not confirmed on the vendor's own page is marked "check
 |---|---:|---:|
 | Self-hosted Supabase on the server (`/docker/sb-ocelot`) | $0 | $0 |
 | Nightly backups (`ocelot-backup`, on the server; Backblaze B2 copy optional) | $0, B2 under $1 (check) | $0, B2 about $1 (check) |
-| OVH SYS-1 (6 cores, 32 GB, Beauharnois, Canada): web app (768 MB), `ocelot-jobs` for the job board sync (1 GB, one core), worker (256 MB) and Supabase, already paid and shared with other projects | $0 extra (check the OVH invoice) | $0 extra (check the OVH invoice) |
+| OVH SYS-1 (6 cores, 32 GB, Beauharnois, Canada): web app (768 MB), `ocelot-jobs` for the job board sync (1 GB, two cores), worker (256 MB) and Supabase, already paid and shared with other projects | $0 extra (check the OVH invoice) | $0 extra (check the OVH invoice) |
 | Resend email (Pro $20 for 50,000 a month at Beta once alerts start, Scale $90 for 100,000 at Growth) | $20 (check) | $90 (check) |
 | Stripe fees (US account: 2.9% + 30¢ per card payment, plus 1.5% for cards from outside the US; figured with half the cards from outside the US) | about $4 on $100 of sales (check) | about $125 on $3,000 of sales (check) |
 | Sentry errors (free tier) | $0 | $26 (check) |

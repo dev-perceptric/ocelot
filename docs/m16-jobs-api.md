@@ -188,8 +188,8 @@ About part 4 (`supabase/migrations/070_data_orders.sql`):
 - `tests/e2e/packs.cjs` buys, uses and refunds packs, in full and in part, against a stand-in for Stripe. `tests/e2e/removals.cjs` takes out a job and a name.
 
 About part 5 (`supabase/migrations/071_company_data.sql`, `src/lib/terms.ts`, `src/lib/dataApi/company.ts`):
-- `src/lib/terms.ts` is the one list of what Ocelot looks for: 301 tools, 71 topics and 6 signals. Customers use the ids, so an id never changes. To add one, add a line there. The next hourly run looks for it, and it's in `/v1/lists` right away.
-- The hourly run looks for each term in every live job about once a day (`src/lib/ats/terms.ts`), and saves per company: how many open jobs name it, in which areas, since when, and the newest one as proof. It goes first in the run and stops after 4 minutes, so the job boards keep their time.
+- `src/lib/terms.ts` is the one list of what Ocelot looks for: 301 tools, 71 topics and 6 signals. Customers use the ids, so an id never changes. To add one, add a line there. The next round of board work looks for it, and it's in `/v1/lists` right away.
+- Board work (`src/lib/ats/rounds.ts`) looks for each term in every live job about once a day (`src/lib/ats/terms.ts`), and saves per company: how many open jobs name it, in which areas, since when, and the newest one as proof. It runs beside the job boards and stops after 4 minutes a round, so they keep their time.
 - When no live job names a tool any more, the row stays with the last day it was seen. Searches for the tool stop finding the company, and `without_tools` still counts it.
 - The job filters in a company search describe one open job. Newest matching job first, with the same `next` as jobs.
 - A tool doesn't count for the company that makes it: every Datadog post says Datadog.
