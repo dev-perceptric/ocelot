@@ -8,7 +8,7 @@ Each folder here is one Docker Compose project in `/docker` on the server:
 
 | Folder | What it is | Memory limit |
 |---|---|---|
-| `sb-ocelot/` | Ocelot's Supabase: Postgres 17, GoTrue, PostgREST, Storage, Envoy gateway (shared files in `/opt/sb/files`) | 1 GB + 128 + 128 + 256 + 128 MB |
+| `sb-ocelot/` | Ocelot's Supabase: Postgres 17, GoTrue, PostgREST, Storage, Envoy gateway (shared files in `/opt/sb/files`) | 2 GB + 128 + 256 + 256 + 128 MB |
 | `sb-public-ocelot/` | `db.joinocelot.com` through Traefik to the gateway | 64 MB |
 | `ocelot-migrate/` | Applies new `supabase/migrations/NNN_*.sql` from `main` every 2 minutes, recorded in `ops.schema_migrations` | 128 MB |
 | `ocelot-web/` | `joinocelot.com` (and `www`), image `ghcr.io/dev-perceptric/ocelot-web`. Only serves visitors (`CRON_DISABLED=1`), with twice the default CPU weight | 768 MB |
@@ -156,10 +156,11 @@ autodeploy only updates images, so a compose change in the repo never reaches th
 after any change to this file, and once a month:
 
 ```bash
-docker stats --no-stream sb-ocelot-db-1
+docker stats --no-stream sb-ocelot-db-1 sb-ocelot-rest-1
 ```
 
-The memory column should end in `/ 2GiB`. If it doesn't, copy the repo's file over and restart the database (Ocelot is
+The memory column should end in `/ 2GiB` for the database and `/ 256MiB` for `rest` (it had 128 MB until 25 December
+2026, when it was 93% full). If either doesn't, copy the repo's file over and restart the database (Ocelot is
 down for about 30 seconds):
 
 ```bash

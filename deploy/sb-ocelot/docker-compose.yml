@@ -116,7 +116,8 @@ services:
   rest:
     image: postgrest/postgrest:v14.18
     restart: unless-stopped
-    mem_limit: 128m
+    # Was 128m, and 93% full on 25 December 2026. When it stops, board work and the worker stop with it.
+    mem_limit: 256m
     command: ["postgrest"]
     depends_on:
       db:
