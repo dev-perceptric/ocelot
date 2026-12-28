@@ -20,6 +20,8 @@ WORKDIR /app
 COPY --from=build --chown=node /app/.next/standalone ./
 COPY --from=build --chown=node /app/.next/static ./.next/static
 COPY --from=build --chown=node /app/public ./public
+# Turns emails on (deploy/README.md, Emails). Copied out by hand, once.
+COPY --from=build /app/deploy/emails.sh ./emails.sh
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

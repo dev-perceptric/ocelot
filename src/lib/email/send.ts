@@ -4,7 +4,7 @@ import { createAdmin } from "@/lib/supabase/server";
 import type { Email } from "./layout";
 import { oneClickUrl, signingKey, unsubscribeUrl } from "./unsubscribe";
 
-// Puts an email on the queue; the worker sends it through Resend and retries if Resend is down.
+// Puts an email on the queue; the worker sends it through Claritia and retries if Claritia is down.
 // Nothing sends email inside a page request. Emails a person turned off are logged as skipped instead.
 // runAt delays the send; onlyIfStage makes the worker drop it if the application's stage changed by then.
 export async function queueEmail(o: {

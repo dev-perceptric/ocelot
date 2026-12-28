@@ -26,8 +26,8 @@ Hostinger's Docker manager couldn't place files next to a project (kept since th
 - `A` `@` → `149.56.19.140`
 - `A` `db` → `149.56.19.140`
 - `CNAME` `www` → `joinocelot.com.`
-- No `AAAA` record (the old one pointed at Fly). Keep the Resend records (`send`, `rsend`, `resend._domainkey`,
-  `_dmarc`).
+- No `AAAA` record (the old one pointed at Fly). Keep `_dmarc`, the Purelymail records and the ones Claritia asked for (`bounce` and
+  three `_domainkey` names).
 
 Check: `dig +short joinocelot.com db.joinocelot.com` prints `149.56.19.140` twice.
 
@@ -104,6 +104,26 @@ Without one the button is hidden and nothing else changes.
    Admin → Billing shows this month's spend.
 
 To turn it off, remove the key and run `docker compose up -d` again. Saved results stay for the people who ran them.
+
+## 8c. Emails
+
+Claritia, our own email service on the same server, sends every Ocelot email. The worker sends what's in `jobs_queue`
+through its API. The sign-in server sends nothing itself: it asks the app to (`/api/email/signin`), which fills the
+templates in `public/email-templates`. To set it up, run this on the server once the app is deployed. It's safe to stop
+and run again:
+
+```bash
+docker run --rm --entrypoint cat ghcr.io/dev-perceptric/ocelot-web:latest emails.sh > ocelot-emails.sh && sudo bash ocelot-emails.sh
+```
+
+It asks which Claritia account should own the workspace and which address the emails come from, lists the DNS records to
+add and waits for them. Then it saves `CLARITIA_API_KEY`, `CLARITIA_WEBHOOK_SECRET` and `SEND_EMAIL_HOOK_SECRET` in
+`ocelot-web/.env` and the key in `ocelot-worker/.env`, writes `docker-compose.override.yml` in `sb-ocelot`, and restarts
+those three containers only. Add `new-keys` at the end to replace the key and the secrets.
+
+Bounces and spam reports come to `/api/email/events` and show in the app's log with the email's id. The addresses are in
+Claritia, under Emails, Transactional, Logs. To go back to the sign-in server's own SMTP, delete the override file and
+run `docker compose up -d auth` in `/docker/sb-ocelot`.
 
 ## 9. Check it works
 

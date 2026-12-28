@@ -49,8 +49,8 @@ Each ships as its own pull request.
 | Item | Beta (50 employers, 1,000 candidates) | Growth (500 employers, 20,000 candidates) |
 |---|---:|---:|
 | Stripe fees, US account: 2.9% + 30¢ per card payment, plus 1.5% for cards from outside the US (figured with half from outside the US) | about $4 on $100 of sales (check) | about $125 on $3,000 of sales (check) |
-| Resend email. Beta: about 3,300 a month with alerts, past the free 3,000, so Pro at $20. Growth: about 63,000 a month (alerts 24,000, digest 16,000, applications 18,000, reminders 5,000), past Pro's 50,000, so Scale at $90 | $20 (check) | $90 (check) |
+| Email through Claritia on Amazon SES, $0.10 per 1,000. Beta: about 3,300 a month with alerts. Growth: about 63,000 a month (alerts 24,000, digest 16,000, applications 18,000, reminders 5,000) | under $1 (check) | about $7 (check) |
 | Worker and app: an hourly call, no new machines | $0 | $0 |
-| **Milestone 5 total** | **about $24** | **about $215** |
+| **Milestone 5 total** | **about $5** | **about $132** |
 
-Against the plan's earlier totals this adds $20 at Beta (Resend Pro) and about $105 at Growth (Stripe about $35 more than first planned, Resend $70 more for Scale). `docs/plan.md` has the new totals.
+Until December 2026 email went through Resend, at $20 and $90 a month (check). `docs/plan.md` has the current totals.
