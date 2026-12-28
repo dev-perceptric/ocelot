@@ -4,7 +4,7 @@
 // On the VPS both calls go to ocelot-jobs (CRON_URL), a copy of the app with no public address, so the board work never
 // slows the site visitors use (deploy/ocelot-jobs).
 // Talks to Supabase over its REST API with the service role key, so it needs no packages.
-// Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY (for email), EMAIL_FROM.
+// Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CLARITIA_API_KEY (for email; RESEND_API_KEY is used only without it), EMAIL_FROM.
 
 import { createHmac, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 // A task fails for good (no more retries) when trying again can't help.
 export class FinalError extends Error {}
 
-export function makeWorker({ url, key, resendKey, from = "Ocelot <hello@joinocelot.com>", siteUrl = "https://joinocelot.com", cronUrl = siteUrl, cronEveryMs = 3_600_000, fetchImpl = fetch, log = console, now = () => Date.now() }) {
+export function makeWorker({ url, key, claritiaKey, claritiaUrl = "https://app.tryclaritia.com", resendKey, from = "Ocelot <hello@joinocelot.com>", siteUrl = "https://joinocelot.com", cronUrl = siteUrl, cronEveryMs = 3_600_000, fetchImpl = fetch, log = console, now = () => Date.now() }) {
   let lastCron = 0;
   const cronKey = createHmac("sha256", key).update("ocelot-cron-v1").digest("hex");
   const rest = (path, init = {}) =>
@@ -33,9 +33,19 @@ export function makeWorker({ url, key, resendKey, from = "Ocelot <hello@joinocel
     if (!res.ok) log.error(`email_log insert failed: ${res.status}`);
   }
 
+  // Claritia is our own email service. The address emails come from is set there (deploy/emails.sh); the name is ours.
+  // The same key for every try of a task, so a retry never sends twice.
+  function post(p, taskId) {
+    const name = /^\s*"?([^"<]+?)"?\s*</.exec(from)?.[1];
+    const [service, to, apiKey, body] = claritiaKey
+      ? ["claritia", `${claritiaUrl}/api/v1/emails/send`, claritiaKey, { email: "product", ...(name ? { from_name: name } : {}), to: p.to, subject: p.subject, html: p.html, text: p.text, headers: p.headers ?? {}, idempotency_key: `ocelot:${taskId}` }]
+      : ["resend", "https://api.resend.com/emails", resendKey, { from, to: p.to, subject: p.subject, html: p.html, text: p.text, headers: p.headers ?? {} }];
+    return fetchImpl(to, { method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((res) => ({ service, res }));
+  }
+
   // One handler per task kind. Throw to retry later (backs off, stops after 5 tries); throw FinalError to stop now.
   const handlers = {
-    async email(p) {
+    async email(p, taskId) {
       // Stage emails wait a few minutes. If the company moved the applicant again meanwhile, this one is out of date.
       if (p.only_if_stage) {
         const { application_id, stage } = p.only_if_stage;
@@ -47,23 +57,21 @@ export function makeWorker({ url, key, resendKey, from = "Ocelot <hello@joinocel
           return;
         }
       }
-      if (!resendKey) throw new Error("RESEND_API_KEY is not set");
-      const res = await fetchImpl("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: p.to, subject: p.subject, html: p.html, text: p.text, headers: p.headers ?? {} }),
-      });
+      if (!claritiaKey && !resendKey) throw new Error("CLARITIA_API_KEY is not set");
+      const { service, res } = await post(p, taskId);
       const body = await res.text();
       if (!res.ok) {
-        const message = `resend ${res.status} ${body.slice(0, 300)}`;
-        // 4xx means the email itself is wrong (bad address, bad content); only rate limits are worth retrying.
-        const final = res.status >= 400 && res.status < 500 && res.status !== 429;
+        const message = `${service} ${res.status} ${body.slice(0, 300)}`;
+        // 4xx means the email itself is wrong (bad address, bad content); only rate limits, and one still being sent (409), are worth retrying.
+        const final = res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 409;
         if (final) await logEmail({ user_id: p.user_id ?? null, to_email: p.to, kind: p.kind ?? "email", status: "failed", error: message });
         throw final ? new FinalError(message) : new Error(message);
       }
-      let id = null;
-      try { id = JSON.parse(body).id ?? null; } catch {}
-      await logEmail({ user_id: p.user_id ?? null, to_email: p.to, kind: p.kind ?? "email", status: "sent", resend_id: id });
+      let sent = {};
+      try { sent = JSON.parse(body) ?? {}; } catch {}
+      // Claritia sends nothing to an address that bounced or complained before. resend_id holds whichever service's id.
+      const blocked = sent.status === "suppressed";
+      await logEmail({ user_id: p.user_id ?? null, to_email: p.to, kind: p.kind ?? "email", status: blocked ? "skipped" : "sent", ...(blocked ? { error: "address is blocked in Claritia" } : {}), resend_id: sent.id ?? null });
     },
   };
 
@@ -97,7 +105,7 @@ export function makeWorker({ url, key, resendKey, from = "Ocelot <hello@joinocel
       const handler = handlers[t.kind];
       try {
         if (!handler) throw new FinalError(`no handler for ${t.kind}`);
-        await handler(t.payload);
+        await handler(t.payload, t.id);
         await rpc("finish_queue", { p_id: t.id });
       } catch (err) {
         const final = err instanceof FinalError || t.attempts >= 5;
@@ -119,7 +127,7 @@ async function main() {
     process.exit(1);
   }
   const siteUrl = process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL;
-  const worker = makeWorker({ url, key, resendKey: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM, siteUrl, cronUrl: process.env.CRON_URL ?? siteUrl });
+  const worker = makeWorker({ url, key, claritiaKey: process.env.CLARITIA_API_KEY, claritiaUrl: process.env.CLARITIA_URL, resendKey: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM, siteUrl, cronUrl: process.env.CRON_URL ?? siteUrl });
   const tickMs = Number(process.env.TICK_MS ?? 60_000);
 
   let stopping = false;

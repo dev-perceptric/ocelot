@@ -6,7 +6,7 @@ import { makeWorker } from "../scripts/worker.mjs";
 type Call = { url: string; body: unknown };
 
 // A fake Supabase and Resend: records every call and answers Resend with the given status.
-function fake(resendStatus: number, tasks: unknown[], stage = "interviewing") {
+function fake(resendStatus: number, tasks: unknown[], stage = "interviewing", claritiaKey = "", answer: unknown = null) {
   const calls: Call[] = [];
   const fetchImpl = async (url: string, init: { body?: string }) => {
     const body = init.body ? JSON.parse(init.body) : null;
@@ -15,9 +15,10 @@ function fake(resendStatus: number, tasks: unknown[], stage = "interviewing") {
     if (url.endsWith("/rpc/expire_jobs")) return new Response("0");
     if (url.includes("/applications?")) return new Response(JSON.stringify([{ hiring_stage: stage }]));
     if (url.includes("api.resend.com")) return new Response(JSON.stringify(resendStatus === 200 ? { id: "re_1" } : { message: "nope" }), { status: resendStatus });
+    if (url.includes("tryclaritia.com")) return new Response(JSON.stringify(answer ?? { id: "tx_1", status: "queued" }), { status: resendStatus });
     return new Response("", { status: 201 });
   };
-  const worker = makeWorker({ url: "https://db.test", key: "k", resendKey: "re_key", fetchImpl, log: { log() {}, error() {} } });
+  const worker = makeWorker({ url: "https://db.test", key: "k", claritiaKey, resendKey: "re_key", fetchImpl, log: { log() {}, error() {} } });
   return { worker, calls, finish: () => calls.filter((c) => c.url.endsWith("/rpc/finish_queue")).map((c) => c.body), logs: () => calls.filter((c) => c.url.endsWith("/email_log")).map((c) => c.body) };
 }
 
@@ -31,6 +32,31 @@ test("a sent email is logged and finished", async () => {
   assert.deepEqual(f.finish(), [{ p_id: 7 }]);
   assert.equal((f.logs()[0] as { status: string; resend_id: string }).status, "sent");
   assert.equal((f.logs()[0] as { resend_id: string }).resend_id, "re_1");
+});
+
+test("with a Claritia key email goes there, once per task, and never to Resend", async () => {
+  const f = fake(202, [task], "", "ck_1");
+  await f.worker.tick();
+  assert.ok(!f.calls.some((c) => c.url.includes("api.resend.com")));
+  const call = f.calls.find((c) => c.url.includes("tryclaritia.com"))!;
+  assert.equal(call.url, "https://app.tryclaritia.com/api/v1/emails/send");
+  assert.deepEqual(call.body, { email: "product", from_name: "Ocelot", to: "a@b.c", subject: "Hi", html: "<p>Hi</p>", text: "Hi", headers: { "List-Unsubscribe": "<x>" }, idempotency_key: "ocelot:7" });
+  assert.deepEqual(f.logs(), [{ user_id: null, to_email: "a@b.c", kind: "team_invite", status: "sent", resend_id: "tx_1" }]);
+});
+
+test("Claritia: a refusal stops, a busy moment is tried again, a blocked address is logged as skipped", async () => {
+  const refused = fake(422, [task], "", "ck_1");
+  await refused.worker.tick();
+  assert.equal((refused.finish()[0] as { p_final: boolean }).p_final, true);
+  for (const status of [409, 429, 503]) {
+    const busy = fake(status, [task], "", "ck_1");
+    await busy.worker.tick();
+    assert.equal((busy.finish()[0] as { p_final: boolean }).p_final, false, String(status));
+  }
+  const blocked = fake(202, [task], "", "ck_1", { id: "tx_2", status: "suppressed" });
+  await blocked.worker.tick();
+  assert.equal((blocked.logs()[0] as { status: string }).status, "skipped");
+  assert.deepEqual(blocked.finish(), [{ p_id: 7 }]);
 });
 
 test("Resend down: try again later", async () => {
