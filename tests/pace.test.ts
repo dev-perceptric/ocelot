@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makePacer, paceKey, RateLimited } from "../src/lib/ats/pace.ts";
+import { Blocked, isSecurityCheck, makePacer, paceKey, RateLimited } from "../src/lib/ats/pace.ts";
 
 const clock = () => { let t = 1_000_000; return { now: () => t, sleep: async (ms: number) => { t += ms; }, skip: (ms: number) => { t += ms; } }; };
 
@@ -91,4 +91,29 @@ const longestPause = async (key: string) => {
 test("Workday is left alone for up to 2 hours when it keeps saying slow down, others for 15 minutes", async () => {
   assert.equal(await longestPause("workday:wd1"), 120);
   assert.equal(await longestPause("bamboohr"), 15);
+});
+
+test("a security check is told apart from a real slow down", () => {
+  assert.equal(isSecurityCheck(new Headers({ "CF-Mitigated": "challenge" })), true);
+  assert.equal(isSecurityCheck(new Headers({ "Retry-After": "60" })), false);
+});
+
+test("a system is blocked after security checks at three companies in a row, for a week", async () => {
+  const c = clock(), p = makePacer({ ...c, gaps: { a: 100, b: 100 } });
+  assert.equal(p.securityCheck("a", "one"), false);
+  assert.equal(p.securityCheck("a", "one"), false, "the same company counts once");
+  assert.equal(p.securityCheck("a", "two"), false);
+  p.fine("a");
+  assert.equal(p.securityCheck("a", "three"), false, "a good answer starts the count over");
+  assert.equal(p.securityCheck("a", "four"), false);
+  assert.equal(p.paused("a"), false);
+  assert.equal(p.securityCheck("a", "five"), true);
+  assert.ok(p.paused("a"));
+  await assert.rejects(p.turn("a"), Blocked);
+  await assert.rejects(p.turn("a"), RateLimited, "so a board keeps its place, as with slow down");
+  await p.turn("b");
+  c.skip(7 * 86_400_000);
+  assert.equal(p.paused("a"), false);
+  await p.turn("a");
+  assert.equal(p.securityCheck("a", "one"), false, "it counts from the start again");
 });

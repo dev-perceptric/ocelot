@@ -4,7 +4,7 @@ import { createAdmin } from "@/lib/supabase/server";
 import { detailUrl, feedCompany, feedUrl, isClassic, nextPageUrl, parseDetail, parseFeed, type Provider, type RawJob } from "./boards";
 import { guessRole, importedSlug, toJob } from "./normalize";
 import { runLanes } from "./lanes";
-import { paceKey, pacer, RateLimited } from "./pace";
+import { Blocked, isSecurityCheck, paceKey, pacer, RateLimited } from "./pace";
 import { goneFrom, recheckNow, savedRef, type Live } from "./plan";
 import type { Room } from "./rounds";
 import { openJobs, READERS, type Get, type Read, type ReadOpts } from "./readers";
@@ -37,19 +37,32 @@ const sha1 = (v: unknown) => createHash("sha1").update(JSON.stringify(v)).digest
 // Boards that need a page opened for each job's text.
 export const opensPages = (p: Provider) => !["greenhouse", "lever", "ashby", "recruitee", "workable", "pinpoint", "teamtailor", "personio"].includes(p);
 
-// One request to a job board, in its system's turn. "Slow down" is tried again at the new pace, a few times.
-async function ask(provider: string, url: string, init: RequestInit, fetchImpl: typeof fetch): Promise<Response> {
-  const key = paceKey(provider, url);
+// Saves that a system blocks Ocelot, so its boards aren't due for a week (082_blocked_lanes.sql).
+async function saveBlocked(lane: string) {
+  const { error } = await createAdmin().from("blocked_lanes").upsert({ lane, blocked_at: new Date().toISOString() });
+  if (error) console.error(`blocked ${lane} not saved`, error);
+  else console.error(`boards: ${lane} is blocking Ocelot with a security check, left alone for a week`);
+}
+// One request to a job board, in its system's turn. "Slow down" is tried again at the new pace, a few times; a system
+// that asks for a browser is left alone. `real`: the board's own address, when a test sends the request elsewhere.
+async function ask(provider: string, url: string, init: RequestInit, fetchImpl: typeof fetch, real = url): Promise<Response> {
+  const key = paceKey(provider, real);
   for (let tries = TEST_BASE ? 3 : 0; ; tries++) {
     const started = TEST_BASE ? 0 : await pacer.turn(key);
     const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(20_000) });
+    const check = isSecurityCheck(res.headers);
+    if (check && pacer.securityCheck(key, new URL(real).host)) {
+      await res.body?.cancel();
+      await saveBlocked(key);
+      throw new Blocked(provider);
+    }
     if (res.status === 429) {
       await res.body?.cancel();
       if (!TEST_BASE) pacer.slowDown(key, res.headers.get("retry-after"), started);
       if (tries >= 3) throw new RateLimited(provider);
       continue;
     }
-    pacer.fine(key);
+    if (!check) pacer.fine(key);
     if (res.status === 404) throw new Error("This board wasn't found. Check the link.");
     if (!res.ok) throw new Error(`The board answered ${res.status}. Try again later.`);
     return res;
@@ -65,7 +78,7 @@ export function getter(provider: Provider, fetchImpl: typeof fetch): Get {
       method: init?.post ? "POST" : "GET",
       body: init?.post ? JSON.stringify(init.post) : undefined,
       headers: { Accept: init?.text ? "text/html,application/xml,*/*" : "application/json", "User-Agent": AGENT, ...(init?.post ? { "Content-Type": "application/json" } : {}) },
-    }, fetchImpl);
+    }, fetchImpl, url);
     return init?.text ? res.text() : res.json();
   };
 }
