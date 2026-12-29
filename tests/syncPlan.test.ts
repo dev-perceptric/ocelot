@@ -72,6 +72,21 @@ test("a Workday board that shrinks while it's read isn't taken as whole", async 
   assert.ok(gone && !r.complete);
 });
 
+test("a look at a Workday board reads one page of its list and says there's more", async () => {
+  let pages = 0;
+  const get = (jobs: number): Get => async (url, init) => {
+    if (!init?.post) return { jobPostingInfo: { id: url.split("_").pop(), title: "Job" } };
+    pages++;
+    const { offset } = init.post as { offset: number };
+    return { total: jobs, jobPostings: Array.from({ length: Math.min(20, jobs - offset) }, (_, i) => ({ title: "Job", externalPath: `/job/Austin/Job_${offset + i}` })) };
+  };
+  const look = (jobs: number) => READERS.workday("acme.wd1.Jobs", { get: get(jobs), wanted: () => true, all: true, maxNew: 12, look: true });
+  const big = await look(500);
+  assert.deepEqual([pages, big.jobs.length, big.listed.length, big.waiting.length, big.complete], [1, 12, 20, 8, false]);
+  const small = await look(5);
+  assert.deepEqual([small.jobs.length, small.complete], [5, true]);
+});
+
 test("new jobs are opened first, up to the limit; saved ones only when it's their day", async () => {
   const opened: string[] = [];
   const get: Get = async (url) => {

@@ -11,9 +11,10 @@ import { workdayRef } from "./plan.ts";
 export type Get = (url: string, init?: { post?: unknown; text?: boolean }) => Promise<unknown>;
 // all: the board takes every role, so readers that search can list everything instead of searching for our roles.
 // need: whether to open a listed job. Without it, every job is opened. maxNew: new jobs opened in one go, at most.
+// look: only whether the board has jobs for Ocelot matters, so Workday reads one page of its list.
 // name: false when the company's name isn't needed, which saves BambooHR a request.
 export type Need = "new" | "again" | "no";
-export type ReadOpts = { get: Get; wanted: (title: string) => boolean; all?: boolean; need?: (ref: string) => Need; maxNew?: number; name?: boolean };
+export type ReadOpts = { get: Get; wanted: (title: string) => boolean; all?: boolean; need?: (ref: string) => Need; maxNew?: number; name?: boolean; look?: boolean };
 // listed: every wanted job on the board, opened or not (see savedRef in plan.ts). complete: the whole list was read.
 // waiting: jobs that should have been opened but weren't (too many, or the page didn't load). blank: pages with no job
 // data. limited: the system asked for fewer requests before every job was opened.
@@ -131,7 +132,7 @@ const WORKDAY_MOST = 2000;
 // Workday lists 20 jobs a page, newest first. Three things to know: most boards give the total on the first page only,
 // a page past the end is page one again, and some boards stop at 2,000 jobs however many there are. Those are read one
 // job family (or other filter with the most choices) at a time.
-async function workdayList(get: Get, api: string, searchText: string, seen: Map<string, O>, facets: O = {}): Promise<boolean> {
+async function workdayList(get: Get, api: string, searchText: string, seen: Map<string, O>, { look = false, facets = {} }: { look?: boolean; facets?: O } = {}): Promise<boolean> {
   let total = 0, read = 0, first: O = {};
   for (let offset = 0; offset === 0 || offset < total; offset += 20) {
     if (seen.size >= MAX_LISTED) return false;
@@ -141,6 +142,7 @@ async function workdayList(get: Get, api: string, searchText: string, seen: Map<
     read += posts.length;
     for (const p of posts) if (s(p.externalPath)) seen.set(workdayRef(String(p.externalPath)), p);
     if (!posts.length) break;
+    if (look) return read >= total;
   }
   // A job added while reading moves the others down a place: one is read twice, none is missed. A job taken off
   // moves them up, so one is missed, and the count comes out short.
@@ -151,16 +153,16 @@ async function workdayList(get: Get, api: string, searchText: string, seen: Map<
   // Every job counts under one choice, or the list isn't whole.
   if (!by || values(by).length < 2) return false;
   let all = true;
-  for (const v of values(by)) all = (await workdayList(get, api, searchText, seen, { [String(by.facetParameter)]: [v.id] })) && all;
+  for (const v of values(by)) all = (await workdayList(get, api, searchText, seen, { facets: { [String(by.facetParameter)]: [v.id] } })) && all;
   return all;
 }
 
-async function workday(board: string, { get, wanted, all, need, maxNew }: ReadOpts): Promise<Read> {
+async function workday(board: string, { get, wanted, all, need, maxNew, look }: ReadOpts): Promise<Read> {
   const w = workdayParts(board);
   if (!w) throw new Error("This Workday board link isn't complete.");
   const seen = new Map<string, O>();
   let complete = true;
-  for (const term of all ? [""] : ["sales", "marketing", "customer success"]) complete = (await workdayList(get, w.api, term, seen)) && complete;
+  for (const term of all ? [""] : ["sales", "marketing", "customer success"]) complete = (await workdayList(get, w.api, term, seen, { look })) && complete;
   let company: string | null = null;
   const read = await openJobs([...seen.values()].filter((p) => wanted(s(p.title) ?? "")), (p) => workdayRef(String(p.externalPath)), async (p) => {
     const d = obj(await get(`${w.api}${p.externalPath}`));

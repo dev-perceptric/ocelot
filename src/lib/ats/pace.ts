@@ -7,9 +7,13 @@
 const GAP: Record<string, number> = {
   workable: 3000, lever: 500, breezy: 250, jobvite: 250, jazzhr: 250, personio: 250, pinpoint: 250, ashby: 200, workday: 250,
   bamboohr: 200, rippling: 200, icims: 200, oracle: 250, teamtailor: 200, recruitee: 200, smartrecruiters: 125, greenhouse: 100,
+  // Four in five Workday boards are in these three data centers, and at 250 they soon said "slow down" to everything.
+  "workday:wd1": 1000, "workday:wd3": 1000, "workday:wd5": 1000,
 };
 const SLOWEST = 5000;             // the longest gap
 const FIRST_PAUSE = 3000, MAX_PAUSE = 15 * 60_000;
+// Workday doesn't say how long to wait, and a try every 15 minutes kept getting the same answer.
+const LONGER_PAUSE: Record<string, number> = { workday: 2 * 3_600_000 };
 const WAIT_FOR = 30_000;          // a pause up to this long is waited out; a longer one gives up until later
 
 // The system asked for fewer requests. Nothing is wrong with the board: try it again later.
@@ -26,7 +30,7 @@ export const paceKey = (provider: string, url: string) =>
 type Lane = { gap: number; next: number; until: number; strikes: number; slowedAt: number };
 export function makePacer({ now = Date.now, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), gaps = GAP }: { now?: () => number; sleep?: (ms: number) => Promise<void>; gaps?: Record<string, number> } = {}) {
   const lanes = new Map<string, Lane>();
-  const usual = (key: string) => gaps[key.split(":")[0]] ?? 250;
+  const usual = (key: string) => gaps[key] ?? gaps[key.split(":")[0]] ?? 250;
   const lane = (key: string) => {
     let l = lanes.get(key);
     if (!l) lanes.set(key, (l = { gap: usual(key), next: 0, until: 0, strikes: 0, slowedAt: -1 }));
@@ -56,7 +60,7 @@ export function makePacer({ now = Date.now, sleep = (ms: number) => new Promise<
       l.slowedAt = now();
       l.gap = Math.min(SLOWEST, l.gap * 2);
       l.strikes++;
-      if (!(retryAfter && said > 0)) l.until = Math.max(l.until, now() + Math.min(FIRST_PAUSE * 2 ** (l.strikes - 1), MAX_PAUSE));
+      if (!(retryAfter && said > 0)) l.until = Math.max(l.until, now() + Math.min(FIRST_PAUSE * 2 ** (l.strikes - 1), LONGER_PAUSE[key.split(":")[0]] ?? MAX_PAUSE));
     },
     fine(key: string) {
       const l = lane(key);

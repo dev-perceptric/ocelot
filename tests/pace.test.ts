@@ -65,3 +65,30 @@ test("Workday's data centers are paced apart", () => {
   assert.equal(paceKey("workday", "https://acme.wd5.myworkdayjobs.com/x"), "workday:wd5");
   assert.equal(paceKey("bamboohr", "https://acme.bamboohr.com/careers"), "bamboohr");
 });
+
+// Milliseconds between two requests when all is well.
+const gapOf = async (key: string) => {
+  const c = clock(), p = makePacer(c);
+  await p.turn(key);
+  const t = c.now();
+  await p.turn(key);
+  return c.now() - t;
+};
+test("Workday's three biggest data centers are asked more slowly than the others", async () => {
+  for (const wd of ["wd1", "wd3", "wd5"]) assert.equal(await gapOf(`workday:${wd}`), 1000);
+  assert.equal(await gapOf("workday:wd12"), 250);
+});
+
+// How long a system is left alone once it has said "slow down" many times in a row, without saying for how long.
+const longestPause = async (key: string) => {
+  const c = clock(), p = makePacer(c);
+  for (let i = 0; i < 20; i++) { p.slowDown(key, null, c.now()); c.skip(3 * 3_600_000); }
+  p.slowDown(key, null, c.now());
+  let minutes = 0;
+  while (p.paused(key)) { c.skip(60_000); minutes++; }
+  return minutes;
+};
+test("Workday is left alone for up to 2 hours when it keeps saying slow down, others for 15 minutes", async () => {
+  assert.equal(await longestPause("workday:wd1"), 120);
+  assert.equal(await longestPause("bamboohr"), 15);
+});

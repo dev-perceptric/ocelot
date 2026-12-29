@@ -76,7 +76,7 @@ export const anyTitle = () => true;
 
 // Everything on a board, following its pages, plus the company name when the feed gives one. `need` says which jobs to
 // open on boards that need a page per job (every job without it).
-export async function loadBoard(provider: Provider, board: string, fetchImpl: typeof fetch = fetch, wanted: (title: string) => boolean = anyTitle, opts: Pick<ReadOpts, "need" | "maxNew" | "name"> = {}): Promise<Read> {
+export async function loadBoard(provider: Provider, board: string, fetchImpl: typeof fetch = fetch, wanted: (title: string) => boolean = anyTitle, opts: Pick<ReadOpts, "need" | "maxNew" | "name" | "look"> = {}): Promise<Read> {
   if (!isClassic(provider)) return READERS[provider](board, { get: getter(provider, fetchImpl), wanted, all: wanted === anyTitle, ...opts });
   const json = async (url: string) => (await ask(provider, url, { headers: { Accept: "application/json", "User-Agent": AGENT } }, fetchImpl)).json();
   let url: string | null = feedUrl(provider, board, TEST_BASE);
@@ -133,7 +133,7 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
     }
   };
   const save = async (values: { last_synced_at?: string; last_error?: string | null; last_seen?: number; last_imported?: number; feed_hash?: string | null; refused?: string[] }) => {
-    const { error } = await db.from("job_sources").update(values).eq("id", src.id);
+    const { error } = await db.from("job_sources").update({ ...values, delayed_at: null }).eq("id", src.id);
     if (error) throw error;
   };
   try {
@@ -274,9 +274,9 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
   } catch (e) {
     // Database errors arrive as plain objects with a message, not as Error.
     const message = e instanceof Error ? e.message : typeof (e as { message?: unknown })?.message === "string" ? (e as { message: string }).message : String(e);
-    // Asked to slow down: the board is fine, so it keeps its place in the line instead of waiting a whole turn.
+    // Asked to slow down: the board is fine, so it's still due, behind the others that are (081_delayed_boards.sql).
     const late = e instanceof RateLimited;
-    await db.from("job_sources").update({ ...(late ? {} : { last_synced_at: now.toISOString(), feed_hash: null }), last_error: message.slice(0, 300) }).eq("id", src.id);
+    await db.from("job_sources").update({ ...(late ? { delayed_at: now.toISOString() } : { last_synced_at: now.toISOString(), feed_hash: null, delayed_at: null }), last_error: message.slice(0, 300) }).eq("id", src.id);
     throw late ? e : new Error(message);
   }
 }
@@ -293,7 +293,7 @@ export async function roomLeft(): Promise<Room> {
 }
 
 // One round: every board due a sync, 24 at a time, the systems taking turns (lanes.ts), for up to 55 minutes. A system
-// that asked us to slow down is left alone, and its boards stay first in line. The next round follows within about a
+// that asked us to slow down is left alone, and its boards stay due. The next round follows within about a
 // minute (rounds.ts). Rounds end so the space under the cap is counted again and big boards get their next turn.
 export const BOARD_MINUTES = 55;
 export async function runSources(room: Room, budgetMs = BOARD_MINUTES * 60_000): Promise<number> {

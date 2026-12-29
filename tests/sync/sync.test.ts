@@ -13,6 +13,7 @@ type Item = { id: number; title: string; place: string; broken?: boolean; posted
 let items: Item[] = [];
 let opened: string[] = [];
 let limited = false;
+let lists = 0;      // pages of a Workday list asked for
 // Whose BambooHR board it is, by its address.
 const bamboos: Record<string, string> = { pines: "Pines Inc", oaks: "Oaks", oaksuk: "Oaks", itself: "BambooHR" };
 const PNG = Buffer.concat([Buffer.from("89504e470d0a1a0a0000000d49484452000000800000008008060000", "hex"), Buffer.alloc(2000)]);
@@ -25,6 +26,7 @@ const read = async (req: IncomingMessage) => { let b = ""; for await (const c of
 // Newest first, 20 a page, the total on the first page only, and page one again after the end: what Workday does.
 async function workday(req: IncomingMessage, res: ServerResponse, path: string) {
   if (req.method === "POST") {
+    lists++;
     const { offset } = JSON.parse(await read(req));
     const from = offset >= items.length ? 0 : offset;
     return reply(res, { total: offset === 0 || offset >= items.length ? items.length : 0, jobPostings: items.slice(from, from + 20).map((i) => ({ title: i.title, externalPath: `/job/Austin/AE_${i.id}`, locationsText: i.place })) });
@@ -96,7 +98,7 @@ const use = (provider: string, name: string) => {
 };
 const again = (): Source => JSON.parse(sql("select row_to_json(s) from job_sources s limit 1"));
 const run = async () => { opened = []; const r = await sync.syncSource(src); src = again(); return r; };
-beforeEach(() => { items = []; opened = []; limited = false; });
+beforeEach(() => { items = []; opened = []; limited = false; lists = 0; });
 
 test("a big Workday board comes in whole", async () => {
   use("workday", "acme.wd1.Jobs");
@@ -234,6 +236,37 @@ test("being told to slow down changes nothing and keeps the board's place in lin
   assert.equal(sql("select count(*) from due_sources(10, now(), '{greenhouse}')"), "0");
 });
 
+test("a board that was interrupted lets the others go first, and has its turn again after them", async () => {
+  use("workday", "acme.wd1.Big");
+  sql("update job_sources set last_synced_at = now() - interval '50 hours'");
+  src = again();
+  sql("insert into job_sources (org_id, provider, board, last_synced_at) select id, 'workday', 'acme.wd1.Small', now() - interval '30 hours' from orgs where slug = 'acme'");
+  const line = () => sql("select string_agg(split_part(board, '.', 3), ' ') from due_sources()");
+  assert.equal(line(), "Big Small");
+  limited = true;
+  await assert.rejects(sync.syncSource(src), /slow down/);
+  assert.equal(line(), "Small Big");
+  sql("update job_sources set delayed_at = now() - interval '31 hours' where board = 'acme.wd1.Big'");
+  assert.equal(line(), "Big Small", "it waited longest again");
+  limited = false;
+  items = range(1, 3);
+  await sync.syncSource(src);
+  assert.equal(sql("select count(*) from job_sources where delayed_at is not null"), "0", "a full read ends the delay");
+  assert.equal(line(), "Small");
+});
+
+test("a listed board that couldn't be checked lets the others go first", async () => {
+  sql("delete from job_sources; update board_candidates set checked_at = now()");
+  const add = (site: string) => sql(`insert into board_candidates (slug, name, provider, board, found_by) values ('wd-acme.wd1.${site}', 'Acme', 'workday', 'acme.wd1.${site}', 'crawl')`);
+  const line = () => sql("select string_agg(split_part(board, '.', 3), ' ') from due_candidates()");
+  add("a");
+  limited = true;
+  assert.equal(await discover.runDiscovery({ left: 100 }), 0);
+  add("b");
+  assert.equal(line(), "b a", "still in line, behind the one not tried yet");
+  sql("delete from board_candidates where slug like 'wd-acme.wd1.%'");
+});
+
 test("the hourly run syncs every board that's due, once", async () => {
   use("greenhouse", "acme");
   sql("insert into job_sources (org_id, provider, board) select id, 'greenhouse', 'acme' || g from orgs, generate_series(1, 30) g where slug = 'acme'");
@@ -315,10 +348,13 @@ test("a board found on the list is added after a look, and the next sync opens t
   items = range(1, 105);
   assert.equal(await discover.runDiscovery(await sync.roomLeft()), 1);
   assert.equal(opened.length, 12, "only a look");
+  assert.equal(lists, 1, "at the first page of its list");
   assert.equal(count("status = 'published'"), 12);
   opened = [];
   assert.equal(await sync.runSources(await sync.roomLeft()), 1, "due at once");
-  assert.equal(opened.length, 93, "the ones already read aren't opened again");
+  // Jobs 1 to 12 were opened in the look. On some days one or two of them have their planned recheck.
+  assert.equal(opened.filter((id) => Number(id) > 12).length, 93, "every other job is opened");
+  assert.ok(opened.length <= 97, `opened ${opened.length}: the ones already read aren't opened again`);
   assert.equal(count("status = 'published'"), 105);
   assert.equal(sql("select count(*) from due_sources()"), "0");
   sql("delete from board_candidates where slug = 'wd-acme.wd1.jobs'");

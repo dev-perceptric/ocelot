@@ -219,14 +219,14 @@ isOneToOne: false
                   ]
                 },"board_candidates": {
                   Row: {
-                    "board": string | null,"checked_at": string | null,"created_at": string,"found_by": string,"name": string,"provider": string | null,"skip": boolean,"slug": string,"source_id": string | null
+                    "board": string | null,"checked_at": string | null,"created_at": string,"delayed_at": string | null,"found_by": string,"name": string,"provider": string | null,"skip": boolean,"slug": string,"source_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "board"?: string | null,"checked_at"?: string | null,"created_at"?: string,"found_by"?: string,"name": string,"provider"?: string | null,"skip"?: boolean,"slug": string,"source_id"?: string | null
+                    "board"?: string | null,"checked_at"?: string | null,"created_at"?: string,"delayed_at"?: string | null,"found_by"?: string,"name": string,"provider"?: string | null,"skip"?: boolean,"slug": string,"source_id"?: string | null
                   }
                   Update: {
-                    "board"?: string | null,"checked_at"?: string | null,"created_at"?: string,"found_by"?: string,"name"?: string,"provider"?: string | null,"skip"?: boolean,"slug"?: string,"source_id"?: string | null
+                    "board"?: string | null,"checked_at"?: string | null,"created_at"?: string,"delayed_at"?: string | null,"found_by"?: string,"name"?: string,"provider"?: string | null,"skip"?: boolean,"slug"?: string,"source_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -713,14 +713,14 @@ isOneToOne: false
                   ]
                 },"job_sources": {
                   Row: {
-                    "active": boolean,"board": string,"countries": (string)[],"created_at": string,"created_by": string | null,"feed_hash": string | null,"id": string,"last_error": string | null,"last_imported": number | null,"last_seen": number | null,"last_synced_at": string | null,"niche_only": boolean,"org_id": string,"provider": string,"refused": (string)[],"sync_hours": number
+                    "active": boolean,"board": string,"countries": (string)[],"created_at": string,"created_by": string | null,"delayed_at": string | null,"feed_hash": string | null,"id": string,"last_error": string | null,"last_imported": number | null,"last_seen": number | null,"last_synced_at": string | null,"niche_only": boolean,"org_id": string,"provider": string,"refused": (string)[],"sync_hours": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"board": string,"countries"?: (string)[],"created_at"?: string,"created_by"?: string | null,"feed_hash"?: string | null,"id"?: string,"last_error"?: string | null,"last_imported"?: number | null,"last_seen"?: number | null,"last_synced_at"?: string | null,"niche_only"?: boolean,"org_id": string,"provider": string,"refused"?: (string)[],"sync_hours"?: number
+                    "active"?: boolean,"board": string,"countries"?: (string)[],"created_at"?: string,"created_by"?: string | null,"delayed_at"?: string | null,"feed_hash"?: string | null,"id"?: string,"last_error"?: string | null,"last_imported"?: number | null,"last_seen"?: number | null,"last_synced_at"?: string | null,"niche_only"?: boolean,"org_id": string,"provider": string,"refused"?: (string)[],"sync_hours"?: number
                   }
                   Update: {
-                    "active"?: boolean,"board"?: string,"countries"?: (string)[],"created_at"?: string,"created_by"?: string | null,"feed_hash"?: string | null,"id"?: string,"last_error"?: string | null,"last_imported"?: number | null,"last_seen"?: number | null,"last_synced_at"?: string | null,"niche_only"?: boolean,"org_id"?: string,"provider"?: string,"refused"?: (string)[],"sync_hours"?: number
+                    "active"?: boolean,"board"?: string,"countries"?: (string)[],"created_at"?: string,"created_by"?: string | null,"delayed_at"?: string | null,"feed_hash"?: string | null,"id"?: string,"last_error"?: string | null,"last_imported"?: number | null,"last_seen"?: number | null,"last_synced_at"?: string | null,"niche_only"?: boolean,"org_id"?: string,"provider"?: string,"refused"?: (string)[],"sync_hours"?: number
                   }
                   Relationships: [
                     {
@@ -1513,6 +1513,7 @@ isOneToOne: false
               "board": string | null,
 "checked_at": string | null,
 "created_at": string,
+"delayed_at": string | null,
 "found_by": string,
 "name": string,
 "provider": string | null,
@@ -1553,6 +1554,7 @@ isOneToOne: false
 "countries": (string)[],
 "created_at": string,
 "created_by": string | null,
+"delayed_at": string | null,
 "feed_hash": string | null,
 "id": string,
 "last_error": string | null,
