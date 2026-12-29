@@ -217,6 +217,18 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"blocked_lanes": {
+                  Row: {
+                    "blocked_at": string,"lane": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blocked_at"?: string,"lane": string
+                  }
+                  Update: {
+                    "blocked_at"?: string,"lane"?: string
+                  }
+                  Relationships: []
                 },"board_candidates": {
                   Row: {
                     "board": string | null,"checked_at": string | null,"created_at": string,"delayed_at": string | null,"found_by": string,"name": string,"provider": string | null,"skip": boolean,"slug": string,"source_id": string | null
@@ -1507,6 +1519,14 @@ isOneToOne: false
 { Args: { "p_limit"?: number,"p_now"?: string }; Returns: {
               "checked_at": string,"email": string,"filters": Json,"id": string,"name": string,"query": string,"user_id": string
             }[]
+                           },
+"blocked_boards":
+{ Args: { "p_now"?: string }; Returns: {
+              "blocked_at": string,"lane": string,"waiting": number
+            }[]
+                           },
+"lanes_blocked":
+{ Args: { "p_now"?: string }; Returns: string[]
                            },
 "due_candidates":
 { Args: { "p_limit"?: number,"p_now"?: string,"p_skip"?: (string)[] }; Returns: {

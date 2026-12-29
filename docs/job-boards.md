@@ -62,15 +62,23 @@ Boards read through several calls (`src/lib/ats/readers.ts`) list every job but 
 - Discovery checks the name: a board whose company name isn't the company Ocelot looked for (the same name without words like "Inc" or "Careers", or that name plus one word) is left out. Page names like "HackerRank Careers" become "HackerRank".
 - Imported jobs keep their US states and Canadian provinces, read from the location text ("Austin, TX", "Remote - Texas") and their office cities.
 
+## Workday's security check
+
+Workday's three biggest data centers (`wd1`, `wd3` and `wd5`, 3,996 listed boards) are behind Cloudflare, a security service, and it blocks Ocelot. The answer is a "Security Check" page that only a browser gets past. It comes with code 429, which usually means "slow down", so until 29 December 2026 it was read that way, and a slower pace couldn't help. In a test that day, Node (what Ocelot uses) was turned away at all three while `wd12` answered normally.
+
+Ocelot now knows the page by its `cf-mitigated: challenge` header. When three companies in a row on one system or data center answer with it, that lane is saved in `blocked_lanes` (migration 082) and left alone for a week. Its boards keep their place, and the next try shows whether it has opened up. Admin → Job boards shows what's blocked and how many boards wait. Jobs already imported from a blocked lane aren't checked again, so they close when their 30 days end.
+
+Ocelot doesn't disguise its requests to get past the check. These boards can come in with Workday's permission, a place in Cloudflare's verified bots program, or a licensed data provider.
+
 ## Workday's pace
 
-Most of Workday's boards are in three data centers (`wd1`, `wd3` and `wd5`), and by 28 December 2026 those answered "slow down" to nearly everything: 9 of their 3,996 listed boards had come in. So now:
+These rules were added just before the security check was found. They still hold for the data centers that answer, and for the other three if they open up:
 
 - A new board is looked at through the first page of its list and up to 12 jobs, about 13 requests. It used to read the whole list first, which can take 500 requests on a big board, and started over each time it was cut short.
 - Those three data centers get one request a second at most, and the others four.
 - When Workday keeps saying "slow down", its data center is left alone for longer each time, up to 2 hours (15 minutes for other systems).
 
-Workday decides how fast this can go, so the boards may take days or longer to come in. If it still says no at this pace, try a slower one in `src/lib/ats/pace.ts`. This adds $0 a month at Beta and at Growth, because it uses the same server.
+Both changes add $0 a month at Beta and at Growth, because it uses the same server.
 
 ## BambooHR names
 

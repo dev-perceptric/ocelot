@@ -13,6 +13,7 @@ type Item = { id: number; title: string; place: string; broken?: boolean; posted
 let items: Item[] = [];
 let opened: string[] = [];
 let limited = false;
+let checks = 0;     // times a system behind a security check was asked
 let lists = 0;      // pages of a Workday list asked for
 // Whose BambooHR board it is, by its address.
 const bamboos: Record<string, string> = { pines: "Pines Inc", oaks: "Oaks", oaksuk: "Oaks", itself: "BambooHR" };
@@ -61,6 +62,8 @@ before(async () => {
   board = createServer((req, res) => {
     const url = new URL(req.url!, "http://x");
     if (limited) { res.writeHead(429, { "Retry-After": "60" }); return res.end(); }
+    // A data center behind Cloudflare's security check, as Workday's wd1, wd3 and wd5 answer.
+    if (/^\/web\/\w+\.wd7\./.test(url.pathname)) { checks++; res.writeHead(429, { "cf-mitigated": "challenge", "Content-Type": "text/html" }); return res.end("<title>Security Check</title>"); }
     if (url.pathname.startsWith("/web/acme.wd1.")) return void workday(req, res, url.pathname);
     if (url.pathname.startsWith("/web/acme.fa.us2.")) return oracle(res, url);
     if (url.pathname.startsWith("/smartrecruiters/")) return smart(res, url);
@@ -265,6 +268,28 @@ test("a listed board that couldn't be checked lets the others go first", async (
   add("b");
   assert.equal(line(), "b a", "still in line, behind the one not tried yet");
   sql("delete from board_candidates where slug like 'wd-acme.wd1.%'");
+});
+
+test("a data center that answers with a security check is left alone for a week, and its boards keep their place", async () => {
+  sql("delete from job_sources; update board_candidates set checked_at = now()");
+  sql("insert into board_candidates (slug, name, provider, board, found_by) select 'wd-co' || g || '.wd7.jobs', 'Co ' || g, 'workday', 'co' || g || '.wd7.Jobs', 'crawl' from generate_series(1, 40) g");
+  use("workday", "zed.wd7.Jobs");
+  const line = (at = "now()") => sql(`select count(*) from due_candidates(1000, ${at}) where board like '%.wd7.%'`);
+  assert.equal(line(), "40");
+  assert.equal(await discover.runDiscovery({ left: 100 }), 0);
+  assert.ok(checks > 0 && checks <= 12, `stopped after a few tries (${checks})`);
+  assert.equal(sql("select lane from blocked_lanes"), "workday:wd7");
+  assert.equal(sql("select lane || ' ' || waiting from blocked_boards()"), "workday:wd7 40");
+  assert.equal(sql("select count(*) from board_candidates where board like '%.wd7.%' and checked_at is not null"), "0", "none counts as looked at");
+  assert.equal(line(), "0");
+  assert.equal(sql("select count(*) from due_sources()"), "0", "boards already added wait too");
+  const before = checks;
+  await discover.runDiscovery({ left: 100 });
+  assert.equal(checks, before, "not asked again");
+  assert.equal(line("now() + interval '8 days'"), "40", "back in line after a week");
+  await assert.rejects(sync.syncSource(src), /security check/);
+  assert.match(again().last_error, /blocking Ocelot with a security check/);
+  sql("delete from blocked_lanes; delete from board_candidates where board like '%.wd7.%'");
 });
 
 test("the hourly run syncs every board that's due, once", async () => {
