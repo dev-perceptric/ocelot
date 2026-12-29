@@ -5,8 +5,8 @@ import { PROVIDERS, type Provider } from "./boards";
 import { cleanCompanyName, sameCompany } from "./names";
 import { toJob } from "./normalize";
 import { COUNTRIES } from "@/lib/places";
-import { runLanes } from "./lanes";
-import { pacer, RateLimited } from "./pace";
+import { laneOf, runLanes } from "./lanes";
+import { pacer, RateLimited, Unreachable } from "./pace";
 import { anyTitle, BOARD_MINUTES, getter, loadBoard, syncSource, type Room } from "./sync";
 import { bambooCompany, type Read } from "./readers";
 
@@ -18,7 +18,7 @@ import { bambooCompany, type Read } from "./readers";
 const DEFAULT = { countries: COUNTRIES.map((c) => c.country_code), niche_only: false };
 const ORDER: Provider[] = ["greenhouse", "lever", "ashby", "smartrecruiters", "recruitee", "workable", "bamboohr", "breezy", "rippling", "pinpoint", "teamtailor", "jazzhr"];
 
-type Candidate = { slug: string; name: string; provider: string | null; board: string | null; found_by?: string };
+type Candidate = { slug: string; name: string; provider: string | null; board: string | null; found_by?: string; delayed_at?: string | null };
 
 // Finds or makes the company for a board: an existing company with the same name, or a new one.
 async function companyFor(name: string): Promise<string> {
@@ -49,6 +49,7 @@ async function check(c: Candidate, fetchImpl: typeof fetch, room: Room): Promise
   for (const [p, b] of tries) {
     try {
       const read = await loadBoard(p, b, fetchImpl, anyTitle, { maxNew: LOOK, look: true });
+      if (c.provider) pacer.reached(laneOf(c));
       const { jobs, company } = read;
       if (!jobs.length && read.limited && c.provider) return await later();
       if (!jobs.length) continue;
@@ -60,8 +61,12 @@ async function check(c: Candidate, fetchImpl: typeof fetch, room: Room): Promise
       if (jobs.some((j) => "job" in toJob(j, DEFAULT))) found = { provider: p, board: b, read };
       break;
     } catch (e) {
-      // Any other error: no board here.
       if (e instanceof RateLimited && c.provider) return await later();
+      // A known board that can't be reached keeps its place while its system is down. On its own, it gets one more try.
+      if (e instanceof Unreachable && c.provider) {
+        if (pacer.unreachable(laneOf(c), c.board ?? "") || !c.delayed_at) return await later();
+      } else if (c.provider) pacer.reached(laneOf(c));
+      // Any other error: no board here.
     }
   }
   await db.from("board_candidates").update({ checked_at: new Date().toISOString(), delayed_at: null }).eq("slug", c.slug);

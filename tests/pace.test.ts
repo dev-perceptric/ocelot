@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Blocked, isSecurityCheck, makePacer, paceKey, RateLimited } from "../src/lib/ats/pace.ts";
+import { Blocked, Down, isSecurityCheck, makePacer, paceKey, RateLimited } from "../src/lib/ats/pace.ts";
 
 const clock = () => { let t = 1_000_000; return { now: () => t, sleep: async (ms: number) => { t += ms; }, skip: (ms: number) => { t += ms; } }; };
 
@@ -116,4 +116,20 @@ test("a system is blocked after security checks at three companies in a row, for
   assert.equal(p.paused("a"), false);
   await p.turn("a");
   assert.equal(p.securityCheck("a", "one"), false, "it counts from the start again");
+});
+
+test("a system is down after five boards in a row can't be reached, for 6 hours", async () => {
+  const c = clock(), p = makePacer({ ...c, gaps: { a: 100, b: 100 } });
+  for (const b of ["1", "1", "2", "3", "4"]) assert.equal(p.unreachable("a", b), false);
+  p.reached("a");
+  for (const b of ["5", "6", "7", "8"]) assert.equal(p.unreachable("a", b), false, "a board that was read starts the count over");
+  assert.equal(p.unreachable("a", "9"), true);
+  assert.ok(p.paused("a"));
+  await assert.rejects(p.turn("a"), Down);
+  await assert.rejects(p.turn("a"), RateLimited);
+  await p.turn("b");
+  c.skip(6 * 3_600_000);
+  assert.equal(p.paused("a"), false);
+  await p.turn("a");
+  assert.equal(p.unreachable("a", "1"), false);
 });

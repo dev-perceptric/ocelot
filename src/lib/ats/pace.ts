@@ -32,19 +32,30 @@ export const isSecurityCheck = (headers: Headers) => headers.get("cf-mitigated")
 const BLOCKED_FOR = 7 * 86_400_000; // the same week as lanes_blocked in 082_blocked_lanes.sql
 const BLOCKED_AFTER = 3;            // companies in a row, so one company's own settings don't stop a whole system
 
+// No answer at all: no server at the address, a time-out, or a system that says it's out of service.
+export class Unreachable extends Error {
+  constructor(system: string, options?: ErrorOptions) { super(`${system} couldn't be reached. Trying again later.`, options); }
+}
+// Board after board couldn't be reached, so the whole system is down. A RateLimited too: the board keeps its place.
+export class Down extends RateLimited {
+  constructor(system: string) { super(system); this.message = `${system} is down. Its boards are tried again in a few hours.`; }
+}
+const DOWN_FOR = 6 * 3_600_000;
+const DOWN_AFTER = 5;               // boards in a row, so a few old addresses don't stop a whole system
+
 // Workday's data centers (wd1, wd5...) count requests apart, and each Oracle region (us2, ocs...) is its own set of
 // servers; every other system counts them together. lanes.ts names the same queues from a board.
 export const paceKey = (provider: string, url: string) =>
   provider === "workday" ? `workday:${new URL(url).host.match(/\.(wd\d+)\./)?.[1] ?? ""}`
     : provider === "oracle" ? `oracle:${new URL(url).host.match(/\.fa\.([a-z0-9-]+)\.oraclecloud\./)?.[1] ?? ""}` : provider;
 
-type Lane = { gap: number; next: number; until: number; strikes: number; slowedAt: number; blocked: boolean; checks: Set<string> };
+type Lane = { gap: number; next: number; until: number; strikes: number; slowedAt: number; stop: typeof Blocked | typeof Down | null; checks: Set<string>; misses: Set<string> };
 export function makePacer({ now = Date.now, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), gaps = GAP }: { now?: () => number; sleep?: (ms: number) => Promise<void>; gaps?: Record<string, number> } = {}) {
   const lanes = new Map<string, Lane>();
   const usual = (key: string) => gaps[key] ?? gaps[key.split(":")[0]] ?? 250;
   const lane = (key: string) => {
     let l = lanes.get(key);
-    if (!l) lanes.set(key, (l = { gap: usual(key), next: 0, until: 0, strikes: 0, slowedAt: -1, blocked: false, checks: new Set() }));
+    if (!l) lanes.set(key, (l = { gap: usual(key), next: 0, until: 0, strikes: 0, slowedAt: -1, stop: null, checks: new Set(), misses: new Set() }));
     return l;
   };
   return {
@@ -53,8 +64,8 @@ export function makePacer({ now = Date.now, sleep = (ms: number) => new Promise<
       const l = lane(key);
       for (;;) {
         const pause = l.until - now();
-        if (l.blocked && pause > 0) throw new Blocked(key.split(":")[0]);
-        l.blocked = false;
+        if (l.stop && pause > 0) throw new l.stop(key.split(":")[0]);
+        l.stop = null;
         if (pause > WAIT_FOR) throw new RateLimited(key.split(":")[0]);
         if (pause > 0) { await sleep(pause); continue; }
         const at = Math.max(now(), l.next);
@@ -79,14 +90,27 @@ export function makePacer({ now = Date.now, sleep = (ms: number) => new Promise<
     // system is blocked.
     securityCheck(key: string, host: string): boolean {
       const l = lane(key);
-      if (l.blocked && l.until > now()) return true;
+      if (l.stop === Blocked && l.until > now()) return true;
       l.checks.add(host);
       if (l.checks.size < BLOCKED_AFTER) return false;
       l.checks.clear();
-      l.blocked = true;
+      l.stop = Blocked;
       l.until = now() + BLOCKED_FOR;
       return true;
     },
+    // This board couldn't be reached. True once enough boards in a row couldn't: the whole system is down. Only for
+    // boards known to exist, since a guessed address often leads nowhere.
+    unreachable(key: string, board: string): boolean {
+      const l = lane(key);
+      if (l.stop && l.until > now()) return true;
+      l.misses.add(board);
+      if (l.misses.size < DOWN_AFTER) return false;
+      l.misses.clear();
+      l.stop = Down;
+      l.until = now() + DOWN_FOR;
+      return true;
+    },
+    reached: (key: string) => { lane(key).misses.clear(); },
     fine(key: string) {
       const l = lane(key);
       l.checks.clear();

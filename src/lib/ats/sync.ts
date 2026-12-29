@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { createAdmin } from "@/lib/supabase/server";
 import { detailUrl, feedCompany, feedUrl, isClassic, nextPageUrl, parseDetail, parseFeed, type Provider, type RawJob } from "./boards";
 import { guessRole, importedSlug, toJob } from "./normalize";
-import { runLanes } from "./lanes";
-import { Blocked, isSecurityCheck, paceKey, pacer, RateLimited } from "./pace";
+import { laneOf, runLanes } from "./lanes";
+import { Blocked, Down, isSecurityCheck, paceKey, pacer, RateLimited, Unreachable } from "./pace";
 import { goneFrom, recheckNow, savedRef, type Live } from "./plan";
 import type { Room } from "./rounds";
 import { openJobs, READERS, type Get, type Read, type ReadOpts } from "./readers";
@@ -49,7 +49,12 @@ async function ask(provider: string, url: string, init: RequestInit, fetchImpl: 
   const key = paceKey(provider, real);
   for (let tries = TEST_BASE ? 3 : 0; ; tries++) {
     const started = TEST_BASE ? 0 : await pacer.turn(key);
-    const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(20_000) });
+    const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(20_000) }).catch((cause) => { throw new Unreachable(provider, { cause }); });
+    // Out of service: the system's front door answers, but nothing behind it does.
+    if ([502, 503, 504].includes(res.status) && !isSecurityCheck(res.headers)) {
+      await res.body?.cancel();
+      throw new Unreachable(provider, { cause: res.status });
+    }
     const check = isSecurityCheck(res.headers);
     if (check && pacer.securityCheck(key, new URL(real).host)) {
       await res.body?.cancel();
@@ -166,6 +171,7 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
       });
     }
     read ??= await loadBoard(provider, src.board, fetchImpl, wanted);
+    pacer.reached(laneOf(src));
 
     // The same feed as last time: every job on it is saved and up to date. Not after a long break, when jobs may
     // have passed their end date meanwhile.
@@ -287,10 +293,12 @@ export async function syncSource(src: Source, { fetchImpl = fetch, room = { left
   } catch (e) {
     // Database errors arrive as plain objects with a message, not as Error.
     const message = e instanceof Error ? e.message : typeof (e as { message?: unknown })?.message === "string" ? (e as { message: string }).message : String(e);
-    // Asked to slow down: the board is fine, so it's still due, behind the others that are (081_delayed_boards.sql).
-    const late = e instanceof RateLimited;
+    // Asked to slow down, or the whole system is down: the board is fine, so it's still due, behind the others that are
+    // (081_delayed_boards.sql). One board that can't be reached is tried again at its next usual time.
+    const late = e instanceof RateLimited || (e instanceof Unreachable && pacer.unreachable(laneOf(src), src.board));
     await db.from("job_sources").update({ ...(late ? { delayed_at: now.toISOString() } : { last_synced_at: now.toISOString(), feed_hash: null, delayed_at: null }), last_error: message.slice(0, 300) }).eq("id", src.id);
-    throw late ? e : new Error(message);
+    if (late) throw e instanceof RateLimited ? e : new Down(provider);
+    throw new Error(message);
   }
 }
 
