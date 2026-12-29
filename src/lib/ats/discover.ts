@@ -44,12 +44,13 @@ async function check(c: Candidate, fetchImpl: typeof fetch, room: Room): Promise
   const tries: [Provider, string][] = c.provider && c.board ? [[c.provider as Provider, c.board]]
     : ORDER.flatMap((p) => (p === "smartrecruiters" ? [[p, c.slug], [p, c.slug[0].toUpperCase() + c.slug.slice(1)]] : [[p, c.slug]]) as [Provider, string][]);
   let found: { provider: Provider; board: string; read: Read } | null = null;
+  // "Slow down" says nothing about the board: a known one is still due, behind those not tried yet (081_delayed_boards.sql).
+  const later = async () => { await db.from("board_candidates").update({ delayed_at: new Date().toISOString() }).eq("slug", c.slug); return false; };
   for (const [p, b] of tries) {
     try {
-      const read = await loadBoard(p, b, fetchImpl, anyTitle, { maxNew: LOOK });
+      const read = await loadBoard(p, b, fetchImpl, anyTitle, { maxNew: LOOK, look: true });
       const { jobs, company } = read;
-      // "Slow down" says nothing about the board: a known one keeps its place in the line.
-      if (!jobs.length && read.limited && c.provider) return false;
+      if (!jobs.length && read.limited && c.provider) return await later();
       if (!jobs.length) continue;
       // A board under this name that belongs to someone else ("wise" is Wise Benefits): keep looking. A board
       // found in the crawl is its own company.
@@ -60,10 +61,10 @@ async function check(c: Candidate, fetchImpl: typeof fetch, room: Room): Promise
       break;
     } catch (e) {
       // Any other error: no board here.
-      if (e instanceof RateLimited && c.provider) return false;
+      if (e instanceof RateLimited && c.provider) return await later();
     }
   }
-  await db.from("board_candidates").update({ checked_at: new Date().toISOString() }).eq("slug", c.slug);
+  await db.from("board_candidates").update({ checked_at: new Date().toISOString(), delayed_at: null }).eq("slug", c.slug);
   if (!found) return false;
 
   const { data: had } = await db.from("job_sources").select("id").eq("provider", found.provider).ilike("board", found.board).maybeSingle();
