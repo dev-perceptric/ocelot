@@ -14,7 +14,7 @@ Each folder here is one Docker Compose project in `/docker` on the server:
 | `ocelot-web/` | `joinocelot.com` (and `www`), image `ghcr.io/dev-perceptric/ocelot-web`. Only serves visitors (`CRON_DISABLED=1`), with twice the default CPU weight | 768 MB |
 | `ocelot-jobs/` | The same image with no public address: runs the hourly alerts, and job board sync, discovery and logos all the time, so that work never slows the site. At most two CPU cores | 1 GB |
 | `ocelot-worker/` | The background worker, image `ghcr.io/dev-perceptric/ocelot-worker`. Calls `ocelot-jobs` every minute over the `ocelot-jobs` network | 256 MB |
-| `ocelot-backup/` | Nightly `pg_dump` at 03:15 UTC into `/opt/backups/ocelot`, 14 days; copies to Backblaze B2 when set | 128 MB |
+| `ocelot-backup/` | Nightly `pg_dump` at 03:15 UTC into `/opt/backups/ocelot`, 7 days; copies to Backblaze B2 when set | 128 MB |
 | `ocelot-move/` | The one-time data move from Supabase Cloud | runs once |
 | `uptime/gatus-endpoint.yaml` | The health checks for the `uptime` project's Gatus | |
 

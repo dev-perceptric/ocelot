@@ -8,7 +8,7 @@
 set -uo pipefail
 
 AT="${BACKUP_AT:-03:15}"
-KEEP="${KEEP_DAYS:-14}"
+KEEP="${KEEP_DAYS:-7}"
 OUT=/backups
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
