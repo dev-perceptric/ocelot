@@ -62,6 +62,14 @@ Boards read through several calls (`src/lib/ats/readers.ts`) list every job but 
 - Discovery checks the name: a board whose company name isn't the company Ocelot looked for (the same name without words like "Inc" or "Careers", or that name plus one word) is left out. Page names like "HackerRank Careers" become "HackerRank".
 - Imported jobs keep their US states and Canadian provinces, read from the location text ("Austin, TX", "Remote - Texas") and their office cities.
 
+## When a system is down
+
+Sometimes a whole job board system goes offline. iCIMS did on 17 December 2026, after a security incident, and its board addresses stopped leading to a server. Before this rule, each listed board that couldn't be reached counted as looked at and waited 30 days, so an outage could cost a month.
+
+Now, when five known boards in a row on one system can't be reached (no server, no answer in 20 seconds, "out of service", or for iCIMS a page that isn't a job page), the system is left alone for 6 hours. Its boards keep their place, so they're read soon after it comes back. The wait is kept in memory, so a deploy starts it over with a few tries. One board that can't be reached on its own gets one more try before it counts as looked at, since an old address may be gone for good.
+
+Migration 083 gave the iCIMS boards that were looked at during the outage their turn back. When iCIMS returns, it's worth checking in Admin → Job boards that jobs come in, because its pages may have changed. This adds $0 a month at Beta and at Growth.
+
 ## Workday's security check
 
 Workday's three biggest data centers (`wd1`, `wd3` and `wd5`, 3,996 listed boards) are behind Cloudflare, a security service, and it blocks Ocelot. The answer is a "Security Check" page that only a browser gets past. It comes with code 429, which usually means "slow down", so until 29 December 2026 it was read that way, and a slower pace couldn't help. In a test that day, Node (what Ocelot uses) was turned away at all three while `wd12` answered normally.

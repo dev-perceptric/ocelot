@@ -14,6 +14,8 @@ let items: Item[] = [];
 let opened: string[] = [];
 let limited = false;
 let checks = 0;     // times a system behind a security check was asked
+let icims: "gone" | "busy" | "notice" = "gone"; // how iCIMS answers while it's down
+let tries = 0;      // times iCIMS was asked
 let lists = 0;      // pages of a Workday list asked for
 // Whose BambooHR board it is, by its address.
 const bamboos: Record<string, string> = { pines: "Pines Inc", oaks: "Oaks", oaksuk: "Oaks", itself: "BambooHR" };
@@ -62,6 +64,12 @@ before(async () => {
   board = createServer((req, res) => {
     const url = new URL(req.url!, "http://x");
     if (limited) { res.writeHead(429, { "Retry-After": "60" }); return res.end(); }
+    if (/^\/web\/[\w-]+\.icims\.com\//.test(url.pathname)) {
+      tries++;
+      if (icims === "gone") return void req.socket.destroy();
+      if (icims === "busy") { res.writeHead(503); return res.end(); }
+      return res.end("<h1>We'll be back soon</h1>");
+    }
     // A data center behind Cloudflare's security check, as Workday's wd1, wd3 and wd5 answer.
     if (/^\/web\/\w+\.wd7\./.test(url.pathname)) { checks++; res.writeHead(429, { "cf-mitigated": "challenge", "Content-Type": "text/html" }); return res.end("<title>Security Check</title>"); }
     if (url.pathname.startsWith("/web/acme.wd1.")) return void workday(req, res, url.pathname);
@@ -290,6 +298,29 @@ test("a data center that answers with a security check is left alone for a week,
   await assert.rejects(sync.syncSource(src), /security check/);
   assert.match(again().last_error, /blocking Ocelot with a security check/);
   sql("delete from blocked_lanes; delete from board_candidates where board like '%.wd7.%'");
+});
+
+test("one known board that can't be reached gets one more try; a whole system that's down keeps every board's place", async () => {
+  sql("delete from job_sources; update board_candidates set checked_at = now()");
+  const add = (from: number, to: number) => sql(`insert into board_candidates (slug, name, provider, board, found_by) select 'xi-' || g, 'Co ' || g, 'icims', 'careers-co' || g || '.icims.com', 'crawl' from generate_series(${from}, ${to}) g`);
+  const looked = () => sql("select count(*) from board_candidates where slug like 'xi-%' and checked_at is not null");
+  icims = "gone";
+  add(1, 1);
+  await discover.runDiscovery({ left: 100 });
+  assert.equal(looked(), "0", "one more try");
+  icims = "notice";
+  await discover.runDiscovery({ left: 100 });
+  assert.equal(looked(), "1", "then it counts as looked at");
+  icims = "busy";
+  add(2, 60);
+  tries = 0;
+  await discover.runDiscovery({ left: 100 });
+  assert.ok(tries >= 4 && tries <= 12, `stopped after a few tries (${tries})`);
+  assert.equal(looked(), "1", "no other board lost its place");
+  use("icims", "careers-acme.icims.com");
+  await assert.rejects(sync.syncSource(src), /icims is down/);
+  assert.equal(again().last_synced_at, src.last_synced_at, "a board already added is still due");
+  sql("delete from board_candidates where slug like 'xi-%'");
 });
 
 test("the hourly run syncs every board that's due, once", async () => {

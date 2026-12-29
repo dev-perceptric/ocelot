@@ -5,7 +5,7 @@
 
 import type { RawJob } from "./boards.ts";
 import { siteCompany } from "./names.ts";
-import { RateLimited } from "./pace.ts";
+import { RateLimited, Unreachable } from "./pace.ts";
 import { workdayRef } from "./plan.ts";
 
 export type Get = (url: string, init?: { post?: unknown; text?: boolean }) => Promise<unknown>;
@@ -346,6 +346,8 @@ async function icims(board: string, { get, wanted, need, maxNew }: ReadOpts): Pr
   let complete = false;
   for (let pr = 0; !complete && pr < 200; pr++) {
     const html = String(await get(`https://${board}/jobs/search?pr=${pr}&in_iframe=1`, { text: true }));
+    // Every iCIMS job page is built from parts named like this. Without one it's a notice, such as "down for maintenance".
+    if (pr === 0 && !html.includes("iCIMS_")) throw new Unreachable("icims");
     const found = [...html.matchAll(/<a[^>]+href="(https:\/\/[^"]+\/jobs\/(\d+)\/[^"?]+\/job)[^"]*"[^>]*>([\s\S]*?)<\/a>/gi)]
       .map(([, url, id, t]) => ({ url, id, title: strip(t).replace(/^job title\s*/i, "") }));
     // Past the last page there's nothing new.

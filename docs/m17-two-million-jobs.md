@@ -43,7 +43,7 @@ The server's database runs with 512 MB. The repo and every test use 2 GB. On 23 
 - **The first look.** `runDiscovery` had 8 minutes an hour, and each new board loaded up to 1,000 jobs before the next one got a turn, so the last run added 6. A board is now added after a look at 12 jobs, the normal sync loads the rest, and finding runs beside the sync the whole time.
 - **Workday counted as one system** in `runSources`, 4 boards at a time, though each of its data centers has its own pace. Each data center now has its own turn (`src/lib/ats/lanes.ts`).
 - **Workday's block (29 December 2026).** Its three biggest data centers (3,996 listed boards) turn Ocelot away with a security check, which first looked like "slow down". They're now left alone for a week at a time, and need Workday's permission or another source (`docs/job-boards.md`, "Workday's security check"). Until then, the goal of 4,000 Workday boards is out of reach.
-- **iCIMS.** Find the cause from `last_error` and fix it. On 28 December the error was "fetch failed": the 14 board addresses tried had no server address in public DNS.
+- **iCIMS.** It's down for everyone: iCIMS took all its products offline on 17 December 2026 after a security incident, with no return date as of 28 December. Its boards keep their place and are tried every few hours (`docs/job-boards.md`, "When a system is down").
 - **Restarts.** A deploy ends a run halfway, and the next one starts with the boards that have waited longest, so nothing is lost.
 - Done when no board has waited more than 48 hours and Workday has more than 4,000 boards in.
 
