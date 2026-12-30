@@ -6,11 +6,11 @@ Think about what a good customer would write in a job post. Here are a few examp
 
 | You sell | Good companies to look for | Filters |
 |---|---|---|
-| A Salesforce add-on | They use Salesforce and are hiring in sales | `tools`, `areas` |
-| Security audits | They're getting ready for SOC 2 | `topics` |
-| A tool that replaces HubSpot | They use HubSpot | `tools` |
-| Payroll for new countries | They're entering new markets | `signals` |
-| Training for new teams | They're making a first hire | `signals` |
+| A Salesforce add-on | They use Salesforce and are hiring in sales | `"tools": ["salesforce"], "areas": ["sales"]` |
+| Security audits | They're getting ready for SOC 2 | `"topics": ["soc_2"]` |
+| A tool that replaces HubSpot | They use HubSpot | `"tools": ["hubspot"]` |
+| Payroll for new countries | They're entering new markets | `"signals": ["entering_new_markets"]` |
+| Training for new teams | They're making a first hire | `"signals": ["first_hire"]` |
 
 [Tools, topics and signals](/docs/api/tools-and-topics) has the whole list to search.
 
@@ -24,9 +24,13 @@ Counting is free, so you can try out filters until the number feels right. If it
 
 This script counts first, then saves up to 50 companies in a file that opens in Excel or Google Sheets. Each new company costs {{company}} credits, so 50 cost up to 150.
 
-Change `FILTERS` to the companies you want, and `MOST` to how many.
+You'll need [a key](/docs/api/keys) saved as `OCELOT_API_KEY`, and either Node.js 18 or newer, or Python 3.9 or newer with the `requests` library.
+
+Change `FILTERS` to the companies you want, and `MOST` to how many. Then save the script as `find-companies.mjs` or `find-companies.py`, and run it with `node` or `python`.
 
 {{script find-companies}}
+
+Your list will be in `companies.csv`, in the same folder. The column "Why it's here" shows the tool, topic or signal that matched, and it's empty when your filters don't name one.
 
 ## Read the sentence first
 
@@ -48,6 +52,7 @@ For now, "new" can sometimes mean new to us. Our records only start in late 2026
 ## Leave some out
 
 - `without_tools` leaves out companies that already name a tool, such as your own product or one that rules you out.
+- `no_agencies` is meant for recruiting agencies. Very few are marked that way so far, so it's worth looking out for them in your list, because they name the tools their clients use.
 - `min_open_jobs` and `max_open_jobs` leave out companies that are too small or too big for you.
 
 Remember that a company can use a tool without writing about it. `without_tools` means that no job post has named it, which is a hint and never a promise.

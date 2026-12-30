@@ -6,6 +6,8 @@ Inside `/v1`, we don't rename or remove calls, filters, fields, error codes, or 
 
 If we ever need to change one of those, it'll go into a new version with its own address. That way, the code you've already written keeps working.
 
+If we ever had to close the API, we'd email you at least 90 days before and refund the bought credits you hadn't used. Big changes to the [API terms](/terms/api#changes) come with an email too, usually at least 30 days ahead.
+
 ## What we may add
 
 New things can show up at any time. A good rule is to have your code ignore anything it doesn't know, so an update never breaks it. We may add:
@@ -21,6 +23,7 @@ We may also make error messages clearer, so it helps to check `code` and leave t
 
 | Date | Change |
 |---|---|
+| 30 December 2026 | The script in [Find companies to sell to](/docs/api/find-companies) works with topics and signals as well as tools, and Excel shows its accents correctly. If you copied it before, it's worth getting it again. The API itself hasn't changed |
 | 23 December 2026 | [Find companies by website](/docs/api/companies-by-website), up to 100 at a time |
 | 23 December 2026 | A company search sends `matching_job`, the newest job that fits your job filters |
 | 23 December 2026 | The `job` behind each tool, topic and signal has `posted_at`, the day the employer posted it |

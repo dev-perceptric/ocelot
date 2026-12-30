@@ -1,7 +1,7 @@
 // Tells you when a company starts naming a tool. Run it once a day: node watch-companies.mjs
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-const TOOLS = ["salesforce", "hubspot"]; // The tools to watch for.
+const TOOLS = ["salesforce", "hubspot"]; // The tools to watch for, by id.
 const FILTERS = { countries: ["US", "CA"] };
 const FILE = "told.json"; // What you've already heard about.
 const API = "https://api.joinocelot.com/v1";

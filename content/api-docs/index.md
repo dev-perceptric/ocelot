@@ -15,6 +15,18 @@ An API is a way for your software to ask ours for data. You send a request to a 
 - **The format:** you send JSON and you get JSON back. JSON is a plain way to write data that every programming language can read.
 - **The cost:** a new job is 1 credit and a new company is 3. Counting, checking and looking things up are free. [Credits](/docs/api/credits) has the details.
 
+## Which call to start with
+
+It's easy to feel lost in a list of calls, so here's where most people begin:
+
+| What you'd like to do | Start here |
+|---|---|
+| Show fresh jobs on your site | [Search jobs](/docs/api/search-jobs) |
+| Take down jobs that have closed | [Check job status](/docs/api/job-status) |
+| Find companies that use a tool or plan a project | [Search companies](/docs/api/search-companies) |
+| Add hiring data to a list of customers | [Find companies by website](/docs/api/companies-by-website) |
+| See how big a market is before you pay | [Count companies](/docs/api/count-companies) |
+
 ## What each call does
 
 {{calls}}
@@ -22,5 +34,7 @@ An API is a way for your software to ask ours for data. You send a request to a 
 ## Where to go next
 
 Once you've made your first call, a guide will usually get you further than the reference pages. [Keep a job board up to date](/docs/api/job-board) and [Find companies to sell to](/docs/api/find-companies) both come with a script you can copy and run.
+
+It also helps to read [Where the data comes from](/docs/api/about-the-data) before you build something big, so you know what the data can and can't tell you.
 
 If you get stuck, write to hello@joinocelot.com and tell us what you're building. We're happy to help.

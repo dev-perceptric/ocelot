@@ -23,6 +23,8 @@ Change `FILTERS` near the top to the jobs you want. [Search jobs](/docs/api/sear
 
 The script saves everything in a file called `jobs.json`, so you can see it work without setting up a database. When you're ready, swap that part for your own.
 
+Save the script as `job-board.mjs` or `job-board.py`, and run it with `node job-board.mjs` or `python job-board.py`. At the end, it tells you how many open jobs you have.
+
 ## Why it goes back 2 days
 
 Ocelot reads most job boards about once a day. A job's `first_seen_at` is the moment we started reading that board, and it can take a few minutes until the job shows up in the API. If you asked only for jobs that are newer than your last run, you could miss some of those.
@@ -43,6 +45,12 @@ A job usually shows as closed within a day of when the employer takes it down.
 
 Sometimes a closed job opens again. It keeps its old `first_seen_at`, so a search for new jobs won't bring it back. The status check will, as long as you keep the ids of your closed jobs for a while.
 
+## When an employer edits a job
+
+An edited job keeps its `first_seen_at` too, so a search for new jobs won't bring you the changes. If you'd like fresh text and pay, get the job again with [Get one job](/docs/api/get-job). It's free for {{repeat}} days after you paid for it, and costs 1 credit after that.
+
+You don't need to do this for every job each day. Once a week is a good place to start. For some job boards, we only open a saved job again about every two weeks, so an edit can take that long to reach you.
+
 ## Run it every day
 
 On a server, a scheduler called cron can run it for you. This line runs it every day at 6:10 in the morning, server time:
@@ -56,5 +64,7 @@ If you'd rather not manage a server, GitHub Actions and most hosting services ca
 ## Send people to the employer
 
 Each job has an `apply_url`, which goes to the employer's own application page. It's best to send people there, since that's the only place their application counts.
+
+Before you open your site to visitors, take a minute to read [What you can do with the data](/docs/api/using-the-data). It has a few firm rules for showing jobs, such as how often to check for closed ones, and this script already helps you keep most of them.
 
 Once this runs smoothly, you could show more on each job. [What a job looks like](/docs/api/job-fields) lists everything you have to work with, from pay to the tools a job names.

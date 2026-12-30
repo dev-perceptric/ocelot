@@ -22,7 +22,19 @@ All times are in UTC, which is the same everywhere in the world. They look like 
 
 ## About the pay
 
-Pay comes from what the employer shows, in their own currency. We don't guess it and we don't convert it. A range can have only one end: a job that says "up to $95,000" has a `max` and no `min`.
+Pay comes from what the employer shows, in their own currency. We don't guess it and we don't convert it. A range can have only one end, so it helps to plan for each case when you show it:
+
+| `min` | `max` | You could show |
+|---|---|---|
+| 80000 | 95000 | $80,000 to $95,000 a year |
+| 80000 | null | From $80,000 a year |
+| null | 95000 | Up to $95,000 a year |
+
+When `pay` itself is `null`, the employer didn't show any. "Pay not listed" is a fair way to say that. Remember to use `currency` and `period` too, since $40 an hour and $40 a year are very different jobs.
+
+## About the place
+
+A remote job usually has an empty `places` list, and `countries` tells you where people can apply from. For an office job, `places` has the cities we know, and `countries` is where the office is. A smaller city may be missing from `places`, so `regions` or `countries` is a good thing to show when the list is empty.
 
 ## About the text
 

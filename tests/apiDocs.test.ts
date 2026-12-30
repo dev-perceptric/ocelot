@@ -34,6 +34,16 @@ test("the API takes every example in the docs", () => {
   assert.equal(NEXT_TEXT, writeNext(JOB_ROW.published_at!, JOB_ROW.id));
 });
 
+test("the API takes every search written out in a table or a sentence", () => {
+  let seen = 0;
+  for (const p of PAGES) for (const m of readFileSync(new URL(`../content/api-docs/${p.slug || "index"}.md`, import.meta.url), "utf8").matchAll(/`(\{ "[^`]+ \})`/g)) {
+    const send = JSON.parse(m[1].replace("COMPANY_ID", JOB_ROW.org!.id)), read = (p.slug === "search-companies" ? readCompanySearch : readSearch)(send);
+    assert.ok(read.ok, `${p.slug}: ${m[1]} ${read.ok ? "" : read.message}`);
+    seen++;
+  }
+  assert.ok(seen >= 8);
+});
+
 // The names in an answer, all the way down. Lists show their first one.
 const same = (value: unknown, fields: Field[], at: string) => {
   assert.deepEqual(Object.keys(value as object), fields.map((f) => f.name), at);
