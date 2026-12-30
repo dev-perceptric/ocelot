@@ -35,6 +35,18 @@ If you write code with an assistant such as Claude, ChatGPT or Cursor, give it t
 https://joinocelot.com/docs/api/llms.txt
 ```
 
-You can paste the address into your chat and say what you'd like to build. Each page also has a **View as text** link, for when you only need one.
+You can paste the address into your chat and say what you'd like to build. For example:
+
+```text title="A first message to try"
+Read https://joinocelot.com/docs/api/llms.txt, then write a Python script that
+saves new sales jobs in Canada to a CSV file every day. Count the jobs before
+searching, read the key from OCELOT_API_KEY, and only use filters in the docs.
+```
+
+Asking it to count first is a good habit, because you'll see what a script would cost before it spends anything.
+
+Each page also has a **View as text** link, for when you only need one. You can get there by adding `.md` to the page's address too, such as `/docs/api/search-jobs.md`.
 
 Please keep your key out of the chat. The assistant can write code that reads `OCELOT_API_KEY`, and it never needs to see the key itself.
+
+When the code is ready, try it with a small `limit` and compare the answer with [What a job looks like](/docs/api/job-fields). Assistants are quick, and they still slip now and then.

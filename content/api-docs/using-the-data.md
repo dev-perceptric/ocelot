@@ -35,10 +35,20 @@ Someone may spend an evening on an application, so these rules are firm:
 
 Sometimes a company or a person asks us to take something out. There are two ways you'll hear about it:
 
-- **The job's status is `removed`.** Please stop showing it, and delete your copy within 7 days.
+- **The job's status is removed.** Please stop showing it, and delete your copy within 7 days.
 - **We email you a list of ids.** A name was taken out of those jobs, so get them again with [Get one job](/docs/api/get-job) and replace your copy within 7 days. It's free for the jobs in that email.
 
 If you keep jobs without showing them, a check once a month is enough.
+
+## Before you go live
+
+If you're building something that shows jobs, here's a short list to go through first:
+
+- Each job links to the employer's page, and the link works.
+- Your program checks for closed jobs, ideally once a day.
+- A `removed` job disappears from your site, and your copy is deleted too.
+- Lists of companies by tool, topic or signal can only be seen after logging in.
+- The email address on your Ocelot account is one that someone reads, because that's where we send the lists of ids.
 
 ## Not sure about your idea?
 

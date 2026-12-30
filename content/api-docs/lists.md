@@ -17,6 +17,10 @@ The answer above shows one line from each list, and the real one is much longer.
 
 {{fields}}
 
+Each line has an `id` and a `name`. In a menu, show your users the name and send us the id. For example, someone picks "Sales operations", and your code sends `sales_ops`.
+
+Cities have a `country` and roles have an `area`, so you can shorten a second menu once someone has picked from the first.
+
 We add to these lists now and then, and we never rename or remove an id. If you save a copy, getting a new one once a week is plenty.
 
 {{problems}}

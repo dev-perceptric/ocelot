@@ -12,6 +12,8 @@ Because each job comes from the company itself, you won't see copies from other 
 
 We read most job boards about once a day. That means a new job can take up to a day to show up, and a closed one can stay open for about that long.
 
+Edits can take longer. When an employer changes a job that's already up, most boards show us the next time we read them. On some systems we have to open each job by itself, and we do that about every two weeks.
+
 We look for tools, topics and signals about once a day as well, so those can be a day behind the jobs.
 
 ## How far back it goes
@@ -39,6 +41,10 @@ We'd rather leave a field empty than guess, so `null` means that we weren't sure
 - **A company we don't have may still be hiring.** We don't read every job board system, and some companies build their own.
 - **A tool that isn't listed may still be in use.** Companies don't write about everything they use.
 - **An open job may already be filled.** Employers sometimes leave a post up for a while.
+
+## How to check something yourself
+
+You never have to take our word for it. Each job has a `url` that leads to the employer's own post, and each tool, topic and signal has the newest `job` that says it. If you're about to make a big decision, it's worth opening a few of them first.
 
 ## People's details
 

@@ -8,9 +8,17 @@ Many companies share a name, while a website usually belongs to one company. Tha
 2. It gets back the companies we know, which cost {{company}} credits each the first time.
 3. It tells you which websites had no match. Those cost nothing.
 
+You'll need [a key](/docs/api/keys) saved as `OCELOT_API_KEY`, and either Node.js 18 or newer, or Python 3.9 or newer with the `requests` library. Put your own websites in `WEBSITES`, near the top.
+
 {{script look-up-companies}}
 
-You'll need [a key](/docs/api/keys) saved as `OCELOT_API_KEY`, and either Node.js 18 or newer, or Python 3.9 or newer with the `requests` library.
+## Try a few first
+
+There isn't a free count for this one, so it helps to start with 10 or 20 websites. That shows you how many of your companies we have, and from there you can guess the cost of the whole list. For example, if 6 out of 20 match, a list of 500 would have about 150 matches and cost about 450 credits.
+
+If a group of websites costs more than you have left, nothing is sent and nothing is charged. The error says how many companies you can afford.
+
+A common slip is to leave an email address or an empty line in the list. One entry that isn't a website stops the whole call, so it's worth a quick look before you run it. Nothing is charged when that happens, and the message says which one it was.
 
 ## When there's no match
 

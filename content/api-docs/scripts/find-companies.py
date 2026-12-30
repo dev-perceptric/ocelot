@@ -32,19 +32,28 @@ def call(path, body=None):
 count = call("companies/count", FILTERS)["count"]
 print(f"{count} companies fit. Getting up to {MOST} of them.")
 
+asked = [x.lower() for name in ("tools", "all_tools", "topics", "signals") for x in FILTERS.get(name, [])]
+
+
+def reason(company):
+    """The first tool, topic or signal you asked for that the company has, by its id or its name."""
+    everything = company["tools"] + company["topics"] + company["signals"]
+    return next((x for x in everything if x["id"] in asked or x["name"].lower() in asked), {})
+
+
 rows = []
 page = {"next": None}
 while len(rows) < MOST:
     page = call("companies/search", {**FILTERS, "limit": min(100, MOST - len(rows)), "next": page["next"]})
     for company in page["companies"]:
-        tool = next(t for t in company["tools"] if t["id"] in FILTERS["tools"])
-        job = tool["job"] or {}
-        rows.append([company["name"], company["website"], company["open_jobs"], tool["name"], tool["quote"], job.get("url")])
+        why = reason(company)
+        job = why.get("job") or company["matching_job"] or {}
+        rows.append([company["name"], company["website"], company["open_jobs"], why.get("name"), why.get("quote"), job.get("url")])
     if not page["next"]:
         break
 
-with open("companies.csv", "w", newline="", encoding="utf-8") as file:
+with open("companies.csv", "w", newline="", encoding="utf-8-sig") as file:  # The -sig helps Excel show accents.
     writer = csv.writer(file)
-    writer.writerow(["Company", "Website", "Open jobs", "Tool", "What the job post says", "Job post"])
+    writer.writerow(["Company", "Website", "Open jobs", "Why it's here", "What the job post says", "Job post"])
     writer.writerows(rows)
 print(f"Saved {len(rows)} companies in companies.csv.")

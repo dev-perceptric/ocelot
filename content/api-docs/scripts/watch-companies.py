@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-TOOLS = ["salesforce", "hubspot"]  # The tools to watch for.
+TOOLS = ["salesforce", "hubspot"]  # The tools to watch for, by id.
 FILTERS = {"countries": ["US", "CA"]}
 FILE = "told.json"  # What you've already heard about.
 API = "https://api.joinocelot.com/v1"

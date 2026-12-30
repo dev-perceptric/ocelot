@@ -26,18 +26,22 @@ async function call(path, body) {
 const { count } = await call("companies/count", FILTERS);
 console.log(`${count} companies fit. Getting up to ${MOST} of them.`);
 
-const rows = [["Company", "Website", "Open jobs", "Tool", "What the job post says", "Job post"]];
+// The first tool, topic or signal you asked for that the company has, by its id or its name.
+const asked = ["tools", "all_tools", "topics", "signals"].flatMap((name) => FILTERS[name] ?? []).map((x) => x.toLowerCase());
+const reason = (company) => [...company.tools, ...company.topics, ...company.signals].find((x) => asked.includes(x.id) || asked.includes(x.name.toLowerCase()));
+
+const rows = [["Company", "Website", "Open jobs", "Why it's here", "What the job post says", "Job post"]];
 let next = null, got = 0;
 do {
   const page = await call("companies/search", { ...FILTERS, limit: Math.min(100, MOST - got), next });
   for (const company of page.companies) {
-    const tool = company.tools.find((t) => FILTERS.tools.includes(t.id));
-    rows.push([company.name, company.website, company.open_jobs, tool.name, tool.quote, tool.job?.url]);
+    const why = reason(company), job = why?.job ?? company.matching_job;
+    rows.push([company.name, company.website, company.open_jobs, why?.name, why?.quote, job?.url]);
   }
   got += page.companies.length;
   next = page.next;
 } while (next && got < MOST);
 
 const cell = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-writeFileSync("companies.csv", rows.map((row) => row.map(cell).join(",")).join("\n"));
+writeFileSync("companies.csv", "\ufeff" + rows.map((row) => row.map(cell).join(",")).join("\n")); // \ufeff helps Excel show accents.
 console.log(`Saved ${got} companies in companies.csv.`);
