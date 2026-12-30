@@ -3,8 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  // The résumé builder reads its font files at run time (src/lib/resumeFonts.ts), and the docs their words (src/lib/apiDocs/content.ts).
-  outputFileTracingIncludes: { "/app/resumes/**": ["./assets/fonts/**"], "/docs/**": ["./content/api-docs/**"] },
+  // The résumé builder reads its font files at run time (src/lib/resumeFonts.ts), the docs their words (src/lib/apiDocs/content.ts),
+  // and the sitemap the blog's posts (src/lib/blog.ts).
+  outputFileTracingIncludes: { "/app/resumes/**": ["./assets/fonts/**"], "/docs/**": ["./content/api-docs/**"], "/sitemap/**": ["./content/blog/**"], "/blog/**": ["./content/blog/**"] },
   async redirects() {
     return [
       { source: "/docs", destination: "/docs/api", permanent: false },

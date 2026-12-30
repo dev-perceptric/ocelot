@@ -86,6 +86,7 @@ export function SiteFooter() {
           <Link href="/jobs" className="hover:text-ink">Find jobs</Link>
           <Link href="/companies" className="hover:text-ink">Companies</Link>
           <Link href="/pricing" className="hover:text-ink">Pricing</Link>
+          <Link href="/blog" className="hover:text-ink">Blog</Link>
           <Link href="/post-a-job" className="hover:text-ink">Post a job</Link>
           <Link href="/early-access" className="hover:text-ink">Early access</Link>
           <Link href="/login" className="hover:text-ink">Log in</Link>

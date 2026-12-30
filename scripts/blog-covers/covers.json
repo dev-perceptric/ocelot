@@ -1,0 +1,4 @@
+[
+  {"slug": "builtwith-alternatives", "type": "alternatives", "subject": "builtwith", "others": ["ocelot", "wappalyzer", "theirstack", "sumble"], "tone": "yolk"},
+  {"slug": "best-job-posting-sites", "type": "list", "tools": ["ocelot", "indeed", "linkedin", "ziprecruiter", "wellfound"], "tone": "paper", "take": 3}
+]
