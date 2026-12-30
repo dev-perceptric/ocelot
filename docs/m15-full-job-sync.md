@@ -84,7 +84,7 @@ The database is ready for it. The known boards aren't: they have roughly 1 milli
 
 `docker exec sb-ocelot-db-1 psql -U postgres -c "update app_settings set max_imported_jobs = 2000000"`
 
-Closed jobs are kept, because they're the history the paid data needs. The database and its 14 nightly backups keep growing with them, so check Free disk in Admin → Overview once a week at first.
+Closed jobs are kept, because they're the history the paid data needs. The database and its 7 nightly backups keep growing with them, so check Free disk in Admin → Overview once a week at first.
 
 ## Good to know
 

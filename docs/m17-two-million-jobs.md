@@ -79,7 +79,7 @@ Sample iCIMS, Dayforce, JOIN, Taleo and SuccessFactors, then build in order of j
 - The same tests as today's readers: whole list read, closed only when it left the board, a failed page changes nothing.
 
 ## The server
-Measured with 2 million jobs in a 2 GB database: 23 GB of disk. 14 nightly backups are an estimated 60 to 110 GB. The server had 270 GB free of 467 GB on 23 December, shared with the other apps. Closed jobs stay, so the database keeps growing after 2 million; check free disk monthly.
+Measured with 2 million jobs in a 2 GB database: 23 GB of disk. A nightly backup was 3 GB on 29 December, with 763,000 live jobs, so the 7 kept take about 21 GB, and an estimated 30 to 55 GB at 2 million. The server had 142 GB free of 467 GB on 29 December, shared with the other apps. Closed jobs stay, so the database keeps growing after 2 million; check free disk monthly.
 
 ## Running cost
 
