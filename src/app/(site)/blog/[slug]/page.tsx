@@ -5,22 +5,23 @@ import { notFound } from "next/navigation";
 import { PostCard } from "@/components/blog/Cards";
 import { Contents } from "@/components/blog/Contents";
 import { Door, PostBody } from "@/components/blog/PostBody";
-import { allPosts, cardOf, longDate, postData, TOPICS } from "@/lib/blog";
+import { allPosts, cardOf, livePosts, longDate, postData, TOPICS } from "@/lib/blog";
 import { SITE_URL } from "@/lib/env";
 
-// Every post is made ahead of time, when the site is built.
+// Every post is made when the site is built, and checked again every 5 minutes. One that's still waiting for its time answers "not found".
+export const revalidate = 300;
 export const dynamicParams = false;
 export const generateStaticParams = () => allPosts().map((p) => ({ slug: p.slug }));
 
 type Props = { params: Promise<{ slug: string }> };
-const find = async (params: Props["params"]) => { const { slug } = await params; return allPosts().find((p) => p.slug === slug); };
+const find = async (params: Props["params"]) => { const { slug } = await params; return livePosts().find((p) => p.slug === slug); };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = await find(params);
   if (!post) return {};
   return {
     title: { absolute: post.seo }, description: post.description, alternates: { canonical: `/blog/${post.slug}` },
-    openGraph: { siteName: "Ocelot", type: "article", title: post.title, description: post.description, url: `/blog/${post.slug}`, publishedTime: post.date, modifiedTime: post.updated, images: [{ url: `/blog/${post.slug}.jpg`, width: 1200, height: 630, alt: post.alt }] },
+    openGraph: { siteName: "Ocelot", type: "article", title: post.title, description: post.description, url: `/blog/${post.slug}`, publishedTime: post.publish, modifiedTime: post.updated, images: [{ url: `/blog/${post.slug}.jpg`, width: 1200, height: 630, alt: post.alt }] },
     twitter: { card: "summary_large_image", images: [`/blog/${post.slug}.jpg`] },
   };
 }
@@ -29,7 +30,7 @@ export default async function BlogPost({ params }: Props) {
   const post = await find(params);
   if (!post) notFound();
   const heads = post.blocks.flatMap((b) => (b.kind === "heading" && (b.level === 2 || /^\d+\. /.test(b.text)) ? [{ id: b.id, text: b.text, sub: b.level === 3 }] : []));
-  const others = allPosts().filter((p) => p.slug !== post.slug);
+  const others = livePosts().filter((p) => p.slug !== post.slug);
   const more = [...post.related.flatMap((s) => others.filter((p) => p.slug === s)), ...others.filter((p) => !post.related.includes(p.slug)).sort((a, b) => Number(b.topic === post.topic) - Number(a.topic === post.topic))].slice(0, 3);
   const json = JSON.stringify({ "@context": "https://schema.org", "@graph": postData(post, SITE_URL) }).replace(/</g, "\\u003c");
   return (

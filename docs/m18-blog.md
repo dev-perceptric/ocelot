@@ -6,8 +6,8 @@ Goal: people comparing hiring data tools or job posting sites find an honest gui
 
 | Item | Detail |
 |---|---|
-| Posts | One Markdown file in `content/blog/`. The file name is the address. Pages are made when the site is built, so a new post goes live with a deploy |
-| Top lines | `title`, `seo` (60 letters at most), `description` (80 to 160), `lead`, `topic` (data or hiring), `kind` (best-of, alternatives or versus), `date`, `updated`, `alt` (what the cover shows), `related` (addresses, optional) |
+| Posts | One Markdown file in `content/blog/`. The file name is the address. Pages are made when the site is built and checked again every 5 minutes, so a post that's on `main` early appears by itself once its time comes |
+| Top lines | `title`, `seo` (60 letters at most), `description` (80 to 160), `lead`, `topic` (data or hiring), `kind` (best-of, alternatives or versus), `publish` (the moment it goes live, in UTC, copied from the plan), `updated`, `alt` (what the cover shows), `related` (addresses, optional) |
 | Words | The same small Markdown as the docs (`src/lib/apiDocs/markdown.ts`): headings, text, lists, tables, bold and links |
 | Tools | A `### 1. Name` heading. Its logo is `public/blog/logos/<name>.webp`, 96 by 96 |
 | Parts | `{{shot file \| address \| caption}}` for `public/blog/shots/<file>.webp` (1440 by 900), `{{pros}}` and `{{cons}}` above a list, `{{ours}}` under Ocelot's heading, `{{cta}}` for an extra sign-up card (each post ends with one) |
@@ -18,9 +18,9 @@ Goal: people comparing hiring data tools or job posting sites find an honest gui
 
 ## The plan
 
-`content/blog-plan.csv` has 200 posts for people close to choosing a tool, in 8 batches of 25. The order favors topics where Ocelot does the job, people search for it and the search results aren't crowded. `volume` is searches a month in the US and `difficulty` is out of 100, both from DataForSEO in December 2026. An empty cell means it had no number. `ocelot` says where we belong in the list: `lead`, `middle` or `last`. `tools` is a starting list to check before writing.
+`content/blog-plan.csv` has 200 posts for people close to choosing a tool, going live 3 to 5 a day from 31 December 2026 to 18 February 2027, at random times between 8 am and 8 pm in New York (`publish`, in UTC). The order favors topics where Ocelot does the job, people search for it and the search results aren't crowded. `volume` is searches a month in the US and `difficulty` is out of 100, both from DataForSEO in December 2026. An empty cell means it had no number. `ocelot` says where we belong in the list: `lead`, `middle` or `last`. `tools` is a starting list to check before writing.
 
-When a post is written, add its count to the title and set `status` to `written`.
+A daily scheduled task writes the posts that are due next, following `docs/blog-writing.md`, and pushes them to `main`. When a post is written, add its count to the title and set `status` to `written`.
 
 ## Rules for a post
 

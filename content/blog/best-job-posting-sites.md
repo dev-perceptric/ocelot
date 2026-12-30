@@ -5,7 +5,7 @@ description: Compare 10 job posting sites for employers in 2027, with real price
 lead: You don't need to post everywhere. This guide helps you choose one big site and one that fits your role.
 topic: hiring
 kind: best-of
-date: 2026-12-30
+publish: 2026-12-30T07:24:00Z
 updated: 2026-12-30
 alt: A checklist on a yellow disc, with the Ocelot, Indeed, LinkedIn, ZipRecruiter and Wellfound logos around it
 related: builtwith-alternatives

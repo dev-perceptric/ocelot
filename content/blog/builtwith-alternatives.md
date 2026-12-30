@@ -5,7 +5,7 @@ description: Compare 10 BuiltWith alternatives by data source, price and catch, 
 lead: BuiltWith reads websites. If the tools you care about never show up on one, it helps to know where else you can look.
 topic: data
 kind: alternatives
-date: 2026-12-30
+publish: 2026-12-30T07:24:00Z
 updated: 2026-12-30
 alt: The BuiltWith logo next to a yellow block with the Ocelot logo, and the Wappalyzer, TheirStack and Sumble logos behind them
 related: best-job-posting-sites

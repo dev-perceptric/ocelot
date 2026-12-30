@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { inline, type Block } from "../src/lib/apiDocs/markdown.ts";
-import { allPosts, faqOf, logoOf, picksOf, postData, readPost, shotExists } from "../src/lib/blog.ts";
+import { allPosts, faqOf, livePosts, logoOf, picksOf, postData, readPost, shotExists } from "../src/lib/blog.ts";
 import { PAGES, pathOf } from "../src/lib/apiDocs/pages.ts";
 import { SIGNAL_PAGES } from "../src/lib/signalPages.ts";
 import { SOLUTIONS } from "../src/lib/solutions.ts";
@@ -37,6 +37,7 @@ test("every link inside a post goes somewhere", () => {
     ...PAGES.map((p) => pathOf(p.slug)), ...SOLUTIONS.map((s) => `/solutions/${s.slug}`), ...SIGNAL_PAGES.map((s) => `/signals/${s.slug}`), ...posts.map((p) => `/blog/${p.slug}`)]);
   for (const p of posts) {
     for (const s of p.related) assert.ok(slugs.has(s), `${p.slug}: related ${s}`);
+    for (const l of p.blocks.flatMap(wordsOf).flatMap(inline)) if (l.kind === "link" && l.href.startsWith("/blog/")) assert.ok((posts.find((x) => `/blog/${x.slug}` === l.href)?.publish ?? "z") <= p.publish, `${p.slug}: ${l.href} goes live later than this post`);
     for (const l of p.blocks.flatMap(wordsOf).flatMap(inline)) if (l.kind === "link") assert.ok(l.href.startsWith("https://") || known.has(l.href.replace(/[?#].*$/, "")), `${p.slug}: ${l.href}`);
     const ids = p.blocks.flatMap((b) => (b.kind === "heading" ? [b.id] : []));
     assert.equal(new Set(ids).size, ids.length, `${p.slug} has two headings with the same address`);
@@ -66,10 +67,18 @@ test("a post with something missing at the top is refused", () => {
   assert.throws(() => readPost("x", "---\ntitle: A\n---\nWords"), /missing/);
 });
 
+test("a post stays hidden until its time", () => {
+  const last = posts[0], at = Date.parse(last.publish);
+  assert.ok(!livePosts(at - 1).some((p) => p.slug === last.slug));
+  assert.ok(livePosts(at).some((p) => p.slug === last.slug));
+});
+
 test("the plan has 200 different posts, and marks the written ones", () => {
   const [head, ...rows] = readFileSync(`${root}content/blog-plan.csv`, "utf8").trim().split("\n");
   const at = head.split(",").indexOf("slug"), end = head.split(",").indexOf("status");
   const cells = rows.map((r) => r.match(/("([^"]|"")*"|[^,]*)(,|$)/g)!.map((c) => c.replace(/,$/, "")));
   assert.equal(new Set(cells.map((c) => c[at])).size, 200);
+  const when = head.split(",").indexOf("publish");
+  for (const p of posts) assert.equal(cells.find((c) => c[at] === p.slug)?.[when], p.publish, `${p.slug}: the plan and the post give different times`);
   assert.deepEqual(cells.filter((c) => c[end] === "written").map((c) => c[at]).sort(), readdirSync(`${root}content/blog`).map((f) => f.slice(0, -3)).sort());
 });

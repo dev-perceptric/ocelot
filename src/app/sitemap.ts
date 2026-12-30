@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { PAGES, pathOf } from "@/lib/apiDocs/pages";
-import { allPosts } from "@/lib/blog";
+import { livePosts } from "@/lib/blog";
 import { SITE_URL } from "@/lib/env";
 import { hiringAgencies, hiringCompanies } from "@/lib/queries";
 import { AREAS } from "@/lib/seo";
@@ -33,7 +33,7 @@ export default async function sitemap({ id }: { id: Promise<string> }): Promise<
       ...["/solutions", ...SOLUTIONS.map((s) => `/solutions/${s.slug}`), "/signals", ...SIGNAL_PAGES.map((s) => `/signals/${s.slug}`)].map((p) => ({ url: `${SITE_URL}${p}`, changeFrequency: "monthly" as const })),
       ...PAGES.map((p) => ({ url: `${SITE_URL}${pathOf(p.slug)}`, changeFrequency: "weekly" as const })),
       { url: `${SITE_URL}/blog`, changeFrequency: "weekly" },
-      ...allPosts().map((p) => ({ url: `${SITE_URL}/blog/${p.slug}`, lastModified: p.updated })),
+      ...livePosts().map((p) => ({ url: `${SITE_URL}/blog/${p.slug}`, lastModified: p.updated })),
       { url: `${SITE_URL}/early-access`, changeFrequency: "monthly" },
       { url: `${SITE_URL}/pricing`, changeFrequency: "monthly" },
       { url: `${SITE_URL}/post-a-job`, changeFrequency: "monthly" },
