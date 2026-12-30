@@ -149,7 +149,7 @@ export function JobList({ jobs: given, states: givenStates, signedIn, panelTop =
           </p>
         ) : null}
         {jobs.map((job) => (
-          <div key={job.id} data-slug={job.slug}>
+          <div key={job.id} data-slug={job.slug} className="scroll-mb-4 scroll-mt-40">
             <JobCard job={job} company={job.org?.name ?? ""} agency={job.org?.agency?.name} logo={job.org?.logo_url} state={states[job.id] ?? null} signedIn={signedIn}
               selected={open === job.slug} notes={notes[job.id]} seen={seen.has(job.id)} outside={outside[job.id] ?? null}
               onHide={hideable ? (what) => void hide(job, what) : undefined}

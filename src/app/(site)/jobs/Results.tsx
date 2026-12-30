@@ -10,8 +10,7 @@ import { filtersQuery, payLabel, POSTED_LABEL, readFilters, type Filters as F, t
 import { searchHref } from "@/lib/seo";
 import { categoryName, industryName, roleName } from "@/lib/taxonomy";
 import { currentUser } from "@/lib/supabase/server";
-import { SortPicker } from "./Filters";
-import { StickyFilters } from "./StickyFilters";
+import { FilterBar, SortPicker } from "./Filters";
 import { EndlessList } from "./EndlessList";
 import { JobList } from "./JobList";
 import { SearchBox } from "./SearchBox";
@@ -95,12 +94,14 @@ export async function JobResults({ filters: f, page, heading, intro, footer, bas
   return (
     <div className={base ? "" : "mx-auto max-w-[1200px] px-5 py-10 md:px-8 md:py-12"}>
       {heading}
-      {/* Keep the other filters when searching again. */}
-      {front ? null : <SearchBox key={f.q} q={f.q} keep={[...new URLSearchParams(filtersQuery({ ...f, q: "" }).slice(1))]} className="mt-6" />}
       {intro}
 
-      {/* The filters stay at the top of the screen while the list scrolls under them. */}
-      <div className="sticky top-0 z-30 -mx-5 mt-4 border-b border-border bg-surface px-5 py-3 md:-mx-8 md:px-8"><StickyFilters filters={f} /></div>
+      {/* The search box and filters stay at the top of the screen while the list scrolls under them. Searching again
+          keeps the other filters. */}
+      <div className="sticky top-0 z-30 -mx-5 mt-4 flex flex-col gap-3 border-b border-border bg-surface px-5 py-3 md:-mx-8 md:px-8">
+        <SearchBox key={f.q} q={f.q} keep={[...new URLSearchParams(filtersQuery({ ...f, q: "" }).slice(1))]} compact />
+        <FilterBar filters={f} />
+      </div>
 
       {user ? (
         <nav aria-label="Your jobs" className="mt-5 flex gap-6 overflow-x-auto border-b border-border">
@@ -138,9 +139,9 @@ export async function JobResults({ filters: f, page, heading, intro, footer, bas
       </div> : null}
       {tracked ? <p className="mt-5 text-meta text-muted" role="status">{total ? `${total.toLocaleString("en-US")} live ${total === 1 ? "job" : "jobs"} in your tracker` : ""}</p> : null}
       {hiddenRows ? null : front && !user && jobs.length ? (
-        <EndlessList first={jobs} states={{}} total={total} signedIn={false} panelTop="top-24 max-h-[calc(100vh-7rem)]" />
+        <EndlessList first={jobs} states={{}} total={total} signedIn={false} panelTop="top-40 max-h-[calc(100vh-11rem)]" />
       ) : jobs.length ? (
-        <JobList jobs={jobs} states={states} signedIn={Boolean(user)} panelTop="top-24 max-h-[calc(100vh-7rem)]"
+        <JobList jobs={jobs} states={states} signedIn={Boolean(user)} panelTop="top-40 max-h-[calc(100vh-11rem)]"
           notes={hasPrefs(prefs) ? Object.fromEntries(jobs.map((j) => [j.id, matchNotes(j, prefs)])) : {}}
           viewed={layer.viewed} outside={layer.outside} hideable={Boolean(user) && searching} />
       ) : tracked ? (

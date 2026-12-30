@@ -8,7 +8,8 @@ import { suggest, type Suggestion } from "./actions";
 
 // The Find jobs search box. While someone types it suggests job titles and companies with live jobs; an empty box
 // offers the last searches made on this device. Arrow keys move through the list, Enter picks, Esc closes.
-// Give it key={q} so a new search starts from the new words.
+// Give it key={q} so a new search starts from the new words. compact keeps it on one line on phones, with an icon
+// for the button, for the bar that stays at the top of the list.
 const RECENT_KEY = "ocelot:recent-searches";
 
 function readRecent(): string[] {
@@ -25,8 +26,8 @@ function remember(q: string) {
 
 type Option = { key: string; label: string; meta?: string; kind: "title" | "company" | "recent"; go: () => void };
 
-export function SearchBox({ q = "", keep = [], className = "", autoFocus = false, button = "primary" }: {
-  q?: string; keep?: [string, string][]; className?: string; autoFocus?: boolean; button?: "primary" | "secondary";
+export function SearchBox({ q = "", keep = [], className = "", compact = false, button = "primary" }: {
+  q?: string; keep?: [string, string][]; className?: string; compact?: boolean; button?: "primary" | "secondary";
 }) {
   const router = useRouter();
   // Inside the job search workspace, searching stays there (docs/m9-job-search.md).
@@ -67,7 +68,7 @@ export function SearchBox({ q = "", keep = [], className = "", autoFocus = false
   const showing = open && options.length > 0;
 
   return (
-    <form ref={formRef} action={base} role="search" className={`relative flex max-w-[860px] flex-col gap-3 sm:flex-row ${className}`}
+    <form ref={formRef} action={base} role="search" className={`relative flex max-w-[860px] ${compact ? "gap-2 sm:gap-3" : "flex-col gap-3 sm:flex-row"} ${className}`}
       onSubmit={(e) => { e.preventDefault(); submit(text); }}>
       <div className="relative w-full">
         <label htmlFor={`${id}-q`} className="sr-only">Role, company, or keyword</label>
@@ -76,7 +77,6 @@ export function SearchBox({ q = "", keep = [], className = "", autoFocus = false
           aria-activedescendant={showing && active >= 0 ? `${id}-o${active}` : undefined}
           className={inputClass}
           onChange={(e) => { setText(e.target.value); setOpen(true); setActive(-1); }}
-          autoFocus={autoFocus}
           onFocus={() => { setRecent(readRecent()); setOpen(true); }}
           onBlur={() => setTimeout(() => setOpen(false), 120)}
           onKeyDown={(e) => {
@@ -111,7 +111,12 @@ export function SearchBox({ q = "", keep = [], className = "", autoFocus = false
           </ul>
         ) : null}
       </div>
-      <Button type="submit" variant={button} className="h-12 sm:w-56">Find jobs</Button>
+      {compact ? (
+        <Button type="submit" variant={button} className="h-12 shrink-0 max-sm:w-12 max-sm:px-0 sm:w-56" aria-label="Find jobs">
+          <Search size={20} strokeWidth={2} aria-hidden className="sm:hidden" />
+          <span className="hidden sm:inline">Find jobs</span>
+        </Button>
+      ) : <Button type="submit" variant={button} className="h-12 sm:w-56">Find jobs</Button>}
     </form>
   );
 }
