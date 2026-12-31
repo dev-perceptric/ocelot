@@ -10,7 +10,7 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy"
-      updated="28 December 2026"
+      updated="31 December 2026"
       intro={<p>Ocelot is a job marketplace and a private job search workspace at joinocelot.com. This page explains what we collect, why, who can see it, and how you stay in control. Questions: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>}
       sections={[
         {
@@ -56,6 +56,7 @@ export default function Privacy() {
                 <li>OVHcloud: the server that runs the website, the database, sign-in and file storage.</li>
                 <li>Amazon Web Services: sending email.</li>
                 <li>Stripe: taking card payments. It gets your email address, your card details and what you&apos;re buying.</li>
+                <li>Cloudflare: checking that a person, and no bot, is signing up or logging in. It gets your IP address and some details about your browser.</li>
                 <li>Google: only if you choose to sign in with Google.</li>
                 <li>Anthropic (the Claude AI): only when you run a résumé check on a job page. We send that résumé&apos;s text and the job post to get the result. Companies never see your checks.</li>
               </ul>

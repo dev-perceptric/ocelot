@@ -1,5 +1,6 @@
 import { Bookmark, Briefcase, ListChecks, Search, Users } from "lucide-react";
 import Link from "next/link";
+import { BotCheck } from "@/components/BotCheck";
 import { Button } from "@/components/ui";
 import { signInWithGoogle } from "./actions";
 
@@ -39,7 +40,7 @@ export function AuthShell({ next, children }: { next: string; children: React.Re
       </aside>
       <div className="flex justify-center px-5 py-12 md:py-16 lg:items-center">
         <div className="w-full max-w-[420px]">
-          {children}
+          <BotCheck siteKey={process.env.TURNSTILE_SITE_KEY ?? ""}>{children}</BotCheck>
           <p className="mt-8 text-meta text-muted">
             By continuing, you agree to the <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy" className="underline">Privacy</Link> page.
           </p>

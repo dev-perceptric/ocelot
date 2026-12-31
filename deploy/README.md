@@ -125,6 +125,28 @@ Bounces and spam reports come to `/api/email/events` and show in the app's log w
 Claritia, under Emails, Transactional, Logs. To go back to the sign-in server's own SMTP, delete the override file and
 run `docker compose up -d auth` in `/docker/sb-ocelot`.
 
+## 8d. The bot check
+
+Cloudflare Turnstile checks that a person is signing up, logging in, asking for a code or resetting a password. Most
+people never see it. It's free. The sign-in server enforces it, so bots that skip our forms are stopped too.
+
+1. In Cloudflare, open Turnstile, choose Add widget, name it Ocelot, add the hostname `joinocelot.com` and keep Managed.
+2. Copy the site key and the secret key, then run this on the server:
+
+```bash
+docker run --rm --entrypoint cat ghcr.io/dev-perceptric/ocelot-web:latest bot-check.sh > ocelot-bot-check.sh && sudo bash ocelot-bot-check.sh
+```
+
+It shows the check on the site first, then has the sign-in server ask for it, and asks you to log in to try it. If you
+don't answer yes within 10 minutes, it turns itself off again, so wrong keys can't lock people out. The site key is in
+`ocelot-web/.env`, the secret in `sb-ocelot/docker-compose.override.yml`.
+
+If people can't log in (if Cloudflare is down, for example), turn it off with:
+
+```bash
+sudo bash ocelot-bot-check.sh off
+```
+
 ## 9. Check it works
 
 - [ ] https://joinocelot.com/api/health answers `{"ok":true}` with a valid certificate; `www` redirects to it.

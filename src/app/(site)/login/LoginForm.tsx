@@ -1,5 +1,6 @@
 "use client";
 
+import { useChecked } from "@/components/BotCheck";
 import { keepValues } from "@/components/forms";
 import { useActionState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
@@ -8,6 +9,8 @@ import { sendLink, verifyCode, type LoginState } from "./actions";
 export function LoginForm({ next }: { next: string }) {
   const [sent, send, sending] = useActionState<LoginState, FormData>(sendLink, { step: "email", next });
   const [checked, check, checking] = useActionState<LoginState, FormData>(verifyCode, { step: "code" });
+  const [submit, waiting] = useChecked(send);
+  const busy = sending || waiting;
 
   if (sent.step === "code") {
     return (
@@ -35,10 +38,10 @@ export function LoginForm({ next }: { next: string }) {
         </Field>
         <Button type="submit" disabled={checking} aria-busy={checking}>{checking ? "Checking" : "Log in"}</Button>
       </form>
-      <form action={send} className="flex flex-wrap items-center gap-4 text-meta">
+      <form onSubmit={submit} className="flex flex-wrap items-center gap-4 text-meta">
         <input type="hidden" name="email" value={sent.email} />
         <input type="hidden" name="next" value={sent.next} />
-        <button type="submit" disabled={sending} className="underline disabled:text-muted">{sending ? "Sending" : "Send a new email"}</button>
+        <button type="submit" disabled={busy} className="underline disabled:text-muted">{busy ? "Sending" : "Send a new email"}</button>
         <a href={`/login?next=${encodeURIComponent(sent.next ?? "/app")}`} className="underline">Use a different email</a>
       </form>
       </div>
@@ -46,13 +49,13 @@ export function LoginForm({ next }: { next: string }) {
   }
 
   return (
-    <form onSubmit={keepValues(send)} className="flex flex-col gap-4">
+    <form onSubmit={submit} className="flex flex-col gap-4">
       <input type="hidden" name="next" value={next} />
       <Field label="Email" htmlFor="email" error={sent.error}>
         <input id="email" name="email" type="email" autoComplete="email" required className={inputClass}
           aria-invalid={Boolean(sent.error)} aria-describedby={sent.error ? "email-error" : undefined} />
       </Field>
-      <Button type="submit" disabled={sending} aria-busy={sending}>{sending ? "Sending" : "Email me a code"}</Button>
+      <Button type="submit" disabled={busy} aria-busy={busy}>{busy ? "Sending" : "Email me a code"}</Button>
     </form>
   );
 }

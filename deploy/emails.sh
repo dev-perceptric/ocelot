@@ -90,6 +90,8 @@ main() {
   stack=$(files "$auth")
   override="${stack%.*}.override.${stack##*.}"
   [ ! -f "$override" ] || grep -q 'Made by Ocelot' "$override" || stop "$override is there already and isn't ours. Add the three GOTRUE_HOOK_SEND_EMAIL settings to it by hand (deploy/README.md)."
+  # The bot check's settings live in the same file (deploy/bot-check.sh). Losing them would turn it off.
+  check=$(grep GOTRUE_SECURITY_CAPTCHA "$override" 2>/dev/null || true)
   cat > "$override" <<YAML
 # Made by Ocelot's deploy/emails.sh. The app sends the sign-in emails, through Claritia.
 services:
@@ -99,6 +101,7 @@ services:
       GOTRUE_HOOK_SEND_EMAIL_URI: $site/api/email/signin
       GOTRUE_HOOK_SEND_EMAIL_SECRETS: "$hook"
 YAML
+  [ -z "$check" ] || printf '%s\n' "$check" >> "$override"
   chown --reference="$stack" "$override"
   up "$auth" "$override"
 
@@ -114,7 +117,9 @@ YAML
   case "$(tail -n 1 <<< "$answer")" in
     2*) echo "Sent. It should be in your inbox within a minute. If it isn't, look in spam." ;;
     *)
-      if grep -qE 'otp_disabled|not allowed for otp|user_not_found' <<< "$answer"; then
+      if grep -q captcha_failed <<< "$answer"; then
+        echo "The bot check is on, so only a browser can ask for a code. Try one at $site/login?method=code."
+      elif grep -qE 'otp_disabled|not allowed for otp|user_not_found' <<< "$answer"; then
         echo "$account has no Ocelot account, so no code was sent. Try signing in at $site with one that does."
       else
         stop "emails are on, but the sign-in code didn't go: $(head -n 1 <<< "$answer" | cut -c1-300)"
