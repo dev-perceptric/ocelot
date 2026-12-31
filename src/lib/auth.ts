@@ -12,6 +12,8 @@ export function safeNext(next: unknown, fallback = "/app"): string {
 export async function afterSignIn(supabase: SupabaseClient<Database>, next: string): Promise<string> {
   const { data: user } = await supabase.auth.getUser();
   if (!user.user) return "/login";
+  // Someone here for the API isn't looking for work or hiring, so they skip that question and go straight to their keys.
+  if (/^\/data\/account(?=[/?#]|$)/.test(next)) return next;
   const { data: profile } = await supabase.from("profiles").select("intent").eq("id", user.user.id).maybeSingle();
   if (!profile?.intent) {
     // Someone signing up on their way to post a job is hiring: no need to ask.

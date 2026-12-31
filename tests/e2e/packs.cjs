@@ -143,14 +143,14 @@ const paid = (s, more = {}) => ({ id: `evt_${s.id}`, type: "checkout.session.com
     ok(trial.amount === 1900 && trial.for === "jobs_api" && trial.name === "2,000 credits for the Ocelot API" && trial.email === rita, "Stripe gets the pack, its price and the buyer's email");
     ok((await webhook(paid(trial))).body.result === "credits added", "and the payment adds the credits");
     await v.goto(`${APP}/pricing`);
-    ok(await v.getByText("Not on sale yet.").first().isVisible(), "the pricing page still says packs aren't on sale");
+    ok(await v.getByText("Not on sale yet").first().isVisible(), "the pricing page still says packs aren't on sale");
     await a.goto(`${APP}/admin/data`);
     await a.getByRole("button", { name: "Start selling" }).click();
     await agree(a, "Start selling");
     await a.getByText("On. Anyone with an account can buy a pack.").waitFor();
     ok(sql("select data_sales from app_settings") === "t", "the admin opens the sale");
     await v.reload(); await v.reload();
-    ok(await v.getByText("Not on sale yet.").first().isVisible(), "pricing keeps asking for early access while only invited people can make an account");
+    ok(await v.getByText("Not on sale yet.").first().isVisible(), "pricing doesn't sell packs while only invited people can make an account");
     sql("update app_settings set data_open = true");
     await a.getByRole("button", { name: "Stop selling" }).click(); await agree(a, "Stop selling"); await a.getByRole("button", { name: "Start selling" }).waitFor();
     await a.getByRole("button", { name: "Start selling" }).click(); await agree(a, "Start selling"); await a.getByRole("button", { name: "Stop selling" }).waitFor();

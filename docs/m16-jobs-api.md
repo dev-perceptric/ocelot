@@ -2,7 +2,7 @@
 
 Goal: a developer or a data team can sign up, get a key, search Ocelot's jobs and the companies behind them, and pay for what they take. Done when a stranger can go from the docs page to their first jobs in five minutes, buy credits by card, and never pay twice for the same job.
 
-**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls, for invited people) is live. Part 4 (buying credits by card) is built, with sales switched off until the list under "Before anyone pays" is done. Part 5 (company data: tools, topics and buying signals) is live. Part 6 (the docs) is built, and the invitation to the early access list waits for the list under "Before anyone pays". The pricing page went up before part 6, and changes by itself when the API and sales are switched on.**
+**Status: approved on 22 December 2026. Part 1 (dates) is live. Part 2 (accounts, keys and credits) is live. Part 3 (the calls) is live, and open to everyone from migration 084 (`app_settings.data_open`; Admin → API → Pause sign-ups closes it again). Part 4 (buying credits by card) is built, with sales switched off until the list under "Before anyone pays" is done. Part 5 (company data: tools, topics and buying signals) is live. Part 6 (the docs) is built, and the invitation to the early access list waits for the list under "Before anyone pays". The pricing page went up before part 6, and changes by itself when the API and sales are switched on.**
 
 ## Who it's for
 
@@ -159,7 +159,7 @@ About part 1:
 - Dates live in `jobs.posted_at` and `jobs.closed_at` (`supabase/migrations/066_job_dates.sql`). Nothing on the site shows them yet.
 
 About part 2 (`supabase/migrations/068_data_accounts.sql`):
-- `/data/account` is where a customer names their account, makes and switches off keys, and sees their credits. It isn't linked from the site yet, and until the API opens (`app_settings.data_open`) only Ocelot's admins can make an account there.
+- `/data/account` is where a customer names their account, makes and switches off keys, and sees their credits. The site's "Get API access" buttons lead there, and while sign-ups are paused (`app_settings.data_open`) only Ocelot's admins and invited people can make an account there. Someone who signs up on the way there skips the "find a job or hire" question.
 - The database makes each key and returns it once. A key that's switched off stays off.
 - Free credits are added the first time they're looked for each month (in UTC), so nothing has to run on the 1st.
 - `api_take` pays for a page of jobs in one step, all or nothing. It only accepts jobs read from employers' boards, and leaves out suspended companies and those that asked to be left out.

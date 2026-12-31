@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/admin";
 import { unusedValue } from "@/lib/dataPacks";
 import { dollars } from "@/lib/packages";
 import { createAdmin } from "@/lib/supabase/server";
-import { ApiTexts, DataAccountActions, DataSales, InviteToApi, RefundPack, RefundUnused, Uninvite } from "../AdminButtons";
+import { ApiTexts, DataAccountActions, DataOpen, DataSales, InviteToApi, RefundPack, RefundUnused, Uninvite } from "../AdminButtons";
 import { day } from "../format";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,8 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
     <div className="flex flex-col gap-10">
       <section>
         <h1 className="text-title font-bold">API</h1>
-        <p className="mt-2 text-body text-muted">{settings?.data_open ? "Open. Anyone with a confirmed email can make an account." : "Not open yet. Only admins and invited people can make an account, at joinocelot.com/data/account."}</p>
+        <p className="mt-2 text-body text-muted">{settings?.data_open ? "Open. Anyone with a confirmed email can make an account." : "New sign-ups are paused. Only admins and invited people can make an account, at joinocelot.com/data/account."}</p>
+        <div className="mt-4"><DataOpen on={settings?.data_open === true} /></div>
         <div className="mt-6">
           {rows.length ? (
             <Table label="Accounts">
@@ -75,7 +76,7 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
           <h2 className="text-card font-bold">Invited people</h2>
           <InviteToApi />
         </div>
-        <p className="mt-2 text-body text-muted">They can make an account before the API opens to everyone. Each one gets an email with the link.</p>
+        <p className="mt-2 text-body text-muted">They can make an account even while sign-ups are paused. Each one gets an email with the link.</p>
         {invites?.length ? (
           <ul className="mt-4 max-w-[640px] divide-y divide-border border border-border bg-surface rounded-[var(--radius-card)]">
             {invites.map((i) => (
@@ -89,7 +90,7 @@ export default async function DataAccounts({ searchParams }: { searchParams: Pro
       </section>
       <section aria-labelledby="selling">
         <h2 id="selling" className="text-card font-bold">Selling credits</h2>
-        <p className="mb-4 mt-2 max-w-[640px] text-body text-muted">{settings?.data_sales ? `On. Anyone with an account can buy a pack.${settings.data_open ? "" : " The pricing page still asks for early access, because only invited people can make an account."}` : "Off. Only admins can buy a pack, at joinocelot.com/data/account/credits, so you can try it with a real card."}</p>
+        <p className="mb-4 mt-2 max-w-[640px] text-body text-muted">{settings?.data_sales ? `On. Anyone with an account can buy a pack.${settings.data_open ? "" : " The pricing page doesn't sell them while sign-ups are paused."}` : "Off. Only admins can buy a pack, at joinocelot.com/data/account/credits, so you can try it with a real card."}</p>
         <DataSales on={settings?.data_sales === true} />
         {orders?.length ? (
           <div className="mt-6">

@@ -65,7 +65,7 @@ export const SOLUTIONS: Solution[] = [
       ["erp-implementation", "A big system change can affect every other purchase that year."],
     ],
     faq: [
-      ["Can I upload my whole list?", "Not yet. It's one of the things we'd like to build, so please ask for early access and tell us how many companies you track."],
+      ["Can I upload my whole list?", "Not yet. It's one of the things we'd like to build, so please write to us through the request form and tell us how many companies you track. If you write code, our API can already check up to 100 company websites at a time."],
       ["Will it work with my CRM?", "A CRM connection is planned. For now, you can look companies up on this page and copy what you need."],
       ["What if a company isn't found?", "It may have no open jobs on Ocelot right now. That can be useful to know too, because it may not be growing at the moment."],
     ],
@@ -73,14 +73,14 @@ export const SOLUTIONS: Solution[] = [
   },
   {
     slug: "build-into-your-product", group: "use", name: "Build it into your product", line: "Hiring data under your brand",
-    title: ["Put live hiring data", "inside your product"], about: "Show live jobs, company tech stacks and buying signals inside your own software with the Ocelot API, which is open to a few testers.",
-    lede: "Your customers want to know what other companies are doing. Our API lets your software ask Ocelot for live jobs, and for companies by the tools and topics in their job posts, so you can show both as part of your app. A few testers are using it now.",
+    title: ["Put live hiring data", "inside your product"], about: "Show live jobs, company tech stacks and buying signals inside your own software with the Ocelot API, which is open to everyone.",
+    lede: "Your customers want to know what other companies are doing. Our API lets your software ask Ocelot for live jobs, and for companies by the tools and topics in their job posts, so you can show both as part of your app. It's open to everyone, and you get 250 free credits a month.",
     photo: "engineering", alt: "A woman writing code at a desk with two screens", panel: "api",
     panelTitle: "From a job post to your screen", panelText: "This is how a real post from DataGrail could look inside another product. The code uses the API's own field names, so you can see what your software would work with. Tools and topics come from the company search.",
     steps: [
-      ["Tell us what you're building", "The more we know about your product, the better we can shape the API around it."],
-      ["Try the data on this site", "The lookups here show the kind of data the API would return, so you can check the quality before you write any code."],
-      ["Test it with a few customers", "When early access opens, it helps to start small. You'll find out which details people really use."],
+      ["Make a free key", "Create an account and you'll have a key right away, so you can see real answers before you plan too much."],
+      ["Try the data on this site", "The lookups here show the kind of data the API returns, so you can check the quality before you write any code."],
+      ["Test it with a few customers", "It helps to start small, because you'll find out which details people really use."],
       ["Show the source", "Link each fact to its job post. Your customers will trust it more when they can check it themselves."],
     ],
     cluesTitle: "Data you could show", clues: [
@@ -90,11 +90,11 @@ export const SOLUTIONS: Solution[] = [
       ["first-marketing-hire", "Important first hires, which many sales teams like to hear about early."],
     ],
     faq: [
-      ["When will the API open?", "A few testers are using it now, and we don't have a date for everyone else yet. People on the early access list will hear first."],
-      ["Will I be able to use my own branding?", "That's the plan. The final terms will be written before anyone pays, so you'll know what's allowed."],
-      ["Can I read the site automatically in the meantime?", "Please don't. It slows the site down for people looking for work. Write to us through early access and we'll talk about what you need."],
+      ["Is the API open?", "Yes. Anyone with a confirmed email can make an account and a key. You get 250 free credits every month, and you don't need a card."],
+      ["Will I be able to use my own branding?", "Yes. You can show the data inside your product with your own look. The API terms and the short guide in the docs say what's allowed, so it helps to read those first."],
+      ["Can I read the website automatically instead?", "Please use the API for that. Reading the pages with a script slows the site down for people looking for work, and the API gives you cleaner data."],
     ],
-    use: "api", closing: "Help us shape the API", related: ["sales-software", "job-boards", "market-research"],
+    use: "api", closing: "Start building with a free key", related: ["sales-software", "job-boards", "market-research"],
   },
   {
     slug: "market-research", group: "use", name: "Study a market", line: "What companies use and plan",
@@ -140,7 +140,7 @@ export const SOLUTIONS: Solution[] = [
       ["sustainability", "People who care about climate work look for boards that gather it."],
     ],
     faq: [
-      ["Can I get a feed of jobs today?", "A few testers can, through our API: their website asks for new jobs on a topic each day. If you'd use it, please ask for early access and tell us your topic."],
+      ["Can I get a feed of jobs today?", "Yes, through our API. Your website can ask for new jobs on a topic each day, and the first 250 credits every month are free."],
       ["What happens when a job closes?", "Ocelot removes it once the company takes it down. Any feed we build would pass that on, so your readers don't apply to closed jobs."],
       ["Isn't Ocelot a job board too?", "Yes, and it will stay one. Small boards with a clear focus reach people that a big general board can miss, so there's room for both."],
     ],
@@ -151,7 +151,7 @@ export const SOLUTIONS: Solution[] = [
     title: ["Give your users a", "reason to reach out"], about: "Add hiring and tool data to sales software, so users see which companies to contact and why, with a source for each fact.",
     lede: "Most sales tools can tell people who a company is. Hiring data adds what the company is doing this week, which helps your users pick the right moment.",
     photo: "software", alt: "A woman smiling at her desk in front of two screens", panel: "api",
-    panelTitle: "What your users could see", panelText: "One real job post, turned into details that a salesperson can use. A few testers are using the API now, and this shows how your software could use it.",
+    panelTitle: "What your users could see", panelText: "One real job post, turned into details that a salesperson can use. The API is open to everyone, and this shows how your software could use it.",
     steps: [
       ["Pick one moment that matters", "A new sales leader or a new tool is easy for users to understand. Starting with one keeps your first version simple."],
       ["Show the proof next to it", "Add the sentence from the job post, so your users know what to say when they write."],
@@ -167,7 +167,7 @@ export const SOLUTIONS: Solution[] = [
     faq: [
       ["How is this different from a contact database?", "Contact databases are good at telling you who works somewhere. Ocelot looks at what the company is hiring for, so the two fit well together."],
       ["Can we resell the data?", "You can show it to your customers inside your product, and they can export the records they picked. The API terms don't let you sell or pass on the data by itself, such as in a file or an API of your own. If you have something else in mind, write to us and we'll look at it together."],
-      ["How would new data reach us?", "Through our API, which a few testers are using now. We're also planning files and alerts sent to your system, so let us know which one you'd use first."],
+      ["How would new data reach us?", "Through our API, which is open to everyone. We're also planning files and alerts sent to your system, so let us know which one you'd use first."],
     ],
     use: "api", closing: "Show your users who to call next", related: ["build-into-your-product", "enrich-accounts", "find-customers"],
   },
@@ -240,7 +240,7 @@ export const SOLUTIONS: Solution[] = [
       ["product-led-growth", "The product is expected to bring in customers by itself."],
     ],
     faq: [
-      ["Can I follow a company over time?", "Today you can see what's open now. Alerts and history are planned, so please ask for early access if they'd help you."],
+      ["Can I follow a company over time?", "Today you can see what's open now. Alerts and history are planned, so please tell us if they'd help you."],
       ["Does fewer jobs mean trouble?", "Not by itself. A company may have filled its roles, or paused for a season. It's a reason to ask, and it's rarely the whole answer."],
       ["Is this investment advice?", "No. It's public information about hiring, and it's one small piece of any decision."],
     ],

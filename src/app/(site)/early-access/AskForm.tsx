@@ -7,7 +7,7 @@ import { Button, Checkbox, Field, inputClass, textAreaClass } from "@/components
 import { USES } from "@/lib/earlyAccess";
 import { askForAccess, type AskState } from "./actions";
 
-// Asks for early access to the hiring data. use: what they pressed on the home page, ticked for them.
+// Tells Ocelot which hiring data someone would use. use: what they pressed on the home page, ticked for them.
 export function AskForm({ use }: { use?: string }) {
   const id = useId();
   const [state, action, pending] = useActionState<AskState, FormData>(askForAccess, {});
@@ -38,7 +38,7 @@ export function AskForm({ use }: { use?: string }) {
       </Field>
       <div className="hidden" aria-hidden><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
       {state.error ? <p id={`${id}-error`} className="text-meta text-danger" role="alert">{state.error}</p> : null}
-      <Button type="submit" disabled={pending} aria-busy={pending} className="self-start">{pending ? "Sending" : "Get early access"}</Button>
+      <Button type="submit" disabled={pending} aria-busy={pending} className="self-start">{pending ? "Sending" : "Send"}</Button>
       <p className="text-meta text-muted">We&apos;ll only use your email to tell you about Ocelot&apos;s hiring data. <Link href="/privacy" className="underline">Privacy</Link></p>
     </form>
   );

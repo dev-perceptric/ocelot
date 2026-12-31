@@ -28,7 +28,7 @@ const FAQ: Question[] = [
   ["What is a sales signal?", "It's something a company does in public that hints it may need what you sell. For example, a company hiring for a SOC 2 audit may also need security software."],
   ["Which signal should I start with?", "Think of your last few good customers and what was going on when they bought. If several had a new leader or a big project, start there, because the same moment is likely to work again."],
   ["Are the examples real?", "Yes. Each one comes from a job post that was live when we last checked, and we refresh them a few times a day. A post shows what a company wrote, so read it before you decide what it means."],
-  ["Can I get an alert when a signal appears?", "You can save a job search and get new matches by email today, with a free account. Alerts sent to your own system are planned, and you can ask for early access."],
+  ["Can I get an alert when a signal appears?", "You can save a job search and get new matches by email today, with a free account. Alerts sent to your own system are planned, so please tell us if you'd use them."],
   ["Is one signal enough?", "Sometimes. Two together are usually better, such as a growing team that also names a tool you work with. It gives you a shorter list and a stronger reason to write."],
 ];
 
@@ -50,7 +50,7 @@ export default function Signals() {
           <h1>Know when a company <ChangingWord words={WORDS} said="hires your buyer, uses a competitor or starts a big project" /></h1>
           <p className="lede">Job posts are full of clues about what a company may need next. Here are {SIGNAL_PAGES.length} worth knowing, each with a real example and a friendly way to act on it.</p>
           <div className="act">
-            <Link href={`${EARLY}?use=webhooks`} className="b p">Get early access</Link>
+            <Link href={`${EARLY}?use=webhooks`} className="b p">Ask for alerts</Link>
             <More href="#tools">See all {SIGNAL_PAGES.length} signals</More>
           </div>
           <UseTabs label="Signals to try" tabs={STAGE.map((slug) => signalPage(slug)!).map((s) => ({

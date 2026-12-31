@@ -10,7 +10,7 @@ import { Report, Tiles } from "@/components/home/Numbers";
 import { Head, Logo, Name, Photo } from "@/components/home/parts";
 import { Areas, Chips, Closing, EARLY, Faq, More, Ways, type Question } from "@/components/home/sections";
 import "@/components/home/home.css";
-import { COMPANY_CREDITS, DATA_PACKS, FREE_JOBS } from "@/lib/dataPacks";
+import { API_START, COMPANY_CREDITS, DATA_PACKS, FREE_JOBS } from "@/lib/dataPacks";
 import { mentions, signalsFor } from "@/lib/home/data";
 import { BOARDS, isSystem, jobsHref, KINDS, pickByKey } from "@/lib/home/signals";
 import { postedAgo } from "@/lib/jobs";
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 
 // The home page: hiring and tech data for people who sell, recruit or invest (docs/m13-data-homepage.md). The job board
 // has its own page at /jobs. Every number and example here is live, from the same job search; the paid data product
-// is open to invited testers only, so those buttons ask for early access and nothing here can be bought.
+// is open to everyone, and buttons for what is still a plan open the request form.
 
 const WORDS = ["sales teams", "agencies", "recruiters", "investors", "your product"];
 const n = (x: number) => x.toLocaleString("en-US");
@@ -44,7 +44,7 @@ const WHO: { photo: string; alt: string; icon: typeof Users; name: string; line:
 
 const FAQ: Question[] = [
   ["What is Ocelot?", "Ocelot reads public job posts to learn about companies: the tools they use, who they're hiring and what they're working on. It also has a free job board for people looking for work."],
-  ["Is the hiring data ready to use?", "Partly. You can look up any tool or topic on this page today and see the live jobs that mention it. A few testers are also using our API, which lets their software ask Ocelot for jobs, and for the tools and buying signals of the companies behind them. A company search for this website and the datasets are still being built, and you can ask for early access."],
+  ["Is the hiring data ready to use?", "Yes, in two ways. You can look up any tool or topic on this page and see the live jobs that mention it, without an account. Our API is open too, so your software can ask Ocelot for jobs, and for the tools and buying signals of the companies behind them. A company search for this website and the datasets are still being built, so please tell us if you'd use them."],
   ["Where does the data come from?", "From companies' own job boards, such as the ones they run on Greenhouse or Lever. Each example links back to the job post, so you can check it yourself."],
   ["What is a signal?", "It's a clue in a job post that tells you something useful. For example, a company hiring its first marketer may soon need marketing tools or an agency."],
   ["Does a mention mean the company uses that tool?", "Often, but some posts say \"HubSpot or similar,\" which describes a skill. That's why you can see the sentence behind each match."],
@@ -82,7 +82,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             {total ? <>Ocelot has {n(total)} of them live right now, so you can reach the right company at the right time.</> : <>Ocelot reads them for you, so you can reach the right company at the right time.</>}
           </p>
           <div className="act">
-            <Link href={EARLY} className="b p">Get early access</Link>
+            <Link href={API_START} className="b p">Get a free API key</Link>
             <More href="#numbers">Look up a tool</More>
           </div>
           <p className="ask">Looking for a job yourself? <Link href="/jobs">Go to the job board</Link></p>
@@ -100,7 +100,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             </> },
             { name: "In your product", icon: <Grid2x2 size={18} aria-hidden />, panel: <>
               <h2>Add hiring data to your own product</h2>
-              <p>Our API is a way for your software to ask Ocelot for live jobs, or for companies with the tools and signals found in their posts. A few testers are using it now. Here&apos;s how one job could look in your product.</p>
+              <p>Our API is a way for your software to ask Ocelot for live jobs, or for companies with the tools and signals found in their posts. You get 250 free credits every month to try it. Here&apos;s how one job could look in your product.</p>
               <InYourProduct logo={example} />
               <div className="pf"><Link href="/docs/api" className="b k">Read the API docs <ArrowRight size={18} aria-hidden /></Link></div>
             </> },
@@ -192,7 +192,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
 
       <Faq items={FAQ} />
 
-      <Closing title="Your next customer may be hiring right now" text="Tell us how you'd like to use the data, and we'll email you when there's something to try.">
+      <Closing use="api" title="Your next customer may be hiring right now" text="Make an account, get a key and ask for your first companies in about 5 minutes. It's free to start, and you don't need a card.">
         <Chips rows={first.rows} />
       </Closing>
     </div>

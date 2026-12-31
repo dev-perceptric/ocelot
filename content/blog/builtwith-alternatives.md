@@ -82,7 +82,7 @@ Here's the short version. These prices come from each company's own site in Dece
 {{shot ocelot-tools | joinocelot.com/data/tech-stack | Ocelot's free tech stack lookup, December 2026}}
 
 - **Best for:** seeing which companies mention a tool in their job posts, with the sentence to prove it
-- **Pricing:** the lookups on our site are free. The API is in early access, with 250 free credits a month for testers, and paid credits aren't on sale yet
+- **Pricing:** the lookups on our site are free. The API gives you 250 free credits a month, and paid credits aren't on sale yet
 - **What we like:** every match links to a live job post you can read
 
 Ocelot reads job posts straight from companies' own career pages. In late December 2026 that was about 760,000 live jobs, and it covers 64 countries. It then looks for the names of 301 tools, from Salesforce to Kubernetes, and shows you which companies mention them.
@@ -93,7 +93,7 @@ Here's what you can use today:
 
 - **Tech stack lookup:** search by tool or by company. Free, no account needed
 - **Buying signals lookup:** [find companies](/data/buying-signals) whose posts mention a project or plan, such as a security audit. Free, no account needed
-- **Jobs and Companies API:** search jobs and companies from your own code. Early access, for a small group of testers
+- **Jobs and Companies API:** search jobs and companies from your own code, with a free account
 
 {{pros}}
 
@@ -437,7 +437,7 @@ They do nearly the same job, since both read website code. BuiltWith tracks more
 
 ### Can I get technographic data through an API?
 
-Yes. BuiltWith, Wappalyzer, TheirStack, Sumble, Bloomberry and PredictLeads all have one. Ocelot's API is open to a small group of testers, and you can [ask for early access](/early-access?use=api) or [read the docs](/docs/api) first.
+Yes. BuiltWith, Wappalyzer, TheirStack, Sumble, Bloomberry and PredictLeads all have one. Ocelot's API is open to everyone, and you can [see the pricing](/pricing) or [read the docs](/docs/api) first.
 
 ## Try your first lookup
 

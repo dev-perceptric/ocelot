@@ -169,6 +169,15 @@ export async function setPayments(on: boolean): Promise<Result> {
   return done(["/admin/billing"]);
 }
 
+// Opens or closes new sign-ups for the API. Accounts and keys that already exist keep working either way.
+export async function setDataOpen(on: boolean): Promise<Result> {
+  const { user } = await requireAdmin();
+  const { error } = await createAdmin().from("app_settings").update({ data_open: on }).eq("id", true);
+  if (error) return { ok: false, message: error.message };
+  await audit(user.id, on ? "data.signups_on" : "data.signups_off", { table: "app_settings", id: null });
+  return done(["/admin/data", "/pricing"]);
+}
+
 // Opens or closes the sale of credits for the jobs API to everyone. The pricing page follows it.
 export async function setDataSales(on: boolean): Promise<Result> {
   const { user } = await requireAdmin();

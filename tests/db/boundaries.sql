@@ -1844,8 +1844,12 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-0000-0000-000000000071', 'dana@data.test', now()),
   ('00000000-0000-0000-0000-000000000072', 'eli@data.test', now()),
   ('00000000-0000-0000-0000-000000000073', 'finn@data.test', null);
+select pg_temp.expect((select data_open from app_settings), 'the API is open to everyone');
+select pg_temp.expect((select not data_sales from app_settings), 'and opening it doesn''t start selling credits');
+update app_settings set data_open = false;
 select pg_temp.act('00000000-0000-0000-0000-000000000071');
-select pg_temp.fails($$select create_data_account('Dana Data', data_terms_version())$$, 'no data accounts until the API opens');
+select pg_temp.fails($$select create_data_account('Dana Data', data_terms_version())$$, 'no new data accounts while sign-ups are paused');
+select pg_temp.fails($$update app_settings set data_open = true$$, 'and only the server opens them');
 reset role;
 update app_settings set data_open = true;
 select pg_temp.act(null);

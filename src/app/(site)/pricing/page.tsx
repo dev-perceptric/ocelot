@@ -39,9 +39,10 @@ const FREE_THINGS = [
   "Looking up a company by name, and the lists of tools, topics, countries and roles",
 ];
 
-const faq = (sales: boolean): Question[] => [
+const faq = (open: boolean, sales: boolean): Question[] => [
   ["Can I buy credits today?", sales ? "Yes. Make an account, pick a pack and pay by card on Stripe's page. Your credits usually arrive within a minute."
-    : "Not yet. A small group of testers is using the API for free right now, and we'd like to fix what they find first. If you ask for early access, we'll email you when it opens."],
+    : open ? "Not yet, but you can start for free. Every account gets 250 credits a month, and we'll put the packs on sale soon. If you need more before then, write to hello@joinocelot.com."
+      : "Not yet. New sign-ups are paused for the moment. Leave your email and we'll write to you when they open again."],
   ["What is an API?", "It's a way for your software to ask ours for data. For example, your sales tool could ask Ocelot each morning which companies in Canada started naming Salesforce, and show them to your team. The API docs on this site show what that looks like, step by step."],
   ["What do I get for my credits?", `One credit gets you one full job: the title, places, dates, the job text and a link to the original post, along with the name of the company behind it. ${COMPANY_CREDITS} credits get you one company with everything its live job posts tell us, which is its tools, topics, buying signals and open jobs by team and country.`],
   ["How do you know which tools a company uses?", "We read its live job posts and note the tools they name. Each tool comes with a job post and the sentence it was in, so you can check it yourself. A mention usually means the company uses the tool, but some posts say \"HubSpot or similar,\" so it helps to read that sentence first."],
@@ -53,7 +54,7 @@ const faq = (sales: boolean): Question[] => [
   ["What happens when I don't have enough credits?", "If a page of results costs more than you have left, we don't send it and we don't charge you. You can ask for a smaller page, or add credits and try again."],
   ["How many calls can I make?", "A free account can make 2 calls a second and 500 a day. Once you've bought credits, that goes up to 5 a second with no daily limit."],
   ["Do the jobs include people's contact details?", "We take email addresses and phone numbers out of the job text, to protect the people named in it. The link to the original post is always there, so candidates can still apply."],
-  ["What about files, alerts and AI assistants?", "Those are still plans, so they don't have prices yet. Let us know which one you'd use through early access, because it helps us decide what to build next."],
+  ["What about files, alerts and AI assistants?", "Those are still plans, so they don't have prices yet. Let us know which one you'd use, because it helps us decide what to build next."],
 ];
 
 export default async function Pricing() {
@@ -66,7 +67,7 @@ export default async function Pricing() {
 
         <PricePicker open={open} sales={sales} tools={TOOL_TERMS.length} topics={TOPIC_TERMS.length} />
         <p className="ask">Prices are in US dollars. Want to post a job instead? <Link href="#posting">See job board prices</Link></p>
-        <p className="ask">Want to see how it works first? <Link href="/docs/api">Read the API docs</Link>. Already invited? <Link href="/data/account">Open your account</Link>. The <Link href="/terms/api">API terms</Link> say what you can build.</p>
+        <p className="ask">Want to see how it works first? <Link href="/docs/api">Read the API docs</Link>. Have an account? <Link href="/data/account">Open it</Link>. The <Link href="/terms/api">API terms</Link> say what you can build.</p>
       </div></section>
 
       <section className="pb"><div className="w">
@@ -101,8 +102,8 @@ export default async function Pricing() {
         <p className="ask ce">Founding employers post for free during the beta.</p>
       </div></section>
 
-      <Faq items={faq(sales)} />
-      <Closing use="api" title="Would you like to try it early?" text="Tell us what you're building, and we'll email you when there's a place for you. We'd love to see what you make with it." />
+      <Faq items={faq(open, sales)} />
+      <Closing use="api" title="Try it with your own idea" text={`You get ${FREE_JOBS} free credits every month, and you don't need a card. We'd love to see what you make with it.`} />
     </div>
   );
 }

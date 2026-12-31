@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { jobsByArea } from "@/lib/home/data";
+import { API_START } from "@/lib/dataPacks";
 import { readFilters } from "@/lib/search";
 import { searchHref } from "@/lib/seo";
 import { Figure } from "./Figure";
@@ -14,7 +15,7 @@ export const More = ({ href, children }: { href: string; children: ReactNode }) 
 
 const WAYS: { figure: string; name: string; line: string; use: string; note: string }[] = [
   { figure: "faders", name: "App", line: "Search and filter companies by tool, topic or team, then copy your list into a spreadsheet.", use: "app", note: "Filter by tool, topic, team or first hire" },
-  { figure: "bricks", name: "API", line: "Search live jobs and companies from your own code, with the tools and signals behind each company.", use: "api", note: "With testers now, and 250 free credits a month" },
+  { figure: "bricks", name: "API", line: "Search live jobs and companies from your own code, with the tools and signals behind each company.", use: "api", note: "Open now, with 250 free credits a month" },
   { figure: "drums", name: "Datasets", line: "Download everything as files, for when you'd like to study the whole market.", use: "datasets", note: "Updated as companies open and close jobs" },
   { figure: "domino", name: "Your CRM", line: "Send each new match to your CRM, which is the place you keep track of customers.", use: "crm", note: "So your team sees it where they already work" },
   { figure: "bell", name: "Alerts to your system", line: "Get a message sent to your own system when a company changes, so you don't have to check.", use: "webhooks", note: "New job, new tool or closed job" },
@@ -24,10 +25,10 @@ const WAYS: { figure: string; name: string; line: string; use: string; note: str
 export function Ways() {
   return (
     <section className="sx" id="ways"><div className="w">
-      <Head title="Use it where you already work">These are the ways we&apos;d like to bring you the data. The API is open to a few testers, and the others are still plans. Pick the one you&apos;d use, because your answer helps us decide what to build next.</Head>
+      <Head title="Use it where you already work">These are the ways we&apos;d like to bring you the data. The API is open to everyone, and the others are still plans. Tell us which one you&apos;d use, because your answer helps us decide what to build next.</Head>
       <div className="c3">
         {WAYS.map((x) => (
-          <article key={x.name}><div className="vz"><Figure name={x.figure} /></div><h3>{x.name}</h3><p>{x.line}</p><p className="vn">{x.note}</p><More href={`${EARLY}?use=${x.use}`}>I&apos;d use this</More></article>
+          <article key={x.name}><div className="vz"><Figure name={x.figure} /></div><h3>{x.name}</h3><p>{x.line}</p><p className="vn">{x.note}</p>{x.use === "api" ? <More href={API_START}>Get a free key</More> : <More href={`${EARLY}?use=${x.use}`}>I&apos;d use this</More>}</article>
         ))}
       </div>
     </div></section>
@@ -47,6 +48,7 @@ export function Faq({ items, photo = "faq", alt = "A woman laughing during a mee
   );
 }
 
+// use: what the button asks for. The API is open, so that one goes to sign up. Everything else is still a plan, so it opens the form.
 export function Closing({ title, text, use, children }: { title: string; text: string; use?: string; children?: ReactNode }) {
   return (
     <section className="ca"><div className="w">
@@ -55,7 +57,7 @@ export function Closing({ title, text, use, children }: { title: string; text: s
       <Figure name="block" className="dk" />
       <h2>{title}</h2>
       <p>{text}</p>
-      <Link href={use ? `${EARLY}?use=${use}` : EARLY} className="b p">Get early access</Link>
+      <Link href={use === "api" ? API_START : use ? `${EARLY}?use=${use}` : EARLY} className="b p">{use === "api" ? "Get a free API key" : "Tell us what you need"}</Link>
       {children}
     </div></section>
   );

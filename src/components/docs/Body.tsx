@@ -96,7 +96,7 @@ async function Doors() {
   if (open) return null;
   return (
     <p className={`mt-6 bg-tint px-4 py-3 ${CARD}`}>
-      The API is open to a small group of testers for now, so you can make a key once we&apos;ve invited you. <Link href="/early-access?use=api" className={LINK}>Ask for early access</Link>, and we&apos;ll email you when there&apos;s a place. Until then, you&apos;re welcome to read everything here.
+      New sign-ups are paused for the moment, and keys that already exist keep working. <Link href="/early-access?use=api" className={LINK}>Leave your email</Link>, and we&apos;ll write to you when they open again. Until then, you&apos;re welcome to read everything here.
     </p>
   );
 }

@@ -60,7 +60,7 @@ const dialog = async (page, open, text, confirm) => {
   sql(`insert into platform_admins select id from auth.users where email = '${vi}'`);
 
   await d.goto(`${APP}/data/account`);
-  ok(await d.getByText("The API isn't open yet").isVisible(), "closed: Dana is told it isn't open");
+  ok(await d.getByText("New sign-ups are paused").isVisible(), "closed: Dana is told sign-ups are paused");
   await snap(d, "closed");
   await a.goto(`${APP}/data/account`);
   ok(await a.getByRole("button", { name: "Create account" }).isVisible(), "closed: an admin can already make an account");
@@ -92,7 +92,7 @@ const dialog = async (page, open, text, confirm) => {
   ok(sql(`select count(*) from api_key_account(encode(sha256(convert_to('${key}', 'UTF8')), 'hex'))`) === "1", "the key works on the server");
   await snap(d, "account");
   await d.getByRole("link", { name: "the docs", exact: true }).click();
-  await d.getByRole("heading", { name: "3. Count jobs first" }).waitFor();
+  await d.getByRole("heading", { name: "4. Count jobs first" }).waitFor();
   await d.getByRole("button", { name: "Copy: Example" }).first().click();
   await d.getByText("Copied", { exact: true }).waitFor();
   const example = await d.evaluate(() => navigator.clipboard.readText());
@@ -165,6 +165,34 @@ const dialog = async (page, open, text, confirm) => {
   ok(await a.getByRole("link", { name: "Quiet Co" }).first().isVisible(), "and sees it on the list");
   await d.goto(`${APP}/admin/data`);
   ok(await d.getByRole("heading", { name: "Companies left out" }).count() === 0, "Dana can't open the admin page");
+
+  // Open to everyone: Nia was never invited, and signs up from the header.
+  await dialog(a, "Open sign-ups", null, "Open sign-ups");
+  await a.getByRole("button", { name: "Pause sign-ups" }).waitFor();
+  ok(sql("select data_open from app_settings") === "t", "an admin opens sign-ups");
+  const e = await open({ viewport: { width: 1280, height: 900 } }), nia = `nia${stamp}@data.test`, at = new Date(Date.now() - 1000);
+  await e.goto(`${APP}/`);
+  await e.locator("header").getByRole("link", { name: "Get API access" }).click();
+  await e.waitForURL(/\/signup/);
+  await e.getByRole("link", { name: /Email me a code/ }).click();
+  await e.waitForURL(/method=code/);
+  await e.fill("#email", nia);
+  await e.click("button[type=submit]");
+  await e.waitForSelector("#code");
+  await e.fill("#code", await code(nia, at));
+  await e.click("button[type=submit]");
+  await e.waitForURL(`${APP}/data/account`);
+  ok(true, "someone who signs up for the API goes straight there, without the job question");
+  await e.locator("form input:not([type=checkbox]):not([type=hidden])").fill("Nia Apps");
+  await e.getByRole("checkbox").check();
+  await e.getByRole("button", { name: "Create account" }).click();
+  await e.getByRole("heading", { name: "Nia Apps" }).waitFor();
+  ok(true, "and makes an account without an invite");
+  await dialog(a, "Pause sign-ups", null, "Pause sign-ups");
+  await a.getByRole("button", { name: "Open sign-ups" }).waitFor();
+  await e.reload();
+  ok(await e.getByRole("heading", { name: "Nia Apps" }).isVisible() && sql("select data_open from app_settings") === "f", "pausing sign-ups leaves her account alone");
+  ok(Number(sql("select count(*) from audit_events where action in ('data.signups_on', 'data.signups_off') and created_at > now() - interval '5 minutes'")) >= 2, "both are in the audit log");
   sql("update app_settings set data_open = false");
   await browser.close();
 })().catch((e) => { console.error("CRASH", e); process.exit(1); });

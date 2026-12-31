@@ -118,6 +118,16 @@ export function ApiTexts({ on }: { on: boolean }) {
   );
 }
 
+export function DataOpen({ on }: { on: boolean }) {
+  return on ? (
+    <Act label="Pause sign-ups" okText="New sign-ups are paused" run={async () =>
+      (await askConfirm({ title: "Pause new API accounts?", body: "Only invited people can make an account. Accounts and keys that already exist keep working.", confirm: "Pause sign-ups", danger: true })) ? A.setDataOpen(false) : null} />
+  ) : (
+    <Act label="Open sign-ups" variant="secondary" okText="Anyone can sign up now" run={async () =>
+      (await askConfirm({ title: "Open the API to everyone?", body: "Anyone with a confirmed email can make an account and a key, with 250 free credits a month.", confirm: "Open sign-ups" })) ? A.setDataOpen(true) : null} />
+  );
+}
+
 export function DataSales({ on }: { on: boolean }) {
   return on ? (
     <Act label="Stop selling" okText="Packs are off sale" run={async () =>

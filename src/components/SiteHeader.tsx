@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AccountLinks } from "@/components/AccountLinks";
 import { SiteMenu } from "@/components/SiteMenu";
 import { Wordmark } from "@/components/ui";
+import { API_START } from "@/lib/dataPacks";
 import { readFilters, type Filters } from "@/lib/search";
 import { seoHeading, seoPath } from "@/lib/seo";
 import { GROUPS, SOLUTIONS } from "@/lib/solutions";
@@ -19,9 +20,9 @@ export function SiteHeader() {
           <SiteMenu />
           <div className="flex items-center gap-1 whitespace-nowrap font-bold sm:gap-2 lg:max-xl:gap-1">
             <AccountLinks />
-            <Link href="/early-access"
+            <Link href={API_START}
               className="hidden min-h-11 items-center whitespace-nowrap bg-brand px-4 text-ink hover:bg-brand-hover rounded-[var(--radius-control)] sm:inline-flex">
-              Get early access
+              Get API access
             </Link>
           </div>
         </div>
@@ -48,7 +49,7 @@ const FOOTER_GROUPS: { title: string; links: Filters[] }[] = [
   ] },
 ];
 
-const DATA_LINKS = [["/data/jobs", "Job data"], ["/data/tech-stack", "Tech stack lookup"], ["/data/buying-signals", "Buying signals"], ["/signals", "All signals"], ["/companies", "Companies hiring"], ["/docs/api", "API docs"], ["/early-access?use=datasets", "Datasets (early access)"]];
+const DATA_LINKS = [["/data/jobs", "Job data"], ["/data/tech-stack", "Tech stack lookup"], ["/data/buying-signals", "Buying signals"], ["/signals", "All signals"], ["/companies", "Companies hiring"], ["/docs/api", "API docs"], ["/early-access?use=datasets", "Ask about datasets"]];
 
 export function SiteFooter() {
   return (
@@ -88,7 +89,7 @@ export function SiteFooter() {
           <Link href="/pricing" className="hover:text-ink">Pricing</Link>
           <Link href="/blog" className="hover:text-ink">Blog</Link>
           <Link href="/post-a-job" className="hover:text-ink">Post a job</Link>
-          <Link href="/early-access" className="hover:text-ink">Early access</Link>
+          <Link href="/early-access" className="hover:text-ink">Request a feature</Link>
           <Link href="/login" className="hover:text-ink">Log in</Link>
           <Link href="/signup" className="hover:text-ink">Sign up</Link>
           <Link href="/terms" className="hover:text-ink">Terms</Link>

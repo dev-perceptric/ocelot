@@ -36,7 +36,7 @@ function Shot({ arg }: { arg: string }) {
 }
 
 const DOORS = {
-  data: { title: "See which companies mention a tool", line: "Look up any tool in live job posts, and read the sentence behind each match. It's free, and you don't need an account.", href: "/data/tech-stack", button: "Look up a tool", more: ["/early-access?use=api", "Ask for early access to the API"] },
+  data: { title: "See which companies mention a tool", line: "Look up any tool in live job posts, and read the sentence behind each match. It's free, and you don't need an account.", href: "/data/tech-stack", button: "Look up a tool", more: ["/signup?next=/data/account", "Get a free API key"] },
   hiring: { title: "Post your next job on Ocelot", line: "Your job stays live for 30 days, and applicants and notes sit in one place. Founding employers post free during the beta.", href: "/post-a-job", button: "Post a job", more: ["/pricing", "See pricing"] },
 } as const;
 export function Door({ topic }: { topic: Post["topic"] }) {

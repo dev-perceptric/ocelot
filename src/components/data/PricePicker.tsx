@@ -3,7 +3,7 @@
 import { Check, CodeXml, Database } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { COMPANY_CREDITS, DATA_PACKS, FREE_JOBS, PACK_MONTHS, perThousand } from "@/lib/dataPacks";
+import { API_START, COMPANY_CREDITS, DATA_PACKS, FREE_JOBS, PACK_MONTHS, perThousand } from "@/lib/dataPacks";
 import { dollars } from "@/lib/packages";
 
 // The price slider on /pricing. Its stops are the free account, each pack, and "more than the biggest pack".
@@ -21,7 +21,7 @@ const TABS = [{ key: "api", name: "API", icon: CodeXml }, { key: "datasets", nam
 // What the credits buy, said both ways.
 const worth = (credits: number) => <><b>{n(credits)} new jobs</b>, or <b>{n(Math.floor(credits / COMPANY_CREDITS))} companies</b> with their tools and buying signals, or any mix of the two</>;
 
-// open: anyone can make an account. sales: packs can be bought. Until then, the buttons ask for early access.
+// open: anyone can make an account. sales: packs can be bought. Until packs are on sale, the button starts a free account. While sign-ups are paused, it opens the form.
 // tools, topics: how many Ocelot looks for. Passed in, so the full lists don't travel to the browser.
 export function PricePicker({ open, sales, tools, topics }: { open: boolean; sales: boolean; tools: number; topics: number }) {
   const [tab, setTab] = useState(0);
@@ -30,9 +30,9 @@ export function PricePicker({ open, sales, tools, topics }: { open: boolean; sal
   const pack = at > 0 && at < LAST ? DATA_PACKS[at - 1] : null;
   const free = at === 0;
   const go = !free && !pack ? { href: "/early-access?use=datasets", label: "Tell us your plan" }
-    : free && open ? { href: "/data/account", label: "Start for free" }
-      : pack && sales ? { href: `/data/account/credits?pack=${pack.credits}`, label: "Buy credits" }
-        : { href: "/early-access?use=api", label: "Get early access" };
+    : pack && sales ? { href: `/data/account/credits?pack=${pack.credits}`, label: "Buy credits" }
+      : open ? { href: API_START, label: "Start for free" }
+        : { href: "/early-access?use=api", label: "Tell me when it opens" };
 
   const move = (e: KeyboardEvent) => {
     const to = e.key === "ArrowRight" ? (tab + 1) % TABS.length : e.key === "ArrowLeft" ? (tab + TABS.length - 1) % TABS.length : null;
@@ -87,7 +87,7 @@ export function PricePicker({ open, sales, tools, topics }: { open: boolean; sal
             <p className="v"><b>{free ? "$0" : pack ? dollars(pack.cents) : "Let's talk"}</b> {free ? "a month" : pack ? "one time" : null}</p>
             <div>
               <Link href={go.href} className="b p">{go.label}</Link>
-              <p>{pack ? <>{sales ? null : <b>Not on sale yet. </b>}You&apos;ll pay once, and credits last {PACK_MONTHS} months.</> : free ? open ? "No card needed." : "Open to invited testers first. No card needed." : null}</p>
+              <p>{pack ? <>{sales ? null : <b>{open ? "Not on sale yet, so start with the free credits. " : "Not on sale yet. "}</b>}You&apos;ll pay once, and credits last {PACK_MONTHS} months.</> : free ? open ? "No card needed." : "Sign-ups are paused for the moment." : null}</p>
             </div>
           </div>
         </div>

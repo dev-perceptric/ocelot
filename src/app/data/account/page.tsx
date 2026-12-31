@@ -18,7 +18,7 @@ export default async function DataAccount() {
   if (!account) {
     const { data: may } = await supabase.rpc("can_create_data_account");
     if (!may) {
-      return <Empty title="The API isn't open yet" line="Leave your email and we'll write to you when it is." action={<ButtonLink href="/early-access">Ask for early access</ButtonLink>} />;
+      return <Empty title="New sign-ups are paused" line="Leave your email and we'll write to you when they open again." action={<ButtonLink href="/early-access">Leave your email</ButtonLink>} />;
     }
     return (
       <>

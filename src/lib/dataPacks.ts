@@ -19,3 +19,6 @@ export const packOf = (credits: unknown): DataPack | null => DATA_PACKS.find((p)
 // What the unused part of a pack cost, in cents. begin_data_refund (072_api_launch.sql) works it out the same way.
 export const unusedValue = (cents: number, credits: number, unused: number) => Math.round((cents * unused) / credits);
 export const perThousand = (p: DataPack) => dollars(Math.round((p.cents / p.credits) * 1000));
+
+// Where the "get a key" buttons go. Someone already logged in is taken straight to their API account.
+export const API_START = "/signup?next=/data/account";

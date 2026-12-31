@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SignalIcon } from "@/components/data/SignalIcon";
 import { SolutionIcon } from "@/components/data/SolutionIcon";
-import { DATA_PACKS } from "@/lib/dataPacks";
+import { API_START, DATA_PACKS } from "@/lib/dataPacks";
 import { dollars, PACKAGES } from "@/lib/packages";
 import { GROUPS, SOLUTIONS } from "@/lib/solutions";
 import { SIGNAL_GROUPS } from "@/lib/signalPages";
@@ -36,12 +36,12 @@ function DataPanel({ counts, shut }: { counts: Counts | null; shut: () => void }
           <div className="flex flex-wrap gap-2 p-3">
             <Link href={search} onClick={shut} className={chip} aria-label={`${name}: search`}><Search size={16} aria-hidden />Search</Link>
             <Link href={api} onClick={shut} prefetch={false} className={chip} aria-label={`${name}: API docs`}><CodeXml size={16} aria-hidden />API</Link>
-            <Link href="/early-access?use=datasets" onClick={shut} className={chip} aria-label={`${name}: dataset, early access`}><Database size={16} aria-hidden />Dataset</Link>
+            <Link href="/early-access?use=datasets" onClick={shut} className={chip} aria-label={`${name}: ask about datasets`}><Database size={16} aria-hidden />Dataset</Link>
             <Link href={signals} onClick={shut} className={chip} aria-label={`${name}: signals`}><Bell size={16} aria-hidden />Signals</Link>
           </div>
         </div>
       ))}
-      <p className="px-1 text-meta text-muted">The API links open its docs. Datasets are still being built, so those open the early access form.</p>
+      <p className="px-1 text-meta text-muted">The API links open its docs. Datasets are still being built, so those open a form where you can tell us what you need.</p>
     </div>
   );
 }
@@ -153,7 +153,7 @@ export function SiteMenu() {
         ))}
         <Link href="/jobs" onClick={shut} aria-current={onJobs ? "page" : undefined} className={`${link} aria-[current]:bg-brand`}>Job board</Link>
         <Link href="/post-a-job" onClick={shut} aria-current={path === "/post-a-job" ? "page" : undefined} className={`${link} aria-[current]:bg-brand`}>Post a job</Link>
-        <Link href="/early-access" onClick={shut} className="mt-2 flex min-h-11 items-center justify-center bg-brand px-3 font-bold rounded-[var(--radius-control)] sm:hidden">Get early access</Link>
+        <Link href={API_START} onClick={shut} className="mt-2 flex min-h-11 items-center justify-center bg-brand px-3 font-bold rounded-[var(--radius-control)] sm:hidden">Get API access</Link>
       </nav>
     </div>
   );

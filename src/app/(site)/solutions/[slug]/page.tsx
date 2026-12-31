@@ -43,7 +43,7 @@ export default async function SolutionPage({ params }: Props) {
           <p className="eb"><Link href="/solutions">Solutions</Link> <span aria-hidden>/</span> {s.name}</p>
           <h1>{s.title[0]} <mark>{s.title[1]}</mark></h1>
           <p className="lede">{s.lede}</p>
-          <div className="act l"><a href="#live" className="b p">{s.panel === "stack" ? "Look up a company" : s.panel === "api" ? "See an example" : "See live examples"}</a>{s.panel === "api" ? <More href="/docs/api">Read the API docs</More> : <More href={`${EARLY}?use=${s.use}`}>Get early access</More>}</div>
+          <div className="act l"><a href="#live" className="b p">{s.panel === "stack" ? "Look up a company" : s.panel === "api" ? "See an example" : "See live examples"}</a>{s.panel === "api" ? <More href="/docs/api">Read the API docs</More> : <More href={`${EARLY}?use=${s.use}`}>Tell us what you need</More>}</div>
         </div>
         <Photo name={s.photo} alt={s.alt} first />
       </div></section>
@@ -78,7 +78,7 @@ export default async function SolutionPage({ params }: Props) {
         <div className="c3">{s.related.map((r) => solutionBySlug(r)!).map((r) => <Link key={r.slug} href={`/solutions/${r.slug}`} className="sc3" prefetch={false}><h3><span className="ib"><SolutionIcon slug={r.slug} /></span>{r.name}</h3><p>{r.line}</p></Link>)}</div>
       </div></section>
 
-      <Closing use={s.use} title={s.closing} text="Everything on this page is free to look at today. Leave your email if you'd like to try the full data when it's ready." />
+      <Closing use={s.use} title={s.closing} text={s.use === "api" ? "Everything on this page is free to look at. When you'd like it in your own software, make a key and use your 250 free credits a month." : "Everything on this page is free to look at today. Tell us what else would help, and we'll email you when it's ready to try."} />
     </div>
   );
 }
