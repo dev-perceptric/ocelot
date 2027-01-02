@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { adpParts, boardHome, jobFromPage, parseMoreLink, payInText, postedDay, READERS, workdayParts, type Get, type MoreProvider } from "../src/lib/ats/readers.ts";
+import { adpParts, boardHome, jobFromPage, parseMoreLink, paylocityCompany, payInText, postedDay, READERS, workdayParts, type Get, type MoreProvider } from "../src/lib/ats/readers.ts";
 
 const fx = (f: string) => readFileSync(new URL(`fixtures/ats/more/${f}`, import.meta.url), "utf8");
 const json = (f: string) => JSON.parse(fx(f));
@@ -185,4 +185,13 @@ test("links to Paylocity and ADP boards are read", () => {
   assert.deepEqual(link(`${adp}&jobId=1`), { provider: "adp", board: "9e26f425-d064-4c19-9e7b-cc8236837a7c.19000101_000001" });
   assert.deepEqual(link(`${adp}&ccId=9200441095595_2`), { provider: "adp", board: "9e26f425-d064-4c19-9e7b-cc8236837a7c.9200441095595_2" });
   assert.equal(link("https://workforcenow.adp.com/theme/index.html"), null);
+});
+
+test("a Paylocity board's company is its page's name without the words about the page", () => {
+  for (const [title, company] of [
+    ["107999 - OnQGlobal Inc", "OnQGlobal Inc"], ["Cequence Jobs", "Cequence"], ["Lakeside University Default", "Lakeside University"], ["Birch Roofing, Inc. (Spanish)", "Birch Roofing, Inc."],
+    ["Birch Inc Current Openings", "Birch Inc"], ["Internships at Birch", "Birch"], ["Join the Birch Team", "Birch"], ["Birch Corporate", "Birch"], ["Smith &amp; Sons", "Smith & Sons"],
+    ["Team Honda", "Team Honda"], ["Opportunities Unlimited", "Opportunities Unlimited"], ["Camp for All Foundation", "Camp for All Foundation"], ["The Austin Current", "The Austin Current"],
+    ["ALL JOBS", null], ["All Job's Default Page", null], ["Join Our Team", null], ["Default - DO NOT USE", null], ["Internships", null], ["Become A Part of our Team", null], ["145857", null], ["", null], [null, null],
+  ] as const) assert.equal(paylocityCompany(title), company, String(title));
 });

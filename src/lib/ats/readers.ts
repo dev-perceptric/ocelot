@@ -471,8 +471,18 @@ async function paylocity(board: string, { get, wanted, need, maxNew }: ReadOpts)
   }, { need, maxNew });
   return { ...read, complete: true, company: paylocityCompany(s(page.ModuleTitle)) };
 }
-// "107999 - OnQGlobal Inc" -> "OnQGlobal Inc"; null when the title only says what the page is ("Job Opportunities").
-const paylocityCompany = (title: string | null) => siteCompany(decode(title ?? "").replace(/^\d{4,}\s*[-–]\s*/, ""));
+// "107999 - OnQGlobal Inc" -> "OnQGlobal Inc", "Lakeside University Default" -> "Lakeside University"; null when the
+// title only says what the page is ("Join Our Team").
+const PAGE_END = /[\s,|(–-]+(?:default(?: page)?|all (?:jobs|locations|roles|brands|markets|postings)(?: page)?|(?:(?:current|open|available|job|career|faculty) )+(?:openings?|positions?|opport\w*)|(?:entry level |summer )?internships?|join (?:us|our team)|corporate(?: office| roles)?|seasonal(?: employment| positions)?|hourly|spanish|english|internal|external(?: candidates)?|(?:non )?main page)\)?$/i;
+const PAGE_START = /^(?:(?:internships?|positions?|student employment|join us|careers?|jobs?) (?:at|with)|join(?: the)?(?= .* (?:team|crew)$)|seasonal(?= \S+ \S))\s+/i;
+const PAGE_ONLY = /^(?:all|any|our|us|we|the|a|of|at|to|and|or|with|join|become|part|full|time|year|round|team|current|currently|actively|open|available|new|positions?|postings?|openings?|opening|opportunit(?:y|ies)|jobs?|job's|careers?|roles?|internships?|volunteers?|seasonal|hourly|default|page|website|main|office|corporate|company|warehouse|retail|internal|external|employment|hiring|now|apply|here|do|not|use|english|spanish|test|\d+)$/i;
+export function paylocityCompany(title: string | null): string | null {
+  let name = decode(title ?? "").replace(/^\d{4,}\s*[-–]\s*/, "").trim();
+  const joined = /^join\b/i.test(name);
+  for (let was = ""; was !== name; ) { was = name; name = name.replace(PAGE_END, "").replace(PAGE_START, "").trim(); }
+  if (joined) name = name.replace(/\s+(?:team|crew)$/i, "");
+  return name.split(/[^\p{L}\p{N}']+/u).filter(Boolean).every((w) => PAGE_ONLY.test(w)) ? null : siteCompany(name);
+}
 
 // ADP Workforce Now boards are "client.careercenter": a long id, then which of the company's career centers.
 const ADP_FIRST = "19000101_000001"; // the one every company starts with, which links often leave out
