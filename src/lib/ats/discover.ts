@@ -71,6 +71,9 @@ async function check(c: Candidate, fetchImpl: typeof fetch, room: Room): Promise
   }
   await db.from("board_candidates").update({ checked_at: new Date().toISOString(), delayed_at: null }).eq("slug", c.slug);
   if (!found) return false;
+  // ADP never says whose board it is. When its jobs don't make that clear either, the board is left out, since a person
+  // can still add it under the right name (Admin → Job boards).
+  if (found.provider === "adp" && !found.read.company) return false;
 
   const { data: had } = await db.from("job_sources").select("id").eq("provider", found.provider).ilike("board", found.board).maybeSingle();
   if (had) {

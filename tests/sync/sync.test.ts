@@ -56,6 +56,21 @@ function oracle(res: ServerResponse, url: URL) {
   reply(res, { items: [{ TotalJobsCount: items.length, requisitionList: items.slice(offset, offset + 200).map((i) => ({ Id: String(i.id), Title: i.title, PostedDate: i.posted, PrimaryLocation: i.place })) }] });
 }
 
+// 20 a page, where skipping 20 starts at job 20. Which employer the jobs name, if any.
+let employer = "";
+function adp(res: ServerResponse, url: URL) {
+  const row = (i: Item) => ({ itemID: `a${i.id}`, requisitionTitle: i.title, postDate: `${i.posted}T00:57:00`, requisitionLocations: [{ nameCode: { shortName: ` ${i.place}, US` } }], customFieldGroup: { stringFields: [{ nameCode: { codeValue: "ExternalJobID" }, stringValue: `9${i.id}` }] } });
+  const id = url.pathname.match(/job-requisitions\/a(\d+)$/)?.[1];
+  if (id) { opened.push(id); const it = items.find((i) => String(i.id) === id)!; return reply(res, { ...row(it), requisitionDescription: `<p>Job ${id}.</p>${employer && `<p>${employer} is an equal opportunity employer.</p>`}` }); }
+  const skip = Number(url.searchParams.get("$skip"));
+  reply(res, { meta: { totalNumber: items.length }, jobRequisitions: items.slice(Math.max(0, skip - 1), skip + 19).map(row) });
+}
+function paylocity(res: ServerResponse, path: string) {
+  const id = path.match(/\/Details\/(\d+)$/)?.[1];
+  if (id) { opened.push(id); return res.end(`<div class="job-preview-details"><div class="job-listing-header">Description</div><div><p>Job ${id}.</p></div><div class="preview-bottom-apply-btn"></div></div>`); }
+  res.end(`<script>\n window.pageData = ${JSON.stringify({ ModuleTitle: "107999 - Acme", Jobs: items.map((i) => ({ JobId: i.id, JobTitle: i.title, PublishedDate: `${i.posted}T16:30:02-06:00`, IsRemote: false, JobLocation: { City: "Austin", State: "TX", Country: "USA" } })) })};\n</script>`);
+}
+
 let board: Server, rest: Server;
 let sync: typeof import("../../src/lib/ats/sync.ts");
 let discover: typeof import("../../src/lib/ats/discover.ts");
@@ -74,6 +89,8 @@ before(async () => {
     if (/^\/web\/\w+\.wd7\./.test(url.pathname)) { checks++; res.writeHead(429, { "cf-mitigated": "challenge", "Content-Type": "text/html" }); return res.end("<title>Security Check</title>"); }
     if (url.pathname.startsWith("/web/acme.wd1.")) return void workday(req, res, url.pathname);
     if (url.pathname.startsWith("/web/acme.fa.us2.")) return oracle(res, url);
+    if (url.pathname.startsWith("/web/workforcenow.adp.com/")) return adp(res, url);
+    if (url.pathname.startsWith("/web/recruiting.paylocity.com/")) return paylocity(res, url.pathname);
     if (url.pathname.startsWith("/smartrecruiters/")) return smart(res, url);
     const bamboo = /^\/web\/(\w+)\.bamboohr\.com\/careers\/company-info$/.exec(url.pathname)?.[1];
     if (bamboo && bamboos[bamboo]) return reply(res, { result: { name: bamboos[bamboo] } });
@@ -427,6 +444,39 @@ test("an Oracle board comes in whole, with dates, and a job that leaves it close
   src = again();
   const r = await run();
   assert.deepEqual([r.closed, r.added], [1, 0]);
+});
+
+const GUID = "9e26f425-d064-4c19-9e7b-cc8236837a7c";
+for (const [provider, board, id] of [["paylocity", GUID, "7"], ["adp", `${GUID}.19000101_000001`, "a7"]]) {
+  test(`a board on ${provider} comes in whole, with dates, and a job that leaves it closes`, async () => {
+    use(provider, board);
+    items = range(1, 60).map((i) => ({ ...i, posted: "2026-12-01" }));
+    await run();
+    assert.equal(count("status = 'published' and posted_at = '2026-12-01'"), 60);
+    assert.equal(count(`external_id = '${id}' and apply_url like 'https://%'`), 1);
+    items = items.slice(1);
+    sql("update job_sources set last_synced_at = now() - interval '25 hours'");
+    src = again();
+    const r = await run();
+    assert.deepEqual([r.closed, r.added], [1, 0]);
+  });
+}
+
+test("an ADP board is added under the employer its jobs name, and left out when they name none", async () => {
+  sql("delete from job_sources; delete from jobs; delete from orgs where slug like 'birch%'; update board_candidates set checked_at = now()");
+  items = range(1, 4).map((i) => ({ ...i, posted: "2026-12-01" }));
+  const look = async (center: string) => {
+    sql(`insert into board_candidates (slug, name, provider, board, found_by) values ('ad-${center}', 'ADP ${GUID}', 'adp', '${GUID}.${center}', 'crawl')`);
+    return discover.runDiscovery({ left: 100 });
+  };
+  assert.equal(await look("1_1"), 0);
+  assert.equal(sql("select count(*) from job_sources"), "0");
+  assert.equal(sql("select count(*) from board_candidates where provider = 'adp' and checked_at is null"), "0", "it was looked at");
+  employer = "Birch Hill Foods";
+  assert.equal(await look("1_2"), 1);
+  assert.equal(sql("select o.name from job_sources s join orgs o on o.id = s.org_id"), "Birch Hill Foods");
+  employer = "";
+  sql("delete from board_candidates where provider = 'adp'; delete from job_sources; delete from jobs; delete from orgs where slug like 'birch%'");
 });
 
 test("boards filed under BambooHR's own name go to their companies, with their jobs", async () => {

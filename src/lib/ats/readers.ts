@@ -1,10 +1,10 @@
 // Job boards read through more than one call: Workday, BambooHR, Breezy, Rippling, Pinpoint, Teamtailor, Personio,
-// Jobvite, JazzHR, iCIMS and Oracle. Each reader lists the whole board, keeps the jobs whose title Ocelot wants, and opens the
+// Jobvite, JazzHR, iCIMS, Oracle, Paylocity and ADP. Each reader lists the whole board, keeps the jobs whose title Ocelot wants, and opens the
 // ones it's asked to (`need`: new jobs, and saved ones due another look) for their text and place. Pages that only show HTML are read from the JobPosting data
 // they carry for search engines. Plain functions with no app imports, so tests can run them on saved pages.
 
 import type { RawJob } from "./boards.ts";
-import { siteCompany } from "./names.ts";
+import { companyInTexts, siteCompany } from "./names.ts";
 import { RateLimited, Unreachable } from "./pace.ts";
 import { workdayRef } from "./plan.ts";
 
@@ -20,7 +20,7 @@ export type ReadOpts = { get: Get; wanted: (title: string) => boolean; all?: boo
 // data. limited: the system asked for fewer requests before every job was opened.
 export type Read = { jobs: RawJob[]; company: string | null; listed: string[]; complete: boolean; waiting: string[]; blank: string[]; limited?: boolean };
 
-export const MORE_PROVIDERS = ["workday", "bamboohr", "breezy", "rippling", "pinpoint", "teamtailor", "personio", "jobvite", "jazzhr", "icims", "oracle"] as const;
+export const MORE_PROVIDERS = ["workday", "bamboohr", "breezy", "rippling", "pinpoint", "teamtailor", "personio", "jobvite", "jazzhr", "icims", "oracle", "paylocity", "adp"] as const;
 export type MoreProvider = (typeof MORE_PROVIDERS)[number];
 // The most jobs listed from one board. Few companies have more, and the rest would crowd out everyone else.
 export const MAX_LISTED = 10_000;
@@ -38,6 +38,8 @@ const place = (...parts: unknown[]) => parts.map(s).filter((p) => p && !/^unavai
 const titleCase = (slug: string) => slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
 const decode = (t: string) => t.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;|&rsquo;/g, "'").replace(/&nbsp;/g, " ");
 const strip = (h: string) => decode(h.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+// One line per paragraph, heading or list item.
+export const lines = (h: string) => h.replace(/\s+/g, " ").split(/<(?:br|\/?(?:p|div|li|ul|ol|h[1-6]|tr|td|table))\b[^>]*>/i).map(strip).filter(Boolean).join("\n");
 const pageTitle = (html: string) => s(strip(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? ""));
 const blank = (j: Partial<RawJob> & Pick<RawJob, "externalId" | "title" | "applyUrl">): RawJob => ({
   postingUrl: j.applyUrl, places: [], countries: [], remote: null, hybrid: null, employment: null, experience: null, postedAt: null, html: null, text: null, salary: null, ...j,
@@ -412,8 +414,132 @@ async function oracle(board: string, { get, wanted, need, maxNew, name = true }:
   return { ...opened, complete, company };
 }
 
+// Paylocity boards are a long id. Their page holds the whole list as data; each job's text is on its own page.
+const PAYLOCITY = "https://recruiting.paylocity.com/Recruiting/Jobs";
+// Paylocity writes countries with three letters.
+const ISO3: Record<string, string> = {
+  USA: "US", CAN: "CA", MEX: "MX", GBR: "GB", IRL: "IE", DEU: "DE", FRA: "FR", ESP: "ES", ITA: "IT", NLD: "NL", BEL: "BE", CHE: "CH", AUT: "AT", POL: "PL", PRT: "PT", SWE: "SE", DNK: "DK", NOR: "NO", FIN: "FI",
+  JPN: "JP", KOR: "KR", CHN: "CN", HKG: "HK", TWN: "TW", IND: "IN", PHL: "PH", SGP: "SG", MYS: "MY", THA: "TH", VNM: "VN", IDN: "ID", AUS: "AU", NZL: "NZ", BRA: "BR", ARG: "AR", COL: "CO", CHL: "CL", CRI: "CR", ISR: "IL", ARE: "AE", ZAF: "ZA",
+};
+// Pay written by hand ("$60K - $68K DOE", "$18.50/hr"). Only dollars with a clear hour or year: anything else is left off.
+export function payInText(text: string): RawJob["salary"] {
+  const found = [...text.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?/gi)];
+  if (!found.length || found.length > 2) return null;
+  // In "$60 - $68K" the K is for both.
+  const k = found.some((m) => m[2]);
+  const pay = found.map((m) => Number(m[1].replace(/,/g, "")) * (k && Number(m[1].replace(/,/g, "")) < 1000 ? 1000 : 1));
+  const hour = /\b(hour|hourly|hr|hrs)\b/i.test(text), year = /\b(year|yearly|yr|annual|annually|annum|salary)\b/i.test(text) || k;
+  if (/\b(week|weekly|month|monthly|day|daily|shift|visit|mile)\b/i.test(text) || hour === year) return null;
+  const [low, high] = hour ? [5, 500] : [10_000, 2_000_000];
+  if (pay.some((p) => !(p >= low && p <= high)) || (pay.length === 2 && pay[0] > pay[1])) return null;
+  const upTo = pay.length === 1 && /\bup to\b/i.test(text), from = pay.length === 1 && /\b(from|starting|starts)\b|\+/i.test(text);
+  return { min: upTo ? null : pay[0], max: from ? null : pay[pay.length - 1], currency: "USD", period: hour ? "hour" : "year" };
+}
+async function paylocity(board: string, { get, wanted, need, maxNew }: ReadOpts): Promise<Read> {
+  if (!/^[0-9a-f-]{36}$/i.test(board)) throw new Error("This Paylocity board link isn't complete.");
+  const html = String(await get(`${PAYLOCITY}/All/${board}`, { text: true }));
+  const data = html.match(/window\.pageData\s*=\s*(\{.*\});?[ \t]*\r?$/m)?.[1];
+  // A company that left Paylocity has a page with no list.
+  if (!data) throw new Error("This Paylocity board isn't open any more.");
+  const page = obj(JSON.parse(data));
+  if (!Array.isArray(page.Jobs)) throw new Error("Paylocity didn't answer with a list for this board.");
+  const rows = arr(page.Jobs).filter((j) => num(j.JobId) !== null && s(j.JobTitle) && j.IsInternal !== true);
+  const read = await openJobs(rows.filter((j) => wanted(String(j.JobTitle))), (j) => String(j.JobId), async (j) => {
+    const url = `${PAYLOCITY}/Details/${j.JobId}`;
+    const text = String(await get(url, { text: true }));
+    // The page is a row of headings, each with its text: Job Type, Description, Requirements, Salary Description.
+    const body = text.slice(Math.max(0, text.search(/class="job-preview-details"/))).split(/<div class="preview-bottom-apply-btn"/)[0];
+    const parts = body.split(/<div class="job-listing-header">/).slice(1).map((p) => {
+      const end = p.indexOf("</div>");
+      return [strip(p.slice(0, end)), p.slice(end + 6)] as const;
+    });
+    const part = (name: string) => parts.find(([t]) => t.toLowerCase() === name)?.[1] ?? "";
+    if (!strip(part("description") + part("requirements"))) return null;
+    const l = obj(j.JobLocation), country = s(l.Country)?.toUpperCase() ?? "", site = s(j.LocationName) ?? s(l.Name);
+    const where = place(l.City, l.State);
+    // Type 1 is "Hybrid Remote" on the job's page, and 2 "Fully Remote" when the job is remote at all.
+    const away = j.IsRemote === true, hybrid = away && num(j.IndeedRemoteType) === 1;
+    return blank({
+      externalId: String(j.JobId), title: String(j.JobTitle).trim(), applyUrl: url,
+      // An office's own name ("Warsaw Plant 2") only counts when there's no town.
+      places: [where || site].filter(Boolean) as string[], countries: [ISO3[country] ?? country].filter(Boolean),
+      remote: away ? !hybrid : null, hybrid: hybrid || null,
+      employment: strip(part("job type")) || null, salary: payInText(strip(part("salary description"))),
+      html: `${part("description")}${strip(part("requirements")) ? `<h3>Requirements</h3>${part("requirements")}` : ""}`,
+      postedAt: postedDay(j.PublishedDate),
+    });
+  }, { need, maxNew });
+  return { ...read, complete: true, company: paylocityCompany(s(page.ModuleTitle)) };
+}
+// "107999 - OnQGlobal Inc" -> "OnQGlobal Inc"; null when the title only says what the page is ("Job Opportunities").
+const paylocityCompany = (title: string | null) => siteCompany(decode(title ?? "").replace(/^\d{4,}\s*[-–]\s*/, ""));
+
+// ADP Workforce Now boards are "client.careercenter": a long id, then which of the company's career centers.
+const ADP_FIRST = "19000101_000001"; // the one every company starts with, which links often leave out
+export function adpParts(board: string) {
+  const m = board.match(/^([0-9a-f-]{36})\.(\d+_\d+)$/i);
+  if (!m) return null;
+  const q = `cid=${m[1].toLowerCase()}&ccId=${m[2]}&lang=en_US`;
+  return {
+    api: "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions", q: `${q}&locale=en_US`,
+    home: `https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?${q}`,
+  };
+}
+// ADP gives 20 jobs at a time, whatever is asked for.
+const ADP_PAGE = 20;
+async function adp(board: string, { get, wanted, need, maxNew, look }: ReadOpts): Promise<Read> {
+  const a = adpParts(board);
+  if (!a) throw new Error("This ADP board link isn't complete.");
+  const field = (j: O, group: string, code: string) => arr(obj(j.customFieldGroup)[group]).find((f) => obj(f.nameCode).codeValue === code) ?? {};
+  const rows = new Map<string, O>();
+  let total = 0, still = true;
+  // Skipping 20 starts at job 20, not 21, so the page at the very end counts too. The Map drops what comes twice.
+  for (let skip = 0; skip <= Math.min(total, MAX_LISTED); skip += ADP_PAGE) {
+    const page = obj(await get(`${a.api}?${a.q}&$top=${ADP_PAGE}&$skip=${skip}`));
+    const now = num(obj(page.meta).totalNumber);
+    if (now === null || !Array.isArray(page.jobRequisitions)) throw new Error("ADP didn't answer with a list for this board.");
+    if (skip === 0) total = now;
+    // A job that left while the list was read moved the others up, so one was missed.
+    else if (now !== total) still = false;
+    const list = arr(page.jobRequisitions);
+    for (const j of list) if (s(j.itemID)) rows.set(String(j.itemID), j);
+    if (!list.length || look) break;
+  }
+  const complete = still && rows.size >= total;
+  const open = [...rows.values()].filter((j) => s(j.requisitionTitle) && field(j, "indicatorFields", "InternalPostingFlag").indicatorValue !== true);
+  const read = await openJobs(open.filter((j) => wanted(String(j.requisitionTitle))), (j) => String(j.itemID), async (row) => {
+    const j = obj(await get(`${a.api}/${encodeURIComponent(String(row.itemID))}?${a.q}`));
+    const text = s(j.requisitionDescription), id = s(field(row, "stringFields", "ExternalJobID").stringValue);
+    if (!text || !id) return null;
+    // "Hamilton, ON, CA": the last part is the country. With two parts it's a state ("Portland, OR").
+    const named = arr(j.requisitionLocations ?? row.requisitionLocations).map((l) => {
+      const name = s(obj(l.nameCode).shortName) ?? "", parts = name.split(",").map((p) => p.trim()).filter(Boolean);
+      const country = parts.length > 2 && /^[A-Z]{2}$/.test(parts[parts.length - 1]) ? parts.pop()! : null;
+      const at = obj(l.address);
+      return { country, where: parts.join(", ") || place(at.cityName, obj(at.countrySubdivisionLevel1).codeValue) };
+    });
+    const pay = obj(j.payGradeRange), rate = (k: string) => num(obj(pay[k]).amountValue) || null; // 0 when only "up to" is given
+    const min = rate("minimumRate"), max = rate("maximumRate"), top = max ?? min ?? 0;
+    // Many companies leave "Annually" on an hourly rate. Nobody earns $19 a year, so up to 50 it's an hour's pay, and
+    // from there to 10,000 it isn't clear what was meant.
+    const said = period(field(j, "codeFields", "SalaryType").shortName), per = said === "year" && top <= 50 ? "hour" : said;
+    const type = s(obj(j.workLevelCode).shortName);
+    return blank({
+      externalId: String(row.itemID), title: String(row.requisitionTitle).trim(), applyUrl: `${a.home}&jobId=${encodeURIComponent(id)}`,
+      places: named.map((n) => n.where).filter(Boolean), countries: named.map((n) => n.country).filter(Boolean) as string[],
+      // Companies write their own: "FT-SAL-EXREG", "Full Time Regular".
+      employment: type?.replace(/\bft\b/i, "Full Time").replace(/\bpt\b/i, "Part Time") ?? null,
+      salary: top && !(per === "year" && top < 10_000) ? { min, max, currency: s(obj(pay.minimumRate).currencyCode) ?? s(obj(pay.maximumRate).currencyCode), period: per } : null,
+      html: text, postedAt: postedDay((s(j.postDate) ?? s(row.postDate))?.slice(0, 10)), // the clock has no time zone
+    });
+  }, { need, maxNew });
+  // ADP never says whose board it is, so the name comes from what the jobs say about their employer. Often null: then
+  // the board isn't added by itself (discover.ts).
+  return { ...read, complete, company: companyInTexts(read.jobs.map((j) => lines(j.html ?? ""))) };
+}
+
 export const READERS: Record<MoreProvider, (board: string, o: ReadOpts) => Promise<Read>> = {
-  workday, bamboohr, breezy, rippling, pinpoint, teamtailor, personio, jobvite, jazzhr, icims, oracle,
+  workday, bamboohr, breezy, rippling, pinpoint, teamtailor, personio, jobvite, jazzhr, icims, oracle, paylocity, adp,
 };
 
 // Where people see each board, for Admin and for finding the company's logo.
@@ -430,6 +556,8 @@ export function boardHome(p: MoreProvider, board: string): string | null {
     case "jazzhr": return `https://${board}.applytojob.com/apply`;
     case "icims": return `https://${board}/jobs`;
     case "oracle": return oracleParts(board)?.home ?? null;
+    case "paylocity": return `${PAYLOCITY}/All/${board}`;
+    case "adp": return adpParts(board)?.home ?? null;
   }
 }
 
@@ -453,5 +581,10 @@ export function parseMoreLink(u: URL): { provider: MoreProvider; board: string }
   if (host.endsWith(".applytojob.com")) return { provider: "jazzhr", board: sub };
   if (/^[a-z0-9-]+\.icims\.com$/.test(host) && !["www", "cdn01", "cdn02", "images"].includes(sub)) return { provider: "icims", board: host };
   if ((m = `${host}${u.pathname}`.match(/^([a-z0-9-]+\.fa(?:\.[a-z0-9-]+)*)\.oraclecloud\.com\/hcmui\/candidateexperience\/[a-z-]+\/sites\/([\w-]+)/i))) return { provider: "oracle", board: `${m[1]}.${m[2]}` };
+  if (host === "recruiting.paylocity.com" && (m = u.pathname.match(/\/jobs\/all\/([0-9a-f-]{36})(?:\/|$)/i))) return { provider: "paylocity", board: m[1].toLowerCase() };
+  if (host === "workforcenow.adp.com") {
+    const cid = u.searchParams.get("cid") ?? "", center = u.searchParams.get("ccId") || ADP_FIRST;
+    return /^[0-9a-f-]{36}$/i.test(cid) && /^\d+_\d+$/.test(center) ? { provider: "adp", board: `${cid.toLowerCase()}.${center}` } : null;
+  }
   return null;
 }

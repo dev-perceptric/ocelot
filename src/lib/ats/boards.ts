@@ -26,6 +26,8 @@ export const PROVIDERS: Record<Provider, { name: string; example: string }> = {
   jazzhr: { name: "JazzHR", example: "company.applytojob.com/apply" },
   icims: { name: "iCIMS", example: "careers-company.icims.com/jobs" },
   oracle: { name: "Oracle Recruiting", example: "abcd.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1" },
+  paylocity: { name: "Paylocity", example: "recruiting.paylocity.com/recruiting/jobs/All/1a2b3c4d-.../Company" },
+  adp: { name: "ADP", example: "workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=1a2b3c4d-..." },
 };
 export const isProvider = (p: string): p is Provider => p in PROVIDERS;
 

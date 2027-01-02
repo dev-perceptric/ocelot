@@ -6,7 +6,7 @@
 // Milliseconds between two requests when all is well. Workable slows visitors down soonest, so it gets the longest gap.
 const GAP: Record<string, number> = {
   workable: 3000, lever: 500, breezy: 250, jobvite: 250, jazzhr: 250, personio: 250, pinpoint: 250, ashby: 200, workday: 250,
-  bamboohr: 200, rippling: 200, icims: 200, oracle: 250, teamtailor: 200, recruitee: 200, smartrecruiters: 125, greenhouse: 100,
+  bamboohr: 200, rippling: 200, icims: 200, oracle: 250, paylocity: 250, adp: 250, teamtailor: 200, recruitee: 200, smartrecruiters: 125, greenhouse: 100,
   // Four in five Workday boards are in these three data centers. They block Ocelot now (docs/job-boards.md); if they open
   // up, start gently.
   "workday:wd1": 1000, "workday:wd3": 1000, "workday:wd5": 1000,

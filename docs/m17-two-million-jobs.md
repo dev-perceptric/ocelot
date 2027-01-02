@@ -65,6 +65,15 @@ A script that reads the crawl's index, finds board addresses for every system Oc
 ### 4. Paylocity and ADP
 Small and mid-size employers, mostly in the United States. About 13 and 8 jobs a board on average, so this adds many more companies than jobs.
 
+**The readers are built (2 January 2027). Their boards aren't on the list yet**, so they add no jobs by themselves.
+
+- **Counted again** on 60 random boards each, from one crawl (December 2026). Paylocity: 3,341 boards with 13.6 jobs each, about 45,000. ADP: 2,086 boards with 18.7 each, about 39,000. The table above counts seven crawls, so it finds more.
+- **ADP will add less than that.** It never says who the employer is, and the name was clear on 19 of 47 random boards with jobs (`docs/job-boards.md`, "ADP").
+- **robots.txt:** recruiting.paylocity.com and workforcenow.adp.com have none.
+- **Terms:** ADP's general site terms restrict commercial use and fast automated requests, so its boards wait for a decision. Paylocity's privacy page mentions Website Terms of Use, but the text couldn't be found, so someone should read it before its boards are added.
+- **Next:** once the new app is live, a second push adds the list of Paylocity boards, and ADP's if that's decided.
+- Running cost: $0 a month at Beta and at Growth. They use the same server, at most four requests a second to each system.
+
 ### 5. Room for 2 million
 Raise `max_imported_jobs` from 1 million to 2 million once live jobs pass 800,000 and the server has been checked: database memory, processor, search times and free disk.
 

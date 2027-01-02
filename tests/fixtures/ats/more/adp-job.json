@@ -1,0 +1,173 @@
+{
+ "itemID": "9208224504816_13",
+ "postingInstructions": [],
+ "links": [],
+ "clientRequisitionID": "1431",
+ "customFieldGroup": {
+  "codeFields": [
+   {
+    "codeValue": "AN",
+    "nameCode": {
+     "codeValue": "SalaryType"
+    },
+    "shortName": "Annually"
+   },
+   {
+    "codeValue": "FIXED",
+    "nameCode": {
+     "codeValue": "SalaryRangeType"
+    },
+    "shortName": "FIXED"
+   }
+  ],
+  "dateFields": [
+   {
+    "dateValue": "2026-12-30T13:14Z",
+    "nameCode": {
+     "codeValue": "PostingDate"
+    }
+   },
+   {
+    "dateValue": "2027-01-02T05:47Z",
+    "nameCode": {
+     "codeValue": "CurrentServerDateTime"
+    }
+   }
+  ],
+  "indicatorFields": [
+   {
+    "indicatorValue": false,
+    "nameCode": {
+     "codeValue": "PriortyStatusFlag"
+    }
+   },
+   {
+    "indicatorValue": false,
+    "nameCode": {
+     "codeValue": "InternalPostingFlag"
+    }
+   },
+   {
+    "indicatorValue": true,
+    "nameCode": {
+     "codeValue": "MinValue"
+    }
+   },
+   {
+    "indicatorValue": true,
+    "nameCode": {
+     "codeValue": "IsVsidApplicable"
+    }
+   },
+   {
+    "indicatorValue": true,
+    "nameCode": {
+     "codeValue": "IsSassDlReqForExtPostFlag"
+    }
+   },
+   {
+    "indicatorValue": true,
+    "nameCode": {
+     "codeValue": "IsSassDlReqForIntPostFlag"
+    }
+   },
+   {
+    "indicatorValue": false,
+    "nameCode": {
+     "codeValue": "IsMonetaryFlag"
+    }
+   },
+   {
+    "indicatorValue": false,
+    "nameCode": {
+     "codeValue": "IsNonMonetaryFlag"
+    }
+   }
+  ],
+  "numberFields": [
+   {
+    "categoryCode": {
+     "codeValue": "ApplicantCount"
+    },
+    "numberValue": 8.0
+   },
+   {
+    "categoryCode": {
+     "codeValue": "AwardAmount"
+    }
+   }
+  ],
+  "stringFields": [
+   {
+    "nameCode": {
+     "codeValue": "ExternalJobID"
+    },
+    "stringValue": "1014269"
+   },
+   {
+    "nameCode": {
+     "codeValue": "CareerCenterRefId"
+    }
+   },
+   {
+    "nameCode": {
+     "codeValue": "GuidelineOid"
+    }
+   },
+   {
+    "nameCode": {
+     "codeValue": "CurrencySymbolOrCode"
+    }
+   },
+   {
+    "nameCode": {
+     "codeValue": "SassStatus"
+    },
+    "stringValue": "null"
+   },
+   {
+    "nameCode": {
+     "codeValue": "JobClass"
+    },
+    "stringValue": "Operatives"
+   },
+   {
+    "nameCode": {
+     "codeValue": "SalaryRange"
+    },
+    "stringValue": " Up to 19.00 (USD) Annually"
+   }
+  ]
+ },
+ "organizationalUnits": [],
+ "payGradeRange": {
+  "minimumRate": {
+   "amountValue": 0.0,
+   "currencyCode": "USD"
+  },
+  "maximumRate": {
+   "amountValue": 19.0,
+   "currencyCode": "USD"
+  }
+ },
+ "postDate": "2026-12-30T23:44:00",
+ "requisitionDescription": "<div><p id=\"isPasted\">Job Title: Quality Inspector</p><p>Location: Temple, TX</p><p>Reports To: Manufacturing Supervisor</p><p><br></p><p>Primary duties will include:</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Perform assigned, routine visual inspections and other specified tests on raw materials, goods in process, and finished products.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Test, inspect, and approve raw materials based on established quality specifications.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Use observation and testing to identify faults in materials and manufacturing process.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Use statistical methods to test product samples to evaluate quality of full product batch prior to delivery to clients or customers.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Compare results of inspections and tests to company&rsquo;s quality standards; reports results to supervisor for final analysis and action steps.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Develop, maintain, and post logs, charts, and forms detailing quality levels, inspection data, and results of special quality studies for review by line mechanics, supervisors, and other production staff.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Consult with supervisor to determine appropriate recommendations and remedies for questionable products.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Maintain quality records as needed.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Other duties as assigned.</p><p><br></p><p>Requirements:</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Thorough understanding of the product and/or process being inspected.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Thorough attention to detail.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Excellent verbal and written communication skills.&nbsp;</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Proficient in Microsoft Office Suite or related software as needed to complete reports.&nbsp;</p><p><br></p><p>Preferred education:</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>High School diploma is preferred, GED required. &nbsp;</p><p><br></p><p>The essential physical &amp; environmental requirements of the position are:</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Ability to work in a non-climate-controlled environment, heat and cold.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Ability to use hands to handle, control, or feel objects, tools, or controls.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Ability to stand prolonged periods standing and performing repetitive tasks.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Ability to regularly lift and/or move up to 50 lbs. without assistance.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Ability to hear sounds and differentiate between them.</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Ability to visually understand distance, peripheral vision, depth perception, ability to adjust focus, and have color vision.</p><p><br></p><p>MooreCo Inc. is the leader in the educational and commercial markets for visual communication products, technology support equipment, and office furniture. &nbsp;We are guided by our Core Values:&nbsp;</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Have FUN at work!</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Extreme Customer Care</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Make it Personal</p><p>&bull;<span style=\"white-space:pre;\">&nbsp; &nbsp;&nbsp;</span>Vision&nbsp;</p><p><br></p><p>MooreCo, Inc provides equal employment opportunity to all individuals regardless of their race, color, creed, religion, gender, age, sexual orientation, national origin, disability, veteran status, or any other class or status protected by state, federal, or local law.</p><p><br></p><p>At MooreCo we are dedicated to building a diverse, inclusive, and authentic workplace, so if you&rsquo;re excited about this role but your experience doesn&rsquo;t align perfectly with every qualification in this job description, we encourage you to apply anyways. You may be just the right candidate for this role or other roles within our community.</p><p><br></p><p>Revised 8/10/2023 11:58 AM</p><p><br></p></div>\n",
+ "requisitionLocations": [
+  {
+   "address": {
+    "cityName": "Temple",
+    "countrySubdivisionLevel1": {
+     "codeValue": "TX"
+    },
+    "postalCode": "76501"
+   },
+   "aliasNames": [],
+   "nameCode": {
+    "shortName": " Temple, TX, US"
+   }
+  }
+ ],
+ "requisitionTitle": "Quality Inspector",
+ "screeningRequirements": [],
+ "sponsoredVisaTypeCodes": []
+}

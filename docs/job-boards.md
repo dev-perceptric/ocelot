@@ -4,7 +4,7 @@ Ocelot pulls jobs from companies' public job boards so Find jobs fills up withou
 
 1. **Finding boards.** Two lists feed it:
    - Company names (about 1,300, mostly companies hiring in the US and Canada, plus every company that joins Ocelot), checked once a week against every board type whose address is the company's name. The board's company name must match.
-   - About 45,800 boards of the 17 kinds below, found in the public web crawl (Common Crawl; `supabase/migrations/029_more_boards.sql` and later lists, with 1,163 Oracle careers sites in `076_oracle_boards.sql`), checked once a month.
+   - About 45,800 boards of the kinds below (not yet Paylocity or ADP), found in the public web crawl (Common Crawl; `supabase/migrations/029_more_boards.sql` and later lists, with 1,163 Oracle careers sites in `076_oracle_boards.sql`), checked once a month.
 
    A board with jobs that pass the filters is added under the company's name after a look at up to 12 of its jobs. The hourly sync brings in the rest. Discovery stops adding boards once the cap of imported jobs is live (`app_settings.max_imported_jobs`, 1 million since migration 065; 500,000 from migration 064, when it began to hold for new jobs on boards already added too; 300,000 from migration 057; 100,000 from migration 044, when Ocelot opened up to every role and country; 25,000 from migration 036; 9,000 before, while Ocelot shared a Supabase Free plan. It was lowered to 10,000 in November 2026 while the Hostinger VPS was near its CPU limit, and migration 038 raised it back after the move to OVH). Search stays fast at this size on the same 2 GB database: one copy of each job is picked ahead of time (`jobs.shown`), search reads a short row per shown job (`private.search_rows`), a page reads only the companies on it, and the site keeps each search for 5 minutes. Measured on 300,000 jobs with one CPU core and 2 GB: first page 0.03 s, count 0.03 s, a keyword in 2% of jobs 0.09 s, suggestions 0.09 s (all numbers in `deploy/README.md`, "Server size").
 2. **Syncing boards.** Boards on the name list or added by Ocelot sync every 6 hours. Boards found in the crawl sync once a day. Each round syncs for up to 55 minutes, 24 boards at a time, and the next one follows within about a minute. The systems take turns (`src/lib/ats/lanes.ts`, `board_lane` in migration 075): at most four boards of one system at once, or two for each Workday data center and Oracle region and eight for all of that system's together. A slow system never holds up the others. A board that's cut short when its system says "slow down" goes behind the others that are due (`delayed_at`, migration 081). (In November 2026 every board synced twice a week while the Hostinger VPS was near its CPU limit; migration 038 put this back after the move to OVH.) Each imported job keeps a fingerprint of what the board said, so a sync writes only the jobs that changed, adds new ones in one batch and tops up the 30 live days in one go.
@@ -38,6 +38,8 @@ All are public feeds made for career pages. No keys.
 | JazzHR | company.applytojob.com | the jobs page, plus each job's page |
 | iCIMS | careers-company.icims.com/jobs | the search pages, plus each job's page |
 | Oracle | abcd.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1 | `{server}.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions`, 200 jobs a call, plus one call per new job |
+| Paylocity | recruiting.paylocity.com/recruiting/jobs/All/{id}/Company | the jobs page, which holds the whole list, plus each job's page |
+| ADP Workforce Now | workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid={id} | `workforcenow.adp.com/.../public/events/staffing/v1/job-requisitions`, 20 jobs a call, plus one call per new job |
 
 Boards read through several calls (`src/lib/ats/readers.ts`) list every job but open only new ones whose title Ocelot wants, up to 500 per sync (a board with more is back an hour later), and each saved one again every two weeks. Job pages are read from the JobPosting data they carry for search engines.
 
@@ -48,6 +50,22 @@ Boards read through several calls (`src/lib/ats/readers.ts`) list every job but 
 - Oracle's own total counts a few jobs it never lists (5 of 70 sites checked). A site still counts as read whole when at most 5 jobs, or 2%, are missing and the total stayed the same during the read.
 - The company's name comes from the site's name ("Akamai Career Site" becomes "Akamai", `siteCompany` in `names.ts`). When that says only "Careers", the name on the list is used.
 - Left off the list: 12 test servers (`-test`, `-dev`), which hold copies of about 26,000 real jobs, and 28 sites (about 13,000 jobs) that don't say whose they are.
+
+### Paylocity
+
+- A board is a long id. Its page lists every job at once (the biggest seen had 263).
+- Links to a single job don't say which board it's on, so paste the link to the whole list.
+- Pay is a line people write by hand. It comes in only when it's clearly dollars for an hour or a year ("$60K - $68K DOE"); anything else is left off.
+- A company that has left Paylocity shows an error. Its board is never read as empty.
+
+### ADP
+
+- **No ADP boards are on the list yet, on purpose.** ADP's general site terms (adp.com/legal, read 2 January 2027) don't allow its content to be used "for commercial or public purposes", or asking for more than a person could in the same time. They don't say whether that covers employers' career pages on workforcenow.adp.com. Someone has to decide on that, or ask ADP, before boards are added. Until then the reader does nothing unless an admin adds an ADP board by hand.
+- A board is written `client.careercenter`. Links often leave the career center out, and then it's `19000101_000001`, the one every company starts with.
+- ADP never says whose board it is. The name is read from what the jobs say about their employer ("Acme Health is an equal opportunity employer"), and most of the jobs looked at have to agree (`companyInTexts` in `names.ts`). Without a clear name, Ocelot doesn't add the board by itself. An admin can, and picks the company.
+- How well that works: of 60 random boards it hadn't been tuned on, 47 had jobs and 21 got a name. Two names were wrong ("Work With Us", "Authority") and are now refused, which leaves 19 boards with 221 of the 524 jobs. The rest were checked by reading them, not against another source, so expect a few wrong names.
+- Many companies leave "Annually" on an hourly rate. Up to 50 it's read as an hour's pay, and from there to 10,000 pay is left off.
+- Only Workforce Now is read. ADP's other job sites (myjobs.adp.com and recruiting.adp.com) work differently.
 
 ## Rules
 

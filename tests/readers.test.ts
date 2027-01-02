@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { boardHome, jobFromPage, parseMoreLink, postedDay, READERS, workdayParts, type Get, type MoreProvider } from "../src/lib/ats/readers.ts";
+import { adpParts, boardHome, jobFromPage, parseMoreLink, payInText, postedDay, READERS, workdayParts, type Get, type MoreProvider } from "../src/lib/ats/readers.ts";
 
 const fx = (f: string) => readFileSync(new URL(`fixtures/ats/more/${f}`, import.meta.url), "utf8");
 const json = (f: string) => JSON.parse(fx(f));
@@ -25,6 +25,8 @@ const cases: [MoreProvider, string, [RegExp, () => unknown][]][] = [
   ["jazzhr", "centimark", [[/\/apply$/, () => fx("jazzhr-list.html")], [/\/apply\/[A-Za-z0-9]+\//, () => fx("jazzhr-job.html")]]],
   ["icims", "careers-cadmusgroup.icims.com", [[/\/jobs\/search/, () => fx("icims-list.html")], [/\/job\?in_iframe/, () => fx("icims-job.html")]]],
   ["oracle", "eeho.fa.us2.CX_1", [[/JobRequisitions\?/, () => json("oracle-list.json")], [/JobRequisitionDetails\?/, () => json("oracle-job.json")], [/\/sites\/CX_1$/, () => fx("oracle-site.html")]]],
+  ["paylocity", "2f564c13-611a-4918-9d90-1ff54e6694be", [[/\/Jobs\/All\//, () => fx("paylocity-list.html")], [/\/Details\/\d+$/, () => fx("paylocity-job.html")]]],
+  ["adp", "b4c13e31-d828-4ef8-b726-bd722e04e3e1.19000101_000001", [[/job-requisitions\?/, () => json("adp-list.json")], [/job-requisitions\/\w+\?/, () => json("adp-job.json")]]],
 ];
 
 for (const [p, board, routes] of cases) {
@@ -45,6 +47,7 @@ test("each system's posting date is read", async () => {
   const day: Record<MoreProvider, string | null> = {
     workday: "2026-10-29", bamboohr: "2025-11-26", breezy: "2026-09-21", rippling: "2026-09-29", teamtailor: "2026-10-09",
     personio: "2026-10-14", jobvite: "2026-07-01", jazzhr: "2026-10-23", icims: "2026-10-28", oracle: "2026-12-23",
+    paylocity: "2026-12-15", adp: "2026-12-30",
     pinpoint: null, // Pinpoint gives none.
   };
   for (const [p, board, routes] of cases) {
@@ -125,4 +128,61 @@ test("JobPosting data: text, places, remote, pay and company", () => {
   assert.deepEqual([p.title, p.company, p.html, p.places, p.countries, p.remote], ["Account Executive", "Acme", "<p>Sell</p>", ["Austin, TX, US"], ["US"], true]);
   assert.deepEqual(p.salary, { min: 90000, max: 120000, currency: "USD", period: "year" });
   assert.equal(jobFromPage("<html>no data</html>"), null);
+});
+
+test("a Paylocity job has its town, pay, hours and both parts of its text", async () => {
+  const [p, board, routes] = cases.find(([q]) => q === "paylocity")!;
+  const { jobs, listed, complete } = await READERS[p](board, { get: fake(routes), ...all });
+  assert.deepEqual([listed.length, complete], [3, true]);
+  const j = jobs.find((x) => x.title === "Warehouse Operations Supervisor (2nd Shift)")!;
+  assert.deepEqual([j.places, j.countries, j.remote, j.employment], [["Boaz, AL"], ["US"], null, "Full-time"]);
+  assert.deepEqual(j.salary, { min: 60_000, max: 68_000, currency: "USD", period: "year" });
+  assert.match(j.html!, /<h3>Requirements<\/h3>/);
+  assert.match(j.applyUrl, /^https:\/\/recruiting\.paylocity\.com\/Recruiting\/Jobs\/Details\/\d+$/);
+  await assert.rejects(READERS.paylocity(board, { get: async () => "<title>Not found</title>", ...all }), /isn't open any more/, "never read as an empty board");
+});
+
+test("pay written by hand is kept only when it's clear", () => {
+  const pay = (t: string) => { const p = payInText(t); return p && [p.min, p.max, p.period]; };
+  assert.deepEqual(pay("$60 - $68K DOE"), [60_000, 68_000, "year"]);
+  assert.deepEqual(pay("$18.50 - $22.00 per hour"), [18.5, 22, "hour"]);
+  assert.deepEqual(pay("$75,000 annually"), [75_000, 75_000, "year"]);
+  assert.deepEqual(pay("Up to $30/hr"), [null, 30, "hour"]);
+  assert.deepEqual(pay("Starting at $21 hourly"), [21, null, "hour"]);
+  for (const t of ["Competitive", "$20 - $25", "$800 weekly", "$18/hour plus $500 bonus and $50 a month", "$22 - $18 per hour", "$60,000 salary or $30 hourly", ""]) assert.equal(pay(t), null, t);
+});
+
+// ADP: 20 jobs a page. Skipping none gives jobs 1 to 19, and skipping 20 starts at job 20.
+const adp = (total: number, lost = 0): Get => async (url) => {
+  const skip = Number(new URL(url).searchParams.get("$skip"));
+  const from = Math.max(1, skip), to = Math.min(total - lost, skip ? skip + 19 : 19);
+  return { meta: { totalNumber: total }, jobRequisitions: Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => ({ itemID: `j${from + i}`, requisitionTitle: "Cook" })) };
+};
+test("an ADP board is read to its very last job, and one that isn't whole never closes jobs", async () => {
+  const read = async (get: Get) => { const r = await READERS.adp("b4c13e31-d828-4ef8-b726-bd722e04e3e1.19000101_000001", { get, wanted: () => true, need: () => "no" }); return [r.listed.length, r.complete]; };
+  for (const n of [0, 1, 19, 20, 21, 40, 56, 180]) assert.deepEqual(await read(adp(n)), [n, true], `${n} jobs`);
+  assert.deepEqual(await read(adp(56, 3)), [53, false]);
+  let asked = 0;
+  assert.equal((await read((url) => adp(asked++ ? 55 : 56)(url)))[1], false, "a job left while it was read");
+  await assert.rejects(read(async () => ({})), /didn't answer with a list/);
+});
+
+test("an ADP job has its pay, place, hours and a link people can open", async () => {
+  const [p, board, routes] = cases.find(([q]) => q === "adp")!;
+  const { jobs, company } = await READERS[p](board, { get: fake(routes), ...all });
+  const j = jobs.find((x) => x.title === "Quality Inspector")!;
+  assert.deepEqual(j.salary, { min: null, max: 19, currency: "USD", period: "hour" }, "0 means only the top is given, and $19 \"Annually\" is an hour's pay");
+  assert.match(j.applyUrl, /recruitment\.html\?cid=b4c13e31-[\w-]+&ccId=19000101_000001&lang=en_US&jobId=\d+$/);
+  assert.match(company!, /^MooreCo/);
+  assert.equal(adpParts("acme"), null);
+});
+
+test("links to Paylocity and ADP boards are read", () => {
+  const link = (u: string) => parseMoreLink(new URL(u));
+  assert.deepEqual(link("https://recruiting.paylocity.com/recruiting/jobs/All/345AA9C9-d942-41df-956e-f43d5c2464a1/STARVISTA?location=All"), { provider: "paylocity", board: "345aa9c9-d942-41df-956e-f43d5c2464a1" });
+  assert.equal(link("https://recruiting.paylocity.com/Recruiting/Jobs/Details/4747343"), null, "a job's page doesn't say which board it's on");
+  const adp = "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=9e26f425-d064-4c19-9e7b-cc8236837a7c";
+  assert.deepEqual(link(`${adp}&jobId=1`), { provider: "adp", board: "9e26f425-d064-4c19-9e7b-cc8236837a7c.19000101_000001" });
+  assert.deepEqual(link(`${adp}&ccId=9200441095595_2`), { provider: "adp", board: "9e26f425-d064-4c19-9e7b-cc8236837a7c.9200441095595_2" });
+  assert.equal(link("https://workforcenow.adp.com/theme/index.html"), null);
 });

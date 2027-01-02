@@ -1,0 +1,473 @@
+{
+ "jobRequisitions": [
+  {
+   "itemID": "9208224504816_13",
+   "postingInstructions": [],
+   "links": [],
+   "clientRequisitionID": "1431",
+   "customFieldGroup": {
+    "codeFields": [
+     {
+      "codeValue": "AN",
+      "nameCode": {
+       "codeValue": "SalaryType"
+      },
+      "shortName": "Annually"
+     },
+     {
+      "codeValue": "RANGE",
+      "nameCode": {
+       "codeValue": "SalaryRangeType"
+      },
+      "shortName": "RANGE"
+     }
+    ],
+    "dateFields": [
+     {
+      "dateValue": "2026-12-30T13:14Z",
+      "nameCode": {
+       "codeValue": "PostingDate"
+      }
+     },
+     {
+      "dateValue": "2027-01-02T05:47Z",
+      "nameCode": {
+       "codeValue": "CurrentServerDateTime"
+      }
+     }
+    ],
+    "indicatorFields": [
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "PriortyStatusFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "InternalPostingFlag"
+      }
+     },
+     {
+      "indicatorValue": true,
+      "nameCode": {
+       "codeValue": "MinValue"
+      }
+     },
+     {
+      "indicatorValue": true,
+      "nameCode": {
+       "codeValue": "IsVsidApplicable"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsSassDlReqForExtPostFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsSassDlReqForIntPostFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsMonetaryFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsNonMonetaryFlag"
+      }
+     }
+    ],
+    "numberFields": [
+     {
+      "categoryCode": {
+       "codeValue": "ApplicantCount"
+      },
+      "numberValue": 0.0
+     },
+     {
+      "categoryCode": {
+       "codeValue": "AwardAmount"
+      }
+     }
+    ],
+    "stringFields": [
+     {
+      "nameCode": {
+       "codeValue": "ExternalJobID"
+      },
+      "stringValue": "1014269"
+     },
+     {
+      "nameCode": {
+       "codeValue": "CareerCenterRefId"
+      }
+     },
+     {
+      "nameCode": {
+       "codeValue": "GuidelineOid"
+      }
+     },
+     {
+      "nameCode": {
+       "codeValue": "CurrencySymbolOrCode"
+      }
+     },
+     {
+      "nameCode": {
+       "codeValue": "JobClass"
+      },
+      "stringValue": "Operatives"
+     },
+     {
+      "nameCode": {
+       "codeValue": "SalaryRange"
+      },
+      "stringValue": " Up to 19.00 (USD) Annually"
+     }
+    ]
+   },
+   "organizationalUnits": [],
+   "payGradeRange": {
+    "minimumRate": {
+     "amountValue": 0.0,
+     "currencyCode": "USD"
+    },
+    "maximumRate": {
+     "amountValue": 19.0,
+     "currencyCode": "USD"
+    }
+   },
+   "postDate": "2026-12-30T23:44:00",
+   "requisitionLocations": [
+    {
+     "address": {
+      "cityName": "Temple",
+      "countrySubdivisionLevel1": {
+       "codeValue": "TX"
+      },
+      "postalCode": "76501"
+     },
+     "aliasNames": [],
+     "nameCode": {
+      "shortName": " Temple, TX, US"
+     }
+    }
+   ],
+   "requisitionTitle": "Quality Inspector",
+   "screeningRequirements": [],
+   "sponsoredVisaTypeCodes": []
+  },
+  {
+   "itemID": "9208224384271_10",
+   "postingInstructions": [],
+   "links": [],
+   "clientRequisitionID": "1430",
+   "customFieldGroup": {
+    "codeFields": [
+     {
+      "codeValue": "HR",
+      "nameCode": {
+       "codeValue": "SalaryType"
+      },
+      "shortName": "Hourly"
+     },
+     {
+      "codeValue": "RANGE",
+      "nameCode": {
+       "codeValue": "SalaryRangeType"
+      },
+      "shortName": "RANGE"
+     }
+    ],
+    "dateFields": [
+     {
+      "dateValue": "2026-12-30T12:28Z",
+      "nameCode": {
+       "codeValue": "PostingDate"
+      }
+     },
+     {
+      "dateValue": "2027-01-02T05:47Z",
+      "nameCode": {
+       "codeValue": "CurrentServerDateTime"
+      }
+     }
+    ],
+    "indicatorFields": [
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "PriortyStatusFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "InternalPostingFlag"
+      }
+     },
+     {
+      "indicatorValue": true,
+      "nameCode": {
+       "codeValue": "MinValue"
+      }
+     },
+     {
+      "indicatorValue": true,
+      "nameCode": {
+       "codeValue": "IsVsidApplicable"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsSassDlReqForExtPostFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsSassDlReqForIntPostFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsMonetaryFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsNonMonetaryFlag"
+      }
+     }
+    ],
+    "numberFields": [
+     {
+      "categoryCode": {
+       "codeValue": "ApplicantCount"
+      },
+      "numberValue": 0.0
+     },
+     {
+      "categoryCode": {
+       "codeValue": "AwardAmount"
+      }
+     }
+    ],
+    "stringFields": [
+     {
+      "nameCode": {
+       "codeValue": "ExternalJobID"
+      },
+      "stringValue": "1014267"
+     },
+     {
+      "nameCode": {
+       "codeValue": "CareerCenterRefId"
+      }
+     },
+     {
+      "nameCode": {
+       "codeValue": "GuidelineOid"
+      }
+     },
+     {
+      "nameCode": {
+       "codeValue": "CurrencySymbolOrCode"
+      }
+     },
+     {
+      "nameCode": {
+       "codeValue": "JobClass"
+      },
+      "stringValue": "Admin Support"
+     },
+     {
+      "nameCode": {
+       "codeValue": "SalaryRange"
+      },
+      "stringValue": "18 to 20 (USD) Hourly"
+     }
+    ]
+   },
+   "organizationalUnits": [],
+   "payGradeRange": {
+    "minimumRate": {
+     "amountValue": 18.0,
+     "currencyCode": "USD"
+    },
+    "maximumRate": {
+     "amountValue": 20.0,
+     "currencyCode": "USD"
+    }
+   },
+   "postDate": "2026-12-30T22:58:00",
+   "requisitionLocations": [
+    {
+     "address": {
+      "cityName": "Temple",
+      "countrySubdivisionLevel1": {
+       "codeValue": "TX"
+      },
+      "postalCode": "76501"
+     },
+     "aliasNames": [],
+     "nameCode": {
+      "shortName": " Temple, TX, US"
+     }
+    }
+   ],
+   "requisitionTitle": "Accounts Receivable Clerk",
+   "screeningRequirements": [],
+   "sponsoredVisaTypeCodes": []
+  },
+  {
+   "itemID": "9208106001423_24",
+   "postingInstructions": [],
+   "links": [],
+   "clientRequisitionID": "1429",
+   "customFieldGroup": {
+    "dateFields": [
+     {
+      "dateValue": "2026-12-16T10:32Z",
+      "nameCode": {
+       "codeValue": "PostingDate"
+      }
+     },
+     {
+      "dateValue": "2027-01-02T05:47Z",
+      "nameCode": {
+       "codeValue": "CurrentServerDateTime"
+      }
+     }
+    ],
+    "indicatorFields": [
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "PriortyStatusFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "InternalPostingFlag"
+      }
+     },
+     {
+      "indicatorValue": true,
+      "nameCode": {
+       "codeValue": "MinValue"
+      }
+     },
+     {
+      "indicatorValue": true,
+      "nameCode": {
+       "codeValue": "IsVsidApplicable"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsSassDlReqForExtPostFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsSassDlReqForIntPostFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsMonetaryFlag"
+      }
+     },
+     {
+      "indicatorValue": false,
+      "nameCode": {
+       "codeValue": "IsNonMonetaryFlag"
+      }
+     }
+    ],
+    "numberFields": [
+     {
+      "categoryCode": {
+       "codeValue": "ApplicantCount"
+      },
+      "numberValue": 0.0
+     },
+     {
+      "categoryCode": {
+       "codeValue": "AwardAmount"
+      }
+     }
+    ],
+    "stringFields": [
+     {
+      "nameCode": {
+       "codeValue": "ExternalJobID"
+      },
+      "stringValue": "1013661"
+     },
+     {
+      "nameCode": {
+       "codeValue": "CareerCenterRefId"
+      }
+     },
+     {
+      "nameCode": {
+       "codeValue": "GuidelineOid"
+      }
+     },
+     {
+      "nameCode": {
+       "codeValue": "CurrencySymbolOrCode"
+      }
+     },
+     {
+      "nameCode": {
+       "codeValue": "JobClass"
+      },
+      "stringValue": "Sales Workers"
+     }
+    ]
+   },
+   "organizationalUnits": [],
+   "postDate": "2026-12-16T21:02:00",
+   "requisitionLocations": [
+    {
+     "address": {
+      "cityName": "",
+      "countrySubdivisionLevel1": {
+       "codeValue": ""
+      },
+      "postalCode": ""
+     },
+     "aliasNames": [],
+     "nameCode": {}
+    }
+   ],
+   "requisitionTitle": "Business Development Manager (IL, WI, MN, IA)",
+   "screeningRequirements": [],
+   "sponsoredVisaTypeCodes": []
+  }
+ ],
+ "meta": {
+  "startSequence": 1,
+  "totalNumber": 3,
+  "links": []
+ }
+}

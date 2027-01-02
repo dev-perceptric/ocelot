@@ -99,7 +99,7 @@ test("an .ico file gives its largest PNG", async () => {
 test("every job board system is known as one, so its address is never taken for a company's website", async () => {
   const { boardHome, MORE_PROVIDERS } = await import("../src/lib/ats/readers.ts");
   for (const p of MORE_PROVIDERS) {
-    const board = p === "workday" ? "acme.wd5.Careers" : p === "icims" ? "careers-acme.icims.com" : p === "oracle" ? "acme.fa.us2.CX_1" : "acme";
+    const board = p === "workday" ? "acme.wd5.Careers" : p === "icims" ? "careers-acme.icims.com" : p === "oracle" ? "acme.fa.us2.CX_1" : p === "adp" ? "9e26f425-d064-4c19-9e7b-cc8236837a7c.19000101_000001" : "acme";
     const host = new URL(boardHome(p, board)!).hostname;
     assert.ok(isAtsHost(host), `${p}: ${host}`);
   }
