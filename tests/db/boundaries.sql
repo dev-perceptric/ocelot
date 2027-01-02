@@ -973,7 +973,7 @@ reset role;
 -- ---------- More job boards ----------
 reset role;
 select pg_temp.expect((select count(*) from board_candidates where found_by = 'crawl') > 40000, 'boards from the web crawl are on the list');
-select pg_temp.expect((select count(distinct provider) from board_candidates where found_by = 'crawl') = 17, 'of every kind Ocelot reads');
+select pg_temp.expect((select count(distinct provider) from board_candidates where found_by = 'crawl') = 18, 'of every kind Ocelot reads (ADP''s wait for a decision on its terms)');
 update board_candidates set checked_at = now() - interval '8 days' where slug in ('wd-salesforce.wd12.external_career_site', 'ramp');
 select pg_temp.expect(exists (select 1 from due_candidates() where slug = 'ramp') and not exists (select 1 from due_candidates() where found_by = 'crawl'), 'crawl boards wait a month');
 update board_candidates set checked_at = now() - interval '31 days' where found_by = 'crawl' and provider = 'workday';
